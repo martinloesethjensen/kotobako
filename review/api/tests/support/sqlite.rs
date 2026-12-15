@@ -867,6 +867,8 @@ impl ReviewStore for SqliteStore {
             .map_err(backend)?;
         tx.execute(CLOSE_OPINIONS, params![now, by, id])
             .map_err(backend)?;
+        tx.execute(TOUCH_COURSES_OF_DECIDED, params![now, by])
+            .map_err(backend)?;
         tx.commit().map_err(backend)
     }
 
@@ -984,10 +986,12 @@ impl ReviewStore for SqliteStore {
         &self,
         suggestions: &[i64],
         stamps: &[i64],
+        courses: &[String],
         actor: &str,
         now: &str,
-    ) -> Result<(usize, usize), StoreError> {
+    ) -> Result<(usize, usize, usize), StoreError> {
         let ids = |v: &[i64]| serde_json::to_string(v).unwrap();
+        let course_ids = json_list(courses);
         let mut conn = self.conn.borrow_mut();
         let tx = conn.transaction().map_err(backend)?;
         let a = tx
@@ -996,10 +1000,17 @@ impl ReviewStore for SqliteStore {
         let b = tx
             .execute(MARK_STAMPS_EXPORTED, params![ids(stamps), now])
             .map_err(backend)?;
-        let detail = format!("suggestions={} stamps={}", ids(suggestions), ids(stamps));
+        let c = tx
+            .execute(MARK_COURSES_EXPORTED, params![course_ids, now])
+            .map_err(backend)?;
+        let detail = format!(
+            "suggestions={} stamps={} courses={course_ids}",
+            ids(suggestions),
+            ids(stamps)
+        );
         audit_tx(&tx, now, actor, "export.mark", "export", &detail)?;
         tx.commit().map_err(backend)?;
-        Ok((a, b))
+        Ok((a, b, c))
     }
 
     async fn add_stamp(&self, s: &NewStamp, actor: &str, now: &str) -> Result<(), StoreError> {
@@ -1882,6 +1893,33 @@ impl CourseStore for SqliteStore {
                         .unwrap_or_default()
                 )
             ],
+        )
+        .map_err(backend)?;
+        tx.commit().map_err(backend)?;
+        Ok(())
+    }
+
+    async fn export_courses(&self) -> Result<Vec<ExportCourse>, CourseError> {
+        let conn = self.conn.borrow();
+        Ok(query(&conn, SELECT_EXPORT_COURSES, [])?)
+    }
+
+    async fn withdrawn_exported(&self) -> Result<Vec<String>, CourseError> {
+        let conn = self.conn.borrow();
+        let rows: Vec<CourseIdRow> = query(&conn, SELECT_WITHDRAWN_EXPORTED, [])?;
+        Ok(rows.into_iter().map(|r| r.id).collect())
+    }
+
+    async fn withdraw_course(&self, id: &str, by: &str, now: &str) -> Result<(), CourseError> {
+        let mut conn = self.conn.borrow_mut();
+        let tx = conn.transaction().map_err(backend)?;
+        let n = tx
+            .execute(WITHDRAW_COURSE, params![id, by, now])
+            .map_err(backend)?;
+        require_written(n, CourseError::Conflict)?;
+        tx.execute(
+            AUDIT_AFTER_WRITE,
+            params![now, by, "course.withdraw", audit_target(id), ""],
         )
         .map_err(backend)?;
         tx.commit().map_err(backend)?;

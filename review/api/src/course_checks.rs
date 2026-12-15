@@ -2,9 +2,10 @@
 //! load the course and the textbook range and call these.
 
 use crate::course_store::Course;
+use crate::proposal::is_kanji;
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The line shown whenever a course holds a counter: the data has no per-counter flag, and the app labels
 /// every number above 10.
@@ -21,6 +22,9 @@ pub struct Check {
     pub ok: bool,
     pub text: String,
     pub lessons: Vec<String>,
+    /// What fails, when it isn't a lesson (the kanji with no reading). Absent when the check passes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
     pub blocks_send: bool,
 }
 
@@ -56,11 +60,89 @@ fn check(id: &'static str, text: &str, failing: Vec<String>) -> Check {
         ok: failing.is_empty(),
         text: text.into(),
         lessons: failing,
+        detail: None,
         blocks_send: true,
     }
 }
 
-pub fn run(course: &Course, book: Book) -> Checks {
+const READINGS: &str = "Every kanji in titles, summaries, goals and notes has a reading";
+
+fn is_hiragana(c: char) -> bool {
+    matches!(c, '\u{3041}'..='\u{3096}')
+}
+
+/// Whether the furigana dictionary gives the kanji at `start` a reading, and how many kanji that covers: the
+/// longest key whose kanji part is a prefix of the kanji run there (and, only when it covers the whole run, up to
+/// three hiragana after it). The same matching as the site's `ruby.ts` and the app's `FuriganaDictionary`.
+fn read_length(chars: &[char], start: usize, readings: &BTreeMap<String, String>) -> Option<usize> {
+    let run_end = (start..chars.len())
+        .find(|&i| !is_kanji(chars[i]))
+        .unwrap_or(chars.len());
+    let mut best: Option<(usize, usize)> = None; // (total, kanji length)
+    for kanji_length in (1..=run_end - start).rev() {
+        let kanji_end = start + kanji_length;
+        let hiragana_after = chars[kanji_end..]
+            .iter()
+            .take(3)
+            .take_while(|c| is_hiragana(**c))
+            .count();
+        let max_suffix = if kanji_end == run_end {
+            hiragana_after
+        } else {
+            0
+        };
+        for suffix in (0..=max_suffix).rev() {
+            let key: String = chars[start..kanji_end + suffix].iter().collect();
+            if readings.contains_key(&key) {
+                let total = kanji_length + suffix;
+                if best.is_none_or(|(t, _)| total > t) {
+                    best = Some((total, kanji_length));
+                }
+            }
+        }
+    }
+    best.map(|(_, kanji_length)| kanji_length)
+}
+
+/// The distinct runs of kanji in `text` that `readings` gives no furigana, in order of appearance.
+pub fn unread_kanji(text: &str, readings: &BTreeMap<String, String>) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut runs: Vec<String> = Vec::new();
+    let mut run = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if is_kanji(chars[i]) {
+            if let Some(length) = read_length(&chars, i, readings) {
+                i += length;
+                if !run.is_empty() {
+                    runs.push(std::mem::take(&mut run));
+                }
+                continue;
+            }
+            run.push(chars[i]);
+        } else if !run.is_empty() {
+            runs.push(std::mem::take(&mut run));
+        }
+        i += 1;
+    }
+    if !run.is_empty() {
+        runs.push(run);
+    }
+    let mut seen = BTreeSet::new();
+    runs.retain(|r| seen.insert(r.clone()));
+    runs
+}
+
+/// The course's own words, in the order a reader meets them.
+fn course_texts(course: &Course) -> Vec<&str> {
+    let mut texts = vec![course.title.as_str(), course.summary.as_str()];
+    for l in &course.lessons {
+        texts.extend([l.title.as_str(), l.goal.as_str(), l.note.as_str()]);
+    }
+    texts
+}
+
+pub fn run(course: &Course, book: Book, readings: &BTreeMap<String, String>) -> Checks {
     let lessons = &course.lessons;
     let mut checks = Vec::new();
     checks.push(Check {
@@ -68,6 +150,7 @@ pub fn run(course: &Course, book: Book) -> Checks {
         ok: !lessons.is_empty(),
         text: "The course has at least one lesson".into(),
         lessons: Vec::new(),
+        detail: None,
         blocks_send: true,
     });
     let ids = |keep: &dyn Fn(&crate::course_store::Lesson) -> bool| -> Vec<String> {
@@ -102,11 +185,16 @@ pub fn run(course: &Course, book: Book) -> Checks {
                 .any(|i| !seen.insert((&i.dataset, &i.kind, &i.item_id)))
         }),
     ));
-    // A point that is only proposed counts as present: what is wrong with it is the proposal's business.
+    // A point that is only proposed counts as present: what is wrong with it is the proposal's business. Once a
+    // release carried it, it belongs in the data: if it isn't there, it was taken out again.
     checks.push(check(
         "items_loaded",
         "Every item is in the data, or is a grammar point proposed from this course",
-        ids(&|l| l.items.iter().any(|i| !i.loaded && i.proposal.is_none())),
+        ids(&|l| {
+            l.items
+                .iter()
+                .any(|i| !i.loaded && i.proposal.as_ref().is_none_or(|p| p.released))
+        }),
     ));
     let proposal_in = |l: &crate::course_store::Lesson, wrong: &dyn Fn(&str) -> bool| {
         l.items
@@ -143,6 +231,7 @@ pub fn run(course: &Course, book: Book) -> Checks {
             ok: false,
             text: TEXTBOOK_RANGE.into(),
             lessons: Vec::new(),
+            detail: None,
             blocks_send: true,
         },
     });
@@ -151,6 +240,25 @@ pub fn run(course: &Course, book: Book) -> Checks {
         ok: course.own_words_at.is_some(),
         text: "The author ticked that nothing is copied from a textbook".into(),
         lessons: Vec::new(),
+        detail: None,
+        blocks_send: true,
+    });
+    // The app shows furigana on every kanji, so a course can't use a kanji the data has no reading for.
+    let mut unread: Vec<String> = Vec::new();
+    for run in course_texts(course)
+        .into_iter()
+        .flat_map(|text| unread_kanji(text, readings))
+    {
+        if !unread.contains(&run) {
+            unread.push(run);
+        }
+    }
+    checks.push(Check {
+        id: "readings",
+        ok: unread.is_empty(),
+        text: READINGS.into(),
+        lessons: Vec::new(),
+        detail: (!unread.is_empty()).then(|| format!("No reading yet for: {}", unread.join(", "))),
         blocks_send: true,
     });
     let mut info = Vec::new();

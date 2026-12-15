@@ -935,3 +935,236 @@ async fn submit_refused_while_checks_fail() {
     assert_eq!(course(&s, &id, AIKO).await["own_words_at"], Value::Null);
     assert_eq!(count(&s, "SELECT COUNT(*) FROM audit_log"), audits);
 }
+
+// --- Readings, and deciding a proposal tied to a course (step 7, PR 7E) ------------------------------------
+
+async fn save_text(s: &SqliteStore, id: &str, who: &str, text: [&str; 4]) -> Response {
+    let items = verbs(s, 1);
+    let save = json!({"id": id, "title": text[0], "summary": text[1], "lessons": [
+        {"title": "Eat", "goal": text[2], "note": text[3], "items": items}]});
+    post(s, "/api/course/save", save, who).await
+}
+
+fn check_of(body: &Value, id: &str) -> Value {
+    body["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == id)
+        .unwrap()
+        .clone()
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn the_readings_check_passes_and_fails_and_names_the_kanji() {
+    let s = seeded().await;
+    let id = draft(&s, AIKO, verbs(&s, 1)).await;
+    // Kanji the loaded furigana has readings for, and none at all, pass.
+    for text in [
+        ["Food", "About", "Eat", ""],
+        ["三", "上手", "上手に食べる", "三"],
+    ] {
+        let r = save_text(&s, &id, AIKO, text).await;
+        assert_eq!(r.status, 200, "{}", r.body);
+        let c = course_checks(&s, &id, AIKO).await;
+        let readings = check_of(&c, "readings");
+        assert_eq!(readings["ok"], true, "{text:?}: {readings}");
+        assert_eq!(readings["blocks_send"], true);
+        assert!(readings.get("detail").is_none(), "{readings}");
+    }
+    // 鬱 and 贔 have none: found in the title, summary, goal and note, each named once.
+    let r = save_text(&s, &id, AIKO, ["鬱", "贔屓", "鬱の三", "上手と贔屓"]).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let c = course_checks(&s, &id, AIKO).await;
+    let readings = check_of(&c, "readings");
+    assert_eq!(readings["ok"], false, "{readings}");
+    assert_eq!(
+        readings["lessons"],
+        json!([]),
+        "the detail isn't about one lesson"
+    );
+    assert_eq!(
+        readings["text"],
+        "Every kanji in titles, summaries, goals and notes has a reading"
+    );
+    assert_eq!(readings["detail"], "No reading yet for: 鬱, 贔屓");
+    assert_eq!(c["ok"], false);
+    // It stops sending, and approving.
+    let r = submit(&s, &id, AIKO).await;
+    assert_eq!(r.status, 409, "{}", r.body);
+    assert_eq!(failing(&r.body), ["readings"]);
+    assert_eq!(status_of(&s, &id), "draft");
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_course_in_review_with_an_unread_kanji_is_not_approved() {
+    let s = seeded().await;
+    let id = in_review(&s, AIKO).await;
+    s.execute(&format!(
+        "UPDATE course_lessons SET note = '鬱' WHERE course_id = '{id}'"
+    ));
+    let r = approve(&s, &id, KEIKO).await;
+    assert_eq!(r.status, 409, "{}", r.body);
+    assert_eq!(failing(&r.body), ["readings"]);
+    assert_eq!(status_of(&s, &id), "in_review");
+}
+
+async fn course_checks(s: &SqliteStore, id: &str, who: &str) -> Value {
+    get(s, &format!("/api/course/checks?{}", q(&[("id", id)])), who)
+        .await
+        .body
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn an_approved_course_is_not_checked_again_until_it_is_sent_again() {
+    let s = seeded().await;
+    let id = approved_course(&s, AIKO, KEIKO).await;
+    s.execute(&format!(
+        "UPDATE course_lessons SET note = '鬱' WHERE course_id = '{id}'"
+    ));
+    // Nothing re-checks the approved course, and it still exports.
+    assert_eq!(status_of(&s, &id), "approved");
+    let out = get(&s, "/api/admin/export", MARTIN).await;
+    assert_eq!(out.body["courses"].as_array().unwrap().len(), 1);
+    // Editing and sending it again does.
+    assert_eq!(
+        post(&s, "/api/course/edit", json!({"id": id}), AIKO)
+            .await
+            .status,
+        200
+    );
+    let r = submit(&s, &id, AIKO).await;
+    assert_eq!(r.status, 409, "{}", r.body);
+    assert_eq!(failing(&r.body), ["readings"]);
+}
+
+fn proposal_point() -> Value {
+    json!({"id": "miteiru", "title": "てみる", "summary": "Try doing something to see what happens.",
+           "jlpt": "N4", "usage_heading": "Trying", "usage_explanation": "Try it and see.",
+           "example_jp": "やってみます。", "example_en": "I will try it."})
+}
+
+/// A draft by `who` with a proposal in its lesson; returns (course id, suggestion id).
+async fn course_with_proposal(s: &SqliteStore, who: &str) -> (String, Value) {
+    let id = draft(s, who, verbs(s, 1)).await;
+    let lesson = course(s, &id, who).await["lessons"][0]["id"].clone();
+    let r = post(
+        s,
+        "/api/course/propose",
+        json!({"course": id, "lesson": lesson, "fields": proposal_point()}),
+        who,
+    )
+    .await;
+    assert_eq!(r.status, 201, "{}", r.body);
+    let sid = r.body["lessons"][0]["items"][1]["proposal"]["id"].clone();
+    (id, sid)
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn an_accepted_proposal_that_a_release_carried_and_left_fails_items_loaded() {
+    let s = seeded().await;
+    let (id, sid) = course_with_proposal(&s, AIKO).await;
+    let r = post(
+        &s,
+        "/api/decide",
+        json!({"id": sid, "decision": "accept"}),
+        KEIKO,
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let c = course_checks(&s, &id, AIKO).await;
+    assert_eq!(
+        check_of(&c, "items_loaded")["ok"],
+        true,
+        "accepted, not yet released"
+    );
+    // Exported and carried by a release, yet the point isn't in the data: it was taken out again.
+    s.execute(&format!(
+        "INSERT INTO data_releases (id, manifest_sha256, label, first_loaded_at) VALUES (7, 'abc', '2026.11.30', '{T1}'); \
+         UPDATE suggestions SET exported_at = '{T1}', released_in = 7 WHERE id = {sid}"
+    ));
+    let c = course_checks(&s, &id, AIKO).await;
+    let loaded = check_of(&c, "items_loaded");
+    assert_eq!(loaded["ok"], false, "{loaded}");
+    assert_eq!(loaded["lessons"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn deciding_a_proposal_makes_an_approvers_open_page_stale() {
+    let s = seeded().await;
+    let (id, sid) = course_with_proposal(&s, AIKO).await;
+    let r = submit(&s, &id, AIKO).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    // Martin opens the course; Keiko decides its proposal meanwhile.
+    let seen = course(&s, &id, MARTIN).await["updated_at"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let r = post_at(
+        &s,
+        "/api/decide",
+        json!({"id": sid, "decision": "accept"}),
+        KEIKO,
+        T1,
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(
+        course_version(&s, &id),
+        T1,
+        "the decision touched the course"
+    );
+    let r = post(
+        &s,
+        "/api/course/approve",
+        json!({"id": id, "version": seen}),
+        MARTIN,
+    )
+    .await;
+    assert_eq!(r.status, 409, "{}", r.body);
+    assert!(
+        r.body["error"]
+            .as_str()
+            .unwrap()
+            .contains("changed since you opened"),
+        "{}",
+        r.body
+    );
+    assert_eq!(status_of(&s, &id), "in_review");
+    // The reloaded page approves.
+    let r = approve(&s, &id, MARTIN).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_decline_touches_its_course_only_and_a_lost_decision_touches_nothing() {
+    let s = seeded().await;
+    let (id, sid) = course_with_proposal(&s, AIKO).await;
+    let other = in_review(&s, BEN).await;
+    let r = post_at(
+        &s,
+        "/api/decide",
+        json!({"id": sid, "decision": "decline"}),
+        KEIKO,
+        T1,
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(course_version(&s, &id), T1, "a decline touches it too");
+    assert_ne!(
+        course_version(&s, &other),
+        T1,
+        "another course isn't touched"
+    );
+    // A second decision loses: the suggestion isn't open, so nothing moves.
+    let r = post_at(
+        &s,
+        "/api/decide",
+        json!({"id": sid, "decision": "accept"}),
+        KEIKO,
+        "2026-11-08T12:00:00Z",
+    )
+    .await;
+    assert_eq!(r.status, 409, "{}", r.body);
+    assert_eq!(course_version(&s, &id), T1);
+}

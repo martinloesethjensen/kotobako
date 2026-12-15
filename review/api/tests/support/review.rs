@@ -210,3 +210,18 @@ pub fn course_version(s: &SqliteStore, id: &str) -> String {
         })
         .unwrap()
 }
+
+/// A course "Food" by `author`, sent for review and approved by `approver`; returns its id.
+pub async fn approved_course(s: &SqliteStore, author: &str, approver: &str) -> String {
+    let id = course_in_review(s, author).await;
+    let version = course_version(s, &id);
+    let r = post(
+        s,
+        "/api/course/approve",
+        serde_json::json!({"id": id, "version": version}),
+        approver,
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    id
+}

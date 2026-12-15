@@ -1603,14 +1603,16 @@ pub trait ReviewStore {
     async fn ready_to_stamp(&self) -> Result<Vec<ReadyEntry>, StoreError>;
     /// Accepted suggestions and stamps not yet exported, oldest first.
     async fn export_batch(&self) -> Result<(Vec<ExportRow>, Vec<Stamp>), StoreError>;
-    /// Marks those still waiting as exported (audit row `export.mark`); returns how many of each changed.
+    /// Marks those still waiting as exported, and the courses (by id) with an approved version not yet exported
+    /// (audit row `export.mark`); returns how many suggestions, stamps and courses changed.
     async fn mark_exported(
         &self,
         suggestions: &[i64],
         stamps: &[i64],
+        courses: &[String],
         actor: &str,
         now: &str,
-    ) -> Result<(usize, usize), StoreError>;
+    ) -> Result<(usize, usize, usize), StoreError>;
     /// Stores a pending stamp with its audit row (`stamp.add`); a pending one for the target is kept.
     async fn add_stamp(&self, s: &NewStamp, actor: &str, now: &str) -> Result<(), StoreError>;
     /// Deletes the pending stamp (audit row `stamp.withdraw`); false when there was none.

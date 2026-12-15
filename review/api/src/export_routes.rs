@@ -4,12 +4,13 @@
 
 use crate::app::{parse, ApiResponse};
 use crate::auth::Principal;
+use crate::course_store::{CourseError, CourseStore, ExportCourse};
 use crate::data::DataFile;
 use crate::items::Kind;
 use crate::proposal::fields;
 use crate::review_routes::{ok, tri, unavailable};
 use crate::review_store::{ExportRow, ReviewStore};
-use crate::store::Store;
+use crate::store::{Store, StoreError};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
@@ -50,9 +51,26 @@ fn suggestion_json(r: &ExportRow) -> Value {
     })
 }
 
-pub async fn batch<S: Store + ReviewStore>(store: &S) -> ApiResponse {
+/// One course as the pull reads it: the approved version as stored (no `revision`, `since` or `author`: the
+/// pull writes those), the author's credit now (`name` only when they have a public one; never an email), and
+/// when it was approved and last exported (`null` while the pull hasn't been marked).
+fn course_json(c: &ExportCourse) -> Value {
+    let mut credit = json!({ "role": c.credit_role });
+    if let Some(name) = c.credit_name.as_deref().filter(|n| !n.is_empty()) {
+        credit["name"] = json!(name);
+    }
+    json!({
+        "course": json_or_null(Some(&c.approved_json)), "credit": credit,
+        "approved_at": c.approved_at, "exported_at": c.exported_at,
+    })
+}
+
+pub async fn batch<S: Store + ReviewStore + CourseStore>(store: &S) -> ApiResponse {
     let files = tri!(store.snapshot_files().await.map_err(unavailable));
     let (suggestions, stamps) = tri!(store.export_batch().await.map_err(unavailable));
+    let courses = tri!(store.export_courses().await.map_err(unavailable_course));
+    let withdrawn = tri!(store.withdrawn_exported().await.map_err(unavailable_course));
+    let courses: Vec<Value> = courses.iter().map(course_json).collect();
     let files: Map<String, Value> = files
         .into_iter()
         .map(|f| (f.name, Value::String(f.sha256)))
@@ -60,8 +78,14 @@ pub async fn batch<S: Store + ReviewStore>(store: &S) -> ApiResponse {
     let suggestions: Vec<Value> = suggestions.iter().map(suggestion_json).collect();
     ok(
         200,
-        json!({ "files": files, "suggestions": suggestions, "stamps": stamps }),
+        json!({ "files": files, "suggestions": suggestions, "stamps": stamps,
+                "courses": courses, "withdrawn_courses": withdrawn }),
     )
+}
+
+/// The store's refusal as the answer for a read that failed.
+fn unavailable_course(_: CourseError) -> ApiResponse {
+    unavailable(StoreError::Backend(String::new()))
 }
 
 #[derive(Deserialize)]
@@ -69,6 +93,9 @@ pub async fn batch<S: Store + ReviewStore>(store: &S) -> ApiResponse {
 struct MarkBody {
     suggestions: Vec<i64>,
     stamps: Vec<i64>,
+    /// Course ids; absent from older pulls.
+    #[serde(default)]
+    courses: Vec<String>,
 }
 
 pub async fn mark<S: ReviewStore>(
@@ -79,12 +106,19 @@ pub async fn mark<S: ReviewStore>(
 ) -> ApiResponse {
     let body: MarkBody = tri!(parse(body));
     match store
-        .mark_exported(&body.suggestions, &body.stamps, &by.email, now)
+        .mark_exported(
+            &body.suggestions,
+            &body.stamps,
+            &body.courses,
+            &by.email,
+            now,
+        )
         .await
     {
-        Ok((suggestions, stamps)) => {
-            ok(200, json!({ "suggestions": suggestions, "stamps": stamps }))
-        }
+        Ok((suggestions, stamps, courses)) => ok(
+            200,
+            json!({ "suggestions": suggestions, "stamps": stamps, "courses": courses }),
+        ),
         Err(e) => unavailable(e),
     }
 }

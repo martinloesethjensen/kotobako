@@ -323,6 +323,16 @@ review again when it is ready.
 
 The checks, approving, asking for changes and commenting are in the Worker (`/api/course/submit`, `/unsubmit`, `/edit`, `/checks`, `/approve`, `/changes`, `/comment`); the review page for them is `/courses/review`.
 
+**Withdrawing and exporting (step 7, PR 7E).** The author or Martin can withdraw a course from any status
+(`POST /api/course/withdraw {id}`); a withdrawn course can't be copied, edited, sent or approved, and its approved
+version stays on record. `GET /api/export` also lists every course with an approved version that isn't withdrawn
+(`courses`: `{course, credit: {role, name?}, approved_at, exported_at}`, the approved snapshot even while the course is
+being edited again, the credit read at that moment, never an email) and `withdrawn_courses`: the ids of withdrawn
+courses that were exported before (one never exported leaves no trace). Marking exported takes `courses: [ids]`
+too. A check "Every kanji in titles, summaries, goals and notes has a reading" blocks sending and approving: the
+loaded furigana must give every kanji a reading, and the check names the kanji that have none. Deciding a proposal
+that a course holds changes the course's version, so an approver who had the page open is asked to reload.
+
 ## Queues
 
 Reviewers → Queues builds a queue from a dataset, the kinds of item, JLPT levels, "Never approved", or pasted

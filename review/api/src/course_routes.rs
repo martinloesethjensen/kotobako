@@ -10,7 +10,7 @@ use crate::course_store::{
     course_kind, item_key, kind_targets, Course, CourseError, CourseMeta, CourseStore, LessonInput,
     NewCourse, COURSE_KINDS,
 };
-use crate::review_routes::{ok, text_field, tri, unavailable};
+use crate::review_routes::{ok, reference_sets, text_field, tri, unavailable};
 use crate::review_store::{ReviewStore, Target};
 use crate::romaji;
 use crate::store::{Role, Store};
@@ -260,6 +260,9 @@ async fn start_copy<S: Store + ReviewStore + CourseStore>(
         Ok(_) => return Err(error(404, NO_COURSE)),
         Err(e) => return Err(course_error(e)),
     };
+    if source.status == "withdrawn" {
+        return Err(error(409, "a withdrawn course can't be copied"));
+    }
     let Some(approved) = source.approved.as_ref() else {
         return Err(error(400, "only an approved course can be copied"));
     };
@@ -522,6 +525,7 @@ pub async fn search<S: CourseStore>(
 
 // --- Review: submit, checks, approve, ask for changes, comment ------------------------------------
 
+const ALREADY_WITHDRAWN: &str = "this course is already withdrawn";
 const NOT_AUTHOR: &str = "only the author can do that";
 const NOT_IN_REVIEW: &str = "this course isn't waiting for review";
 const STALE: &str = "this course changed since you opened it; reload to see the latest";
@@ -549,6 +553,11 @@ async fn book_of<S: Store>(course: &Course, store: &S) -> Book {
     }
 }
 
+/// The furigana readings the loaded data defines (none when the file isn't loaded).
+async fn readings_of<S: Store>(store: &S) -> Result<BTreeMap<String, String>, ApiResponse> {
+    Ok(reference_sets(store).await?.1)
+}
+
 /// `GET /api/course/checks?id=`: anyone who can see the course may ask.
 pub async fn checks<S: Store + CourseStore>(
     id: Option<String>,
@@ -558,7 +567,36 @@ pub async fn checks<S: Store + CourseStore>(
     let id = tri!(required(id, "id"));
     let course = tri!(visible_course(store, &id, by).await);
     let book = book_of(&course, store).await;
-    ok(200, json!(course_checks::run(&course, book)))
+    let readings = tri!(readings_of(store).await);
+    ok(200, json!(course_checks::run(&course, book, &readings)))
+}
+
+/// `POST /api/course/withdraw {id}`: the author or the owner takes a course out of use, from any status but
+/// withdrawn. The approved version stays on record: if it was exported, the next pull lists the course as
+/// withdrawn (a never-exported one leaves nothing behind). Answers the course.
+pub async fn withdraw<S: CourseStore>(
+    body: &[u8],
+    by: &Principal,
+    store: &S,
+    now: &str,
+) -> ApiResponse {
+    let body: IdBody = tri!(parse(body));
+    let course = tri!(visible_course(store, &body.id, by).await);
+    if course.author != by.email && by.role != Role::Admin {
+        return error(403, "only the author or the owner can withdraw a course");
+    }
+    if course.status == "withdrawn" {
+        return error(409, ALREADY_WITHDRAWN);
+    }
+    tri!(store
+        .withdraw_course(&body.id, &by.email, now)
+        .await
+        .map_err(|e| match e {
+            CourseError::Conflict => error(409, ALREADY_WITHDRAWN),
+            e => course_error(e),
+        }));
+    let saved = tri!(visible_course(store, &body.id, by).await);
+    course_json(200, &saved)
 }
 
 #[derive(Deserialize)]
@@ -587,7 +625,8 @@ pub async fn submit<S: Store + CourseStore>(
         return error(409, NOT_DRAFT);
     }
     course.own_words_at = body.own_words.then(|| now.to_string());
-    let result = course_checks::run(&course, book_of(&course, store).await);
+    let readings = tri!(readings_of(store).await);
+    let result = course_checks::run(&course, book_of(&course, store).await, &readings);
     if result.blocks_send() {
         return checks_fail(&result);
     }
@@ -717,7 +756,8 @@ pub async fn approve<S: Store + CourseStore>(
     let course = tri!(visible_course(store, &body.id, by).await);
     tri!(decider(&course, by));
     tri!(same_version(&course, &body.version));
-    let result = course_checks::run(&course, book_of(&course, store).await);
+    let readings = tri!(readings_of(store).await);
+    let result = course_checks::run(&course, book_of(&course, store).await, &readings);
     if !result.ok {
         return checks_fail(&result);
     }

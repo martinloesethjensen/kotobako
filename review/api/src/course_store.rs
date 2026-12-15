@@ -79,6 +79,9 @@ pub struct ProposalState {
     pub id: i64,
     /// The suggestion's status: `open`, `accepted`, `declined` or `withdrawn`.
     pub status: String,
+    /// A data release carried the accepted point, so it should be in the loaded data. For the checks only.
+    #[serde(skip)]
+    pub released: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -293,6 +296,7 @@ pub struct CourseItemRow {
     pub jlpt: Option<String>,
     pub loaded: i64,
     pub proposal_status: Option<String>,
+    pub released: i64,
 }
 
 impl From<CourseItemRow> for CourseItem {
@@ -309,7 +313,11 @@ impl From<CourseItemRow> for CourseItem {
             loaded,
             // Once the point is in the data it is a normal item, whatever became of its proposal.
             proposal: match (r.proposal_id, r.proposal_status, loaded) {
-                (Some(id), Some(status), false) => Some(ProposalState { id, status }),
+                (Some(id), Some(status), false) => Some(ProposalState {
+                    id,
+                    status,
+                    released: r.released != 0,
+                }),
                 _ => None,
             },
         }
@@ -691,7 +699,8 @@ pub const SELECT_COURSE_ITEMS: &str = concat!(
      COALESCE(i.jlpt, json_extract(",
     accepted_json!(),
     ", '$.jlpt')) AS jlpt, \
-     (i.item_id IS NOT NULL) AS loaded, s.status AS proposal_status \
+     (i.item_id IS NOT NULL) AS loaded, s.status AS proposal_status, \
+     (s.released_in IS NOT NULL) AS released \
      FROM course_items ci JOIN course_lessons l ON l.course_id = ci.course_id AND l.id = ci.lesson_id \
      LEFT JOIN items i ON i.dataset = ci.dataset AND i.kind = ci.kind AND i.item_id = ci.item_id \
      LEFT JOIN suggestions s ON s.id = ci.proposal_id \
@@ -899,9 +908,57 @@ pub const INSERT_COURSE_DELETE_AUDIT: &str =
     "INSERT INTO audit_log (at, actor, action, target, detail) \
      SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM courses WHERE id = ?6)";
 
+/// ?1 id, ?2 who, ?3 now: a course goes to `withdrawn` from any other status, by its author or the owner. The
+/// approved version stays on record (`approved_json`), so an exported course can be listed as withdrawn.
+pub const WITHDRAW_COURSE: &str =
+    "UPDATE courses SET status = 'withdrawn', withdrawn_at = ?3, updated_at = ?3 \
+     WHERE id = ?1 AND status <> 'withdrawn' \
+     AND (author = ?2 OR EXISTS (SELECT 1 FROM users WHERE email = ?2 AND role = 'admin'))";
+
+/// What export sends of a course: its approved version (never the draft being edited), the author's credit as
+/// it is now (never an email) and when it was approved and last exported. Withdrawn courses aren't sent.
+pub const SELECT_EXPORT_COURSES: &str =
+    "SELECT c.id, c.approved_json, IFNULL(u.public_role, 'native') AS credit_role, \
+     u.public_name AS credit_name, c.approved_at, c.exported_at \
+     FROM courses c LEFT JOIN users u ON u.email = c.author \
+     WHERE c.approved_json IS NOT NULL AND c.status <> 'withdrawn' ORDER BY c.approved_at, c.id";
+
+/// Courses withdrawn after an export: the pull moves them to the published `withdrawn` list.
+pub const SELECT_WITHDRAWN_EXPORTED: &str =
+    "SELECT id FROM courses WHERE status = 'withdrawn' AND exported_at IS NOT NULL ORDER BY id";
+
+/// ?1 a JSON array of ids, ?2 now. Only a course with an approved version not yet exported (never, or approved
+/// again since) changes; a withdrawn one never does.
+pub const MARK_COURSES_EXPORTED: &str = "UPDATE courses SET exported_at = ?2 \
+     WHERE id IN (SELECT value FROM json_each(?1)) AND approved_json IS NOT NULL AND status <> 'withdrawn' \
+     AND (exported_at IS NULL OR exported_at < approved_at)";
+
+/// ?1 now, ?2 who: the courses holding a proposal that this decision (by ?2 at ?1) settled get a new
+/// `updated_at`, so an approver who read the course before the ruling is told it changed. Last in the
+/// decision's batch, and only for proposals the decision itself wrote.
+pub const TOUCH_COURSES_OF_DECIDED: &str = "UPDATE courses SET updated_at = ?1 WHERE status <> 'withdrawn' \
+     AND id IN (SELECT ci.course_id FROM course_items ci JOIN suggestions s ON s.id = ci.proposal_id \
+       WHERE s.status <> 'open' AND s.decided_by = ?2 AND s.decided_at = ?1)";
+
 /// How the audit log names a course.
 pub fn audit_target(id: &str) -> String {
     format!("course/{id}")
+}
+
+/// A course as export sends it: `approved_json` is the course object without `revision`, `since` and `author`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ExportCourse {
+    pub id: String,
+    pub approved_json: String,
+    pub credit_role: String,
+    pub credit_name: Option<String>,
+    pub approved_at: Option<String>,
+    pub exported_at: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CourseIdRow {
+    pub id: String,
 }
 
 // --- The trait ------------------------------------------------------------------------------------
@@ -1031,6 +1088,16 @@ pub trait CourseStore {
         by: &str,
         now: &str,
     ) -> Result<(), CourseError>;
+
+    /// Every course with an approved version that isn't withdrawn, oldest approval first.
+    async fn export_courses(&self) -> Result<Vec<ExportCourse>, CourseError>;
+
+    /// The ids of withdrawn courses that were exported before.
+    async fn withdrawn_exported(&self) -> Result<Vec<String>, CourseError>;
+
+    /// A course to `withdrawn` by its author or the owner, from any other status; `Conflict` when nothing was
+    /// written (already withdrawn, or `by` is neither). Audit `course.withdraw`.
+    async fn withdraw_course(&self, id: &str, by: &str, now: &str) -> Result<(), CourseError>;
 
     /// The courses (and lessons) holding these proposals, in one query.
     async fn proposal_courses(&self, ids: &[i64]) -> Result<Vec<ProposalCourse>, CourseError>;

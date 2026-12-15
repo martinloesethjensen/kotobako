@@ -109,6 +109,81 @@ class PullTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("commit or set aside your changes first", err)
 
+    def course_batch(self, title="Food", withdrawn=(), **extra):
+        verb = json.loads((self.clone / "data" / "verbs.json").read_text(encoding="utf-8"))["verbs"][0]
+        verb_id = verb["dict"]
+        course = {"id": "ab3k9x", "title": title, "summary": "Eating", "levels": ["N5"], "copied_from": None,
+                  "follows": None,
+                  "lessons": [{"id": "q7w2ze", "title": "Eat", "goal": "Order a meal", "note": None,
+                               "textbook_lesson": None, "items": [{"kind": "verb", "id": verb_id}]}]}
+        course.update(extra)
+        return {"files": {}, "suggestions": [], "stamps": [], "withdrawn_courses": list(withdrawn),
+                "courses": [{"course": course, "credit": {"role": "teacher", "name": "Aiko S."},
+                             "approved_at": "2026-11-05T12:00:00Z", "exported_at": None}]}
+
+    def courses_file(self):
+        return json.loads((self.clone / "data" / "courses.json").read_text(encoding="utf-8"))
+
+    def test_a_courses_only_batch_fills_courses_json(self):
+        base = git(self.clone, "rev-parse", "HEAD")
+        code, out, err = self.run_pull(self.course_batch())
+        self.assertEqual(code, 0, err)
+        changed = git(self.clone, "diff", "--name-only", base, "HEAD").splitlines()
+        self.assertIn("data/courses.json", changed)
+        self.assertNotIn("data/manifest.sig", changed)
+        (course,) = self.courses_file()["courses"]
+        self.assertEqual((course["id"], course["revision"], course["since"]), ("ab3k9x", 1, "2026-11-07"))
+        self.assertEqual(course["author"], {"name": "Aiko S.", "role": "teacher"})
+        text = (self.clone / "data" / "courses.json").read_text(encoding="utf-8")
+        self.assertEqual(text, json.dumps(json.loads(text), indent=2, ensure_ascii=False) + "\n")
+        self.assertIn("Site suggestion ids: none. Stamp ids: none. Course ids: ab3k9x.", out.splitlines())
+        self.assertIn("### Courses", out)
+        self.assertEqual(git(self.clone, "status", "--porcelain"), "")
+        check = subprocess.run(["python3", "scripts/update_data.py", "--check"], cwd=self.clone,
+                               capture_output=True, text=True)
+        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
+    def test_a_course_with_a_missing_item_is_skipped_and_the_rest_still_pulled(self):
+        batch = self.course_batch(title="Gone")
+        batch["courses"][0]["course"]["lessons"][0]["items"][0]["id"] = "no-such-verb"
+        code, out, err = self.run_pull(batch)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(git(self.clone, "branch", "--list", "review-pull/*"), "")
+        self.assertIn("Skipped Gone (ab3k9x)", out)
+        self.assertIn("Course ids: none.", out)
+
+    def test_a_course_is_pulled_after_the_suggestions_it_depends_on(self):
+        batch = self.course_batch()
+        files = {"grammar": self.sha("grammar")}
+        batch["suggestions"] = self.example_change(files)["suggestions"]
+        batch["files"] = files
+        code, out, err = self.run_pull(batch)
+        self.assertEqual(code, 0, err)
+        self.assertIn("Site suggestion ids: 41. Stamp ids: none. Course ids: ab3k9x.", out)
+
+    def test_a_second_pull_updates_the_course_and_withdraws_it(self):
+        self.assertEqual(self.run_pull(self.course_batch())[0], 0)
+        git(self.clone, "switch", "--quiet", "-")
+        git(self.clone, "merge", "--quiet", "review-pull/2026-11-07")
+        code, out, err = self.run_pull(self.course_batch(title="Food and drink"), "--today", "2026-11-08")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.courses_file()["courses"][0]["revision"], 2)
+        self.assertEqual(self.courses_file()["courses"][0]["since"], "2026-11-07")
+        git(self.clone, "switch", "--quiet", "-")
+        git(self.clone, "merge", "--quiet", "review-pull/2026-11-08")
+        batch = {"files": {}, "suggestions": [], "stamps": [], "courses": [], "withdrawn_courses": ["ab3k9x"]}
+        code, out, err = self.run_pull(batch, "--today", "2026-11-09")
+        self.assertEqual(code, 0, err)
+        self.assertEqual((self.courses_file()["courses"], self.courses_file()["withdrawn"]), ([], ["ab3k9x"]))
+        self.assertIn("Course ids: ab3k9x.", out)
+
+    def test_a_withdrawn_course_that_was_never_published_changes_nothing(self):
+        batch = {"files": {}, "suggestions": [], "stamps": [], "courses": [], "withdrawn_courses": ["never0"]}
+        code, out, err = self.run_pull(batch)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(git(self.clone, "branch", "--list", "review-pull/*"), "")
+        self.assertEqual(self.courses_file()["withdrawn"], [])
+
     def test_empty_batch_does_nothing(self):
         code, out, _ = self.run_pull({"files": {}, "suggestions": [], "stamps": []})
         self.assertEqual(code, 0)

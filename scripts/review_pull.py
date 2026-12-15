@@ -10,7 +10,7 @@
 3. Starts review-pull/<date> from origin/main, and checks that every file the batch touches is the one the
    site loaded (otherwise: load the published data on the site, then pull again).
 4. Applies the batch (scripts/review_export.py), keeping grammar.json's and furigana.json's hand formatting,
-   runs update_data.py, and commits everything it wrote.
+   fills data/courses.json from the approved courses (suggestions first, then courses), runs update_data.py, and commits everything it wrote.
 5. Prints the PR summary. Push the branch and open a PR yourself. It's an ordinary data PR: not signed;
    `make data-release` signs merged batches. After it merges, mark the batch exported at /admin/export.
 """
@@ -87,6 +87,10 @@ def fetch_from_site():
         raise Refused(f"couldn't read {EXPORT_URL}: {error}")
 
 
+def has_courses(batch):
+    return bool(batch.get("courses") or batch.get("withdrawn_courses"))
+
+
 def touched_files(batch):
     names = {s["dataset"] for s in batch["suggestions"] if s["action"] != "note"}
     names |= {t["dataset"] for t in batch["stamps"]}
@@ -103,12 +107,27 @@ def free_branch(repo, today):
     return name
 
 
+def write_courses(repo, batch, docs, today):
+    """Applies the batch's courses to data/courses.json (the base branch's copy is the published one) and
+    returns the report lines. The site never loads courses.json, so there is no sha check for it."""
+    path = repo / "data" / "courses.json"
+    published = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    kanji = json.loads((repo / "data" / "kanji.json").read_text(encoding="utf-8"))["kanji"]
+    doc, lines = rx.apply_courses(batch, docs, published, today, kanji)
+    text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+    if not path.exists() or text != path.read_text(encoding="utf-8"):
+        path.write_text(text, encoding="utf-8")
+    return lines
+
+
 def write_data(repo, batch, today):
     """Applies the batch to data/ and returns the report."""
     data = repo / "data"
     texts = {name: (data / f"{name}.json").read_text(encoding="utf-8") for name in (*DUMPED, *PRESERVED)}
     docs = {name: json.loads(text) for name, text in texts.items()}
     report = rx.apply_batch(batch, docs, today)
+    if has_courses(batch):
+        report.courses = write_courses(repo, batch, docs, today)
     for name in touched_files(batch):
         if name in DUMPED:
             text = DUMPED[name](docs[name])
@@ -122,7 +141,7 @@ def write_data(repo, batch, today):
 def pull(repo, batch, today, base, commit):
     if git(repo, "status", "--porcelain"):
         raise Refused("commit or set aside your changes first")
-    if not batch["suggestions"] and not batch["stamps"]:
+    if not batch["suggestions"] and not batch["stamps"] and not has_courses(batch):
         print("Nothing to export.")
         return None
     if base.startswith("origin/"):
@@ -145,15 +164,23 @@ def pull(repo, batch, today, base, commit):
     result = subprocess.run([sys.executable, str(repo / "scripts" / "update_data.py")], cwd=repo,
                             capture_output=True, text=True)
     if result.returncode != 0:
-        ids = ", ".join(str(s["id"]) for s in batch["suggestions"])
+        ids = ", ".join(str(s["id"]) for s in batch["suggestions"]) or "none"
+        courses = ", ".join(c["course"]["id"] for c in batch.get("courses") or []) or "none"
         print(result.stdout + result.stderr, file=sys.stderr)
-        print(f"update_data.py failed on {branch} (left as it is). The batch had suggestions {ids}; fix the "
-              "data or decline the culprit on the site.", file=sys.stderr)
+        print(f"update_data.py failed on {branch} (left as it is). The batch had suggestions {ids} and courses "
+              f"{courses}; fix the data or decline the culprit on the site.", file=sys.stderr)
         return 2
     if commit:
         git(repo, "add", "-A")
+        if not git(repo, "status", "--porcelain"):
+            # e.g. a batch of courses the published file already has: nothing to commit, no PR to open.
+            git(repo, "switch", "--quiet", *start)
+            git(repo, "branch", "--quiet", "-D", branch)
+            return report, None
+        ids = {line.mark for line in report.courses if line.mark}
         git(repo, "commit", "--quiet", "-m",
-            f"Review pull {today}: {len(report.suggestion_ids)} suggestions, {len(report.stamp_ids)} stamps")
+            f"Review pull {today}: {len(report.suggestion_ids)} suggestions, {len(report.stamp_ids)} stamps, "
+            f"{len(ids)} courses")
     return report, branch
 
 
@@ -184,6 +211,10 @@ def main(argv=None, fetch=None):
     print(summary)
     if args.summary:
         Path(args.summary).write_text(summary, encoding="utf-8")
+    if branch is None:
+        print("Nothing in the published data changed, so there is no branch or PR. Ticking the ids above at "
+              "/admin/export is still fine.")
+        return 0
     print(f"Next: git push -u origin {branch}, open a PR with the summary above, and after it merges mark "
           "the batch exported at /admin/export.")
     return 0

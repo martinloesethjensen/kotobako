@@ -9,8 +9,11 @@ then stamps are written, and any existing stamp whose entry this batch changed i
 can't be applied (its target or parent is gone, a reading clashes) is skipped and reported, never raised.
 """
 import copy
+import json
+import unicodedata
 from dataclasses import dataclass, field
 
+import build_kanji
 import mark_reviewed as mr
 import update_data as ud
 
@@ -31,6 +34,7 @@ class Line:
     text: str
     credit: str = ""
     section: str = ""
+    mark: str = ""  # a course line only: the id the site should mark exported
 
 
 @dataclass
@@ -42,6 +46,7 @@ class Report:
     stamps_removed: list = field(default_factory=list)
     suggestion_ids: list = field(default_factory=list)
     stamp_ids: list = field(default_factory=list)
+    courses: list = field(default_factory=list)  # Lines from apply_courses; `mark` carries the ids to tick
 
 
 def credit_of(credit):
@@ -268,6 +273,163 @@ def apply_batch(batch, docs, today):
     return report
 
 
+LEVELS = ("N5", "N4", "N3", "N2", "N1")
+COURSE_KEYS = ("id", "revision", "since", "title", "summary", "levels", "author", "copied_from", "follows",
+               "lessons")
+EMPTY_COURSES = {"version": "1.0.0", "description": "Courses written by teachers and native speakers, "
+                 "approved on the review site.", "courses": [], "withdrawn": []}
+
+
+def nfc(value):
+    """`value` with every string (not key) in NFC."""
+    if isinstance(value, str):
+        return unicodedata.normalize("NFC", value)
+    if isinstance(value, list):
+        return [nfc(v) for v in value]
+    if isinstance(value, dict):
+        return {k: nfc(v) for k, v in value.items()}
+    return value
+
+
+def _item_levels(docs):
+    """{kind: {id: jlpt}} and {file: {example id: the owning entry's jlpt}} from the loaded documents."""
+    by_kind = {
+        "verb": {ud.verb_id(v): v.get("jlpt") for v in docs["verbs"]["verbs"]},
+        "word": {ud.word_id(w): w.get("jlpt") for w in docs["words"]["words"]},
+        "grammar": {p["id"]: p.get("jlpt") for p in docs["grammar"]["grammar"]},
+        "counter": {c["id"]: c.get("jlpt") for c in docs["counters"]["counters"]},
+    }
+    examples = {}
+    for name, top in (("verbs", "verbs"), ("grammar", "grammar"), ("counters", "counters")):
+        found = examples[name] = {}
+
+        def walk(node, level):
+            if isinstance(node, dict):
+                for key, value in node.items():
+                    if key == "examples" and isinstance(value, list):
+                        for example in value:
+                            if isinstance(example, dict) and "id" in example:
+                                found[example["id"]] = level
+                    walk(value, level)
+            elif isinstance(node, list):
+                for value in node:
+                    walk(value, level)
+
+        for entry in docs[name][top]:
+            walk(entry, entry.get("jlpt"))
+    return by_kind, examples
+
+
+def _levels_of(course, by_kind, examples):
+    found = set()
+    for lesson in course["lessons"]:
+        for item in lesson["items"]:
+            table = examples[item["in"]] if item["kind"] == "example" else by_kind[item["kind"]]
+            found.add(table.get(item["id"]))
+    return [level for level in LEVELS if level in found]
+
+
+def _course_object(entry):
+    """The exported snapshot as a published course (revision and since are filled in by the caller)."""
+    snapshot, credit = nfc(entry["course"]), nfc(entry["credit"])
+    author = {"name": credit["name"]} if credit.get("name") else {}
+    author["role"] = credit["role"]
+    lessons = []
+    for lesson in snapshot["lessons"]:
+        items = []
+        for item in lesson["items"]:
+            ref = {"kind": item["kind"]}
+            if item.get("in") is not None:
+                ref["in"] = item["in"]
+            ref["id"] = item["id"]
+            items.append(ref)
+        lessons.append({"id": lesson["id"], "title": lesson["title"], "goal": lesson["goal"],
+                        "note": lesson.get("note"), "textbook_lesson": lesson.get("textbook_lesson"),
+                        "items": items})
+    return {"id": snapshot["id"], "title": snapshot["title"], "summary": snapshot["summary"], "levels": [],
+            "author": author, "copied_from": snapshot.get("copied_from"), "follows": snapshot.get("follows"),
+            "lessons": lessons}
+
+
+def _course_problems(course, docs, kanji):
+    """Why update_data.py would reject `course` (a published-shape course with revision and since), or []."""
+    document = {**EMPTY_COURSES, "courses": [course]}
+    problems = ud.schema_problems("courses", document)
+    if problems:
+        return problems
+    problems = ud.check_courses(document, docs, docs["grammar"].get("books"), None)
+    if problems:
+        return problems
+    missing = sorted(build_kanji.kanji_in([json.dumps(course, ensure_ascii=False)]) - set(kanji))
+    if missing:
+        return [f"kanji.json lacks {', '.join(missing)}"]
+    return []
+
+
+def apply_courses(batch, docs, published, today, kanji):
+    """Returns (the new courses.json document, report Lines). No I/O; neither `docs` nor `published` is changed.
+
+    `docs` are the data documents after `apply_batch`; `published` is the courses.json on the base branch
+    (None counts as empty); `kanji` holds the kanji kanji.json covers. A course whose items are gone, that uses
+    a kanji kanji.json lacks, or that update_data.py would reject for another reason is skipped with a line, and
+    keeps its published copy if it had one. `Line.mark` is set on the courses the site should tick exported."""
+    out = copy.deepcopy(published) if published is not None else copy.deepcopy(EMPTY_COURSES)
+    exported = batch.get("courses") or []
+    site_withdrawn = batch.get("withdrawn_courses") or []
+    lines = []
+    if not exported and not site_withdrawn:
+        return out, lines
+
+    old = {c["id"]: c for c in out["courses"]}
+    withdrawn = list(out["withdrawn"])
+    newly = [i for i in sorted(set(site_withdrawn)) if i not in withdrawn and i in old]
+    for course_id in newly:
+        lines.append(Line(f"{old[course_id]['title']} ({course_id}): withdrawn", section="Withdrawn", mark=course_id))
+    withdrawn += newly
+    by_kind, examples = _item_levels(docs)
+
+    written = {}
+    new_ones = []
+    for entry in sorted(exported, key=lambda e: (e.get("approved_at") or "", e["course"]["id"])):
+        course = _course_object(entry)
+        course_id = course["id"]
+        if course_id in withdrawn:
+            continue
+        who = f"{course['title']} ({course_id})"
+        by = credit_of(entry["credit"])
+        if course_id in written:
+            lines.append(Line(f"Skipped {who}: the batch has it twice", by, "Skipped"))
+            continue
+        # Levels need every item to exist, so the structural checks come first.
+        problems = _course_problems({**course, "revision": 1, "since": today}, docs, kanji)
+        if problems:
+            lines.append(Line(f"Skipped {who}: {'; '.join(problems[:3])}"
+                              + (f" (and {len(problems) - 3} more)" if len(problems) > 3 else ""), by, "Skipped"))
+            continue
+        course["levels"] = _levels_of(course, by_kind, examples)
+        before = old.get(course_id)
+        if before is None:
+            course.update(revision=1, since=today)
+            lines.append(Line(f"{who}: new, revision 1", by, "New", mark=course_id))
+        else:
+            course.update(revision=before["revision"], since=before["since"])
+            if course == before:
+                lines.append(Line(f"{who}: unchanged, revision {before['revision']}", by, "Unchanged",
+                                  mark=course_id))
+            else:
+                course["revision"] = before["revision"] + 1
+                lines.append(Line(f"{who}: updated to revision {course['revision']}", by, "Updated",
+                                  mark=course_id))
+        course = {key: course[key] for key in COURSE_KEYS}
+        written[course_id] = course
+        if before is None:
+            new_ones.append(course)
+
+    out["courses"] = [written.get(c["id"], c) for c in out["courses"] if c["id"] not in newly] + new_ones
+    out["withdrawn"] = withdrawn
+    return out, lines
+
+
 def summary_markdown(report):
     """The PR body: what changed and who to credit (public names or roles only)."""
     out = ["## Review pull", ""]
@@ -283,7 +445,9 @@ def summary_markdown(report):
     section("Stamps", report.stamps_written + report.stamps_removed)
     section("Skipped", report.skipped)
     section("Notes for you", report.notes)
+    section("Courses", report.courses)
     ids = ", ".join(str(i) for i in report.suggestion_ids) or "none"
     stamp_ids = ", ".join(str(i) for i in report.stamp_ids) or "none"
-    out.append(f"Site suggestion ids: {ids}. Stamp ids: {stamp_ids}.")
+    course_ids = ", ".join(line.mark for line in report.courses if line.mark) or "none"
+    out.append(f"Site suggestion ids: {ids}. Stamp ids: {stamp_ids}. Course ids: {course_ids}.")
     return "\n".join(out) + "\n"

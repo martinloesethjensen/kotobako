@@ -1,5 +1,5 @@
 // Pure helpers for the course builder: no Svelte, no fetch, so they are unit-tested on their own.
-import type { CourseChecks as CourseChecksResult, Course, CourseCheck, CourseComment, CourseItem, CourseItemRef, CourseKind, CourseLesson, CourseSave, CourseStatus } from './api.ts';
+import type { CourseChecks as CourseChecksResult, Course, CourseCheck, CourseComment, CourseItem, CourseItemRef, CourseKind, CourseLesson, CourseSave, CourseStatus, Role } from './api.ts';
 
 /** The same item: dataset, kind and id. */
 export const sameItem = (a: CourseItemRef, b: CourseItemRef) =>
@@ -699,3 +699,60 @@ export function decisionProblem(error: { status?: number; message: string; body?
 	if (error.status === 404) return { stale: false, failure: NOT_IN_REVIEW, checks: null };
 	return { stale: false, failure: error.message, checks: null };
 }
+
+// --- Withdrawing and exporting (PR 7E) -------------------------------------------------------------
+
+/** What withdrawing does, said the way it is for this course: exported ones leave the app with the next data
+ * release; one that never went out simply goes away. */
+export const withdrawConfirm = (exportedAt: string | null) =>
+	exportedAt
+		? 'This course has been exported. The app drops it with the next data release, and learners who started it keep their lessons as their own. You can\'t undo this.'
+		: "If it's already in the app, the next data release takes it out. Learners keep its lessons as their own. You can't undo this.";
+
+/** The author or the owner, from any status but withdrawn. The Worker checks it again. */
+export const mayWithdraw = (c: { mine: boolean; status: CourseStatus }, role: Role) =>
+	(c.mine || role === 'admin') && c.status !== 'withdrawn';
+
+/** "Exported 1 Dec": on a course that was marked exported (ink, not green: it is in the app only after the data
+ * release). Withdrawn courses carry no such tag. `exported_at` may be missing from a list. */
+export const exportedTag = (c: { status: CourseStatus; exported_at?: string | null }, format: (date: Date) => string): string | null =>
+	c.exported_at && c.status !== 'withdrawn' ? `Exported ${format(new Date(c.exported_at))}` : null;
+
+export type WithdrawState = { kind: 'idle' } | { kind: 'asking' } | { kind: 'working' } | { kind: 'error'; message: string };
+
+/** The Withdraw button's confirm: `ask` opens it, `cancel` closes it without a request, `confirm` makes the one
+ * request (and does nothing unless the confirm is open). A refusal keeps it open with the reason. */
+export function createWithdrawal<T>(options: { call: () => Promise<T>; ondone: (answer: T) => void; onState: (state: WithdrawState) => void }) {
+	let open = false;
+	let working = false;
+	const set = (state: WithdrawState) => options.onState(state);
+	return {
+		ask() {
+			open = true;
+			set({ kind: 'asking' });
+		},
+		cancel() {
+			if (working) return;
+			open = false;
+			set({ kind: 'idle' });
+		},
+		async confirm() {
+			if (!open || working) return;
+			working = true;
+			set({ kind: 'working' });
+			try {
+				const answer = await options.call();
+				open = false;
+				set({ kind: 'idle' });
+				options.ondone(answer);
+			} catch (error) {
+				set({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
+			} finally {
+				working = false;
+			}
+		}
+	};
+}
+
+/** The line after a check that needs more than its text. */
+export const READINGS_HELP = 'Reword it, or ask a teacher or Martin to add the readings.';

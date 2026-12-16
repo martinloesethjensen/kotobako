@@ -11,13 +11,14 @@
 		commentOnCourse,
 		getCourse,
 		getCourseChecks,
+		withdrawCourse,
 		type Course,
 		type CourseChecks as Checks
 	} from '#lib/api.ts';
 	import CourseChecks from '#lib/CourseChecks.svelte';
 	import CourseDecision from '#lib/CourseDecision.svelte';
 	import CourseThread from '#lib/CourseThread.svelte';
-	import { decisionProblem, ownWordsLine, reviewMetaLine, reviewSteps, showsGone, STEP_NOTES } from '#lib/courses.ts';
+	import { decisionProblem, mayWithdraw, ownWordsLine, reviewMetaLine, reviewSteps, showsGone, STEP_NOTES } from '#lib/courses.ts';
 	import { shortDate } from '#lib/dates.ts';
 	import ErrorLine from '#lib/ErrorLine.svelte';
 	import Japanese from '#lib/Japanese.svelte';
@@ -26,6 +27,7 @@
 	import { replies } from '#lib/replies.svelte.ts';
 	import { decidesAll } from '#lib/roles.ts';
 	import { getSession } from '#lib/session.ts';
+	import WithdrawCourse from '#lib/WithdrawCourse.svelte';
 
 	const { me } = getSession();
 
@@ -126,21 +128,29 @@
 		{#if course.summary}<p class="summary"><Japanese text={course.summary} {readings} prose /></p>{/if}
 	</header>
 
-	<ol class="steps" aria-label="Where this course is">
-		{#each steps as step (step.label)}
-			<li class={step.state} aria-current={step.state === 'current' ? 'step' : undefined}>
-				<span class="dot" aria-hidden="true">{step.state === 'done' ? '✓' : ''}</span>
-				<span class="label">{step.label}</span>
-				{#if STEP_NOTES[step.label]}<span class="note">{STEP_NOTES[step.label]}</span>{/if}
-			</li>
-		{/each}
-	</ol>
+	{#if course.status === 'withdrawn'}<p class="tag">Withdrawn</p>{/if}
+
+	{#if course.status !== 'withdrawn'}
+		<ol class="steps" aria-label="Where this course is">
+			{#each steps as step (step.label)}
+				<li class={step.state} aria-current={step.state === 'current' ? 'step' : undefined}>
+					<span class="dot" aria-hidden="true">{step.state === 'done' ? '✓' : ''}</span>
+					<span class="label">{step.label}</span>
+					{#if STEP_NOTES[step.label]}<span class="note">{STEP_NOTES[step.label]}</span>{/if}
+				</li>
+			{/each}
+		</ol>
+	{/if}
 
 	{#if course.status === 'draft' || course.status === 'withdrawn'}
 		<p class="notice">
 			{course.status === 'withdrawn' ? 'This course was withdrawn.' : 'This course is a draft.'}
 			{#if course.mine}<a href="/courses/edit?id={course.id}">Open it in the builder</a>{/if}
 		</p>
+	{/if}
+
+	{#if mayWithdraw(course, me().role)}
+		<WithdrawCourse {course} call={() => withdrawCourse(course!.id)} ondone={(done: Course) => ((course = done), (checks = null), (outcome = null))} />
 	{/if}
 
 	<div class="stack">
@@ -285,6 +295,17 @@
 	.note {
 		font-size: 0.85rem;
 		color: var(--muted);
+	}
+
+	.tag {
+		display: inline-block;
+		margin: 0.5rem 0 0;
+		padding: 0.05rem 0.6rem;
+		border: 1px dashed var(--muted);
+		border-radius: 999px;
+		color: var(--muted);
+		font-size: 0.8rem;
+		font-weight: 500;
 	}
 
 	.notice {

@@ -124,6 +124,7 @@ const waiting = (over: Partial<CourseSummary> = {}): CourseSummary => ({
 	credit_name: null,
 	levels: [],
 	approved: false,
+	exported_at: null,
 	updated_at: '2026-12-01T09:00:00.000Z',
 	...over
 });

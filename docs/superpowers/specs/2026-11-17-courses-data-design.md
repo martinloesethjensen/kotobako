@@ -1,6 +1,7 @@
 # `data/courses.json` — design
 
-Status: file, schema and checks built (step 8, PR 8.1); export pending (step 7). Written for build order
+Status: file, schema and checks built (step 8, PR 8.1); export built (step 7, PR 7E: the Worker, the pull and the
+review site's Export page). Written for build order
 step 8 of `2026-11-08-review-site-polish-design.md` (see its "App design (step 8)" note).
 
 As built (PR 8.1): `data/courses.json` starts empty (`"courses": []`, `"withdrawn": []`) and is required from

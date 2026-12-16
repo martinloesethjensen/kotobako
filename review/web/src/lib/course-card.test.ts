@@ -21,6 +21,7 @@ const course = (over: Partial<CourseSummary> = {}): CourseSummary => ({
 	credit_name: null,
 	levels: [],
 	approved: false,
+	exported_at: null,
 	updated_at: '2026-11-20T09:00:00.000Z',
 	...over
 });

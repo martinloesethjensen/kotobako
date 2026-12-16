@@ -1,7 +1,8 @@
-import type { ReadyEntry } from './api.ts';
+import type { ExportBatch, ReadyEntry } from './api.ts';
 
 // The ids a review-pull wrote, read from the last line of its PR summary
-// ("Site suggestion ids: 12, 13. Stamp ids: none."), so the owner marks exactly those as exported.
+// ("Site suggestion ids: 12, 13. Stamp ids: none. Course ids: ab3k9x."), so the owner marks exactly those as
+// exported. An older summary has no course part.
 
 const list = (text: string | undefined) =>
 	!text || text.trim() === 'none'
@@ -11,9 +12,46 @@ const list = (text: string | undefined) =>
 				.map((n) => Number(n.trim()))
 				.filter((n) => Number.isInteger(n) && n > 0);
 
-export function idsFromSummary(text: string): { suggestions: number[]; stamps: number[] } {
-	const match = /Site suggestion ids: ([^.]*)\. Stamp ids: ([^.]*)\./.exec(text);
-	return { suggestions: list(match?.[1]), stamps: list(match?.[2]) };
+const words = (text: string | undefined) =>
+	!text || text.trim() === 'none'
+		? []
+		: text
+				.split(',')
+				.map((n) => n.trim())
+				.filter((n) => /^[a-z0-9]+$/.test(n));
+
+export function idsFromSummary(text: string): { suggestions: number[]; stamps: number[]; courses: string[] } {
+	const match = /Site suggestion ids: ([^.]*)\. Stamp ids: ([^.]*)\.(?: Course ids: ([^.]*)\.)?/.exec(text);
+	return { suggestions: list(match?.[1]), stamps: list(match?.[2]), courses: words(match?.[3]) };
+}
+
+/** A course the next pull carries: `new` (never marked exported) or `updated` (approved again since). An exported,
+ * unchanged course isn't waiting. */
+export type CourseRow = { id: string; title: string; what: 'new' | 'updated'; approved_at: string; credit: string };
+
+export function courseRows(batch: Pick<ExportBatch, 'courses'>): CourseRow[] {
+	return batch.courses.flatMap((c) => {
+		const what = c.exported_at === null ? 'new' : c.exported_at < c.approved_at ? 'updated' : null;
+		return what ? [{ id: c.course.id, title: c.course.title, what, approved_at: c.approved_at, credit: c.credit.name ?? c.credit.role }] : [];
+	});
+}
+
+/** Tick keys of everything waiting: `s<id>` suggestions, `t<id>` stamps, `c<id>` courses. */
+export const rowKeys = (b: ExportBatch) =>
+	new Set([...b.suggestions.map((s) => `s${s.id}`), ...b.stamps.map((t) => `t${t.id}`), ...courseRows(b).map((c) => `c${c.id}`)]);
+
+/** The waiting rows a pasted PR summary names. */
+export function tickFromSummary(text: string, keys: Set<string>): Set<string> {
+	const ids = idsFromSummary(text);
+	return new Set(
+		[...ids.suggestions.map((id) => `s${id}`), ...ids.stamps.map((id) => `t${id}`), ...ids.courses.map((id) => `c${id}`)].filter((k) => keys.has(k))
+	);
+}
+
+/** The three lists "Mark exported" sends. */
+export function splitTicked(ticked: Set<string>): { suggestions: number[]; stamps: number[]; courses: string[] } {
+	const of = (prefix: string) => [...ticked].filter((k) => k.startsWith(prefix)).map((k) => k.slice(1));
+	return { suggestions: of('s').map(Number), stamps: of('t').map(Number), courses: of('c') };
 }
 
 /** What the data pipeline stamps: entries of four datasets, and verb examples (the Worker's `stampable`). */
@@ -39,4 +77,11 @@ export function groupReady(entries: ReadyEntry[]): ReadyGroup[] {
 		else group.examples.push(e);
 	}
 	return [...groups.values()];
+}
+
+/** What "Tick these" did: the rows ticked, and the course ids on the line that aren't waiting (newly withdrawn
+ * courses, or ones already marked), which are fine and tick nothing. */
+export function tickReport(text: string, keys: Set<string>): { ticked: Set<string>; otherCourses: number } {
+	const ticked = tickFromSummary(text, keys);
+	return { ticked, otherCourses: idsFromSummary(text).courses.filter((id) => !keys.has(`c${id}`)).length };
 }

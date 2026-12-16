@@ -333,6 +333,15 @@ too. A check "Every kanji in titles, summaries, goals and notes has a reading" b
 loaded furigana must give every kanji a reading, and the check names the kanji that have none. Deciding a proposal
 that a course holds changes the course's version, so an approver who had the page open is asked to reload.
 
+**Withdrawing, on the pages.** On a course you wrote (or any course, if you are Martin) the builder and the review
+page offer "Withdraw this course". The confirm says what happens: once the course was exported, the app drops it with
+the next data release and learners who started it keep their lessons as their own; if it isn't marked exported, it says
+the next data release takes it out if it is already in the app (a course withdrawn before the owner ticked it may
+already be). Cancelling sends nothing. Afterwards the course is read-only with a Withdrawn tag, can't be copied, and
+appears under "Withdrawn" on the Courses page for its author and Martin. On the Courses list an exported course carries
+an ink "Exported <date>" tag next to its status: green stays for "Live in the app". A failing check can carry a line
+under it; the readings check names the kanji with no reading.
+
 ## Queues
 
 Reviewers → Queues builds a queue from a dataset, the kinds of item, JLPT levels, "Never approved", or pasted
@@ -425,8 +434,14 @@ stamp names the most senior reviewer who approved (owner, then teacher, then nat
    `main`, it stops without writing anything.
 3. Push the branch and open the PR with the summary. It isn't signed; `make data-release` signs merged batches.
 4. After it merges, open Export on the admin page, paste the summary's last line ("Site suggestion ids: …
-   Stamp ids: …") and press "Tick these", then "Mark ticked as exported". Only what the pull wrote is marked;
-   anything it skipped, or anything accepted since, stays waiting for the next pull.
+   Stamp ids: … Course ids: …") and press "Tick these", then "Mark ticked as exported". Only what the pull wrote is
+   marked; anything it skipped, or anything accepted since, stays waiting for the next pull. An older summary
+   without "Course ids" still ticks suggestions and stamps. Course ids on the line that aren't waiting (newly
+   withdrawn ones, or already marked) tick nothing, and the page says how many. The Export page's Courses rows are
+   the new and re-approved courses the pull carries; "Withdrawn courses (n)" lists every withdrawn course that was
+   ever approved, has no ticks, and the pull drops those that are in the app. Courses are in the pull too, and a
+   course the pull skips (a missing item or a kanji without stroke data) is listed under "Skipped" in its summary.
+   Nothing reaches the app until `make data-release` signs the merged data.
 5. After `make data-release` merges, open Reviewers › Published data › Load published data. A load that finishes
    with a newer signed version of a file records the release (labelled with the UTC day it was first loaded,
    `YYYY.MM.DD`, then `-2`, `-3`) and moves that data set's exported changes to "Live in the app". Mark a batch

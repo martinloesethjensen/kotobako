@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { courseMock, type CourseContext } from './mock-courses.ts';
 
 const users: CourseContext['users'] = [
@@ -50,7 +50,7 @@ function fakeSuggestions() {
 	};
 }
 
-function mock(loaded = true) {
+function mock(loaded = true, readings?: Record<string, string>) {
 	let me = users[0];
 	const suggestions = fakeSuggestions();
 	const m = courseMock({
@@ -59,6 +59,7 @@ function mock(loaded = true) {
 		isLoaded: (d) => loaded && d === 'verbs',
 		books: () => (loaded ? [{ id: 'genki-2', title: 'Genki II', edition: '3rd', first_lesson: 13, lessons: 15 }] : undefined),
 		users,
+		readings: readings ? () => readings : undefined,
 		get me() {
 			return me;
 		}
@@ -74,7 +75,7 @@ function mock(loaded = true) {
 		me = users.find((u) => u.email === email)!;
 		return m.proposalCourse(id);
 	};
-	return { as, suggestions, proposalCourse };
+	return { as, suggestions, proposalCourse, exportBatch: () => m.exportBatch(), markExported: (ids: string[]) => m.markExported(ids) };
 }
 const AIKO = 'aiko@example.com';
 const KEIKO = 'keiko@example.com';
@@ -93,12 +94,12 @@ test('the list seeds a draft of mine and others in other states, never an email'
 	const m = mock();
 	const [, body] = m.as(AIKO, '/courses');
 	const states = body.courses.map((c: any) => c.status).sort();
-	expect(states).toEqual(['approved', 'approved', 'draft', 'in_review', 'in_review']);
+	expect(states).toEqual(['approved', 'approved', 'approved', 'approved', 'draft', 'draft', 'in_review', 'in_review', 'withdrawn']);
 	expect(body.courses.find((c: any) => c.status === 'draft').mine).toBe(true);
 	expect(JSON.stringify(body)).not.toContain('@');
-	// Another reviewer doesn't see Aiko's draft; the owner does.
-	expect(m.as(KEIKO, '/courses')[1].courses).toHaveLength(4);
-	expect(m.as('owner@example.com', '/courses')[1].courses).toHaveLength(5);
+	// Another reviewer doesn't see Aiko's two drafts; the owner does.
+	expect(m.as(KEIKO, '/courses')[1].courses).toHaveLength(7);
+	expect(m.as('owner@example.com', '/courses')[1].courses).toHaveLength(9);
 });
 
 test('create, save and read back a course; others cannot save it', () => {
@@ -404,4 +405,87 @@ test('propose: the answer names the suggestion the lesson holds, as the Worker d
 	const item = moved[1].lessons[0].items.find((i: any) => i.item_id === 'temiru-2');
 	expect(moved[1].proposed).toBe(item.proposal.id);
 	expect(moved[1].proposed).not.toBe(a);
+});
+
+// --- Withdrawing, exporting and readings (PR 7E) --------------------------------------------------------------
+
+const OWNER = 'owner@example.com';
+const sorted = (xs: any[]) => xs.map((x) => x.course?.id ?? x.id).sort();
+
+test('seeds: one course exported, one re-approved after export, one withdrawn; the list says exported_at', () => {
+	const m = mock();
+	const list = m.as(AIKO, '/courses')[1].courses;
+	const at = (id: string) => list.find((c: any) => c.id === id);
+	expect(at('appr02')).toMatchObject({ status: 'approved', exported_at: expect.any(String) });
+	expect(at('appr01').exported_at).toBeNull();
+	expect(at('wdrn01')).toMatchObject({ status: 'withdrawn', mine: true });
+	const again = at('appr03');
+	expect(again.exported_at < m.as(AIKO, '/course', 'GET', {}, 'id=appr03')[1].approved_at).toBe(true);
+});
+
+test('withdraw: the author or the owner, not another teacher, and not twice', () => {
+	const m = mock();
+	const id = ready(m, AIKO);
+	expect(m.as(KEIKO, '/course/withdraw', 'POST', { id })[0]).toBe(404);
+	m.as(AIKO, '/course/submit', 'POST', { id, own_words: true });
+	expect(m.as(KEIKO, '/course/withdraw', 'POST', { id })[0]).toBe(403);
+	const [status, body] = m.as(AIKO, '/course/withdraw', 'POST', { id });
+	expect(status).toBe(200);
+	expect(body).toMatchObject({ id, status: 'withdrawn', withdrawn_at: expect.any(String) });
+	expect(m.as(AIKO, '/course/withdraw', 'POST', { id })[0]).toBe(409);
+	// The owner can withdraw someone else's approved course.
+	expect(m.as(OWNER, '/course/withdraw', 'POST', { id: 'appr01' })[1].status).toBe('withdrawn');
+	expect(m.as(AIKO, '/course/withdraw', 'POST', { id: 'nosuch' })[0]).toBe(404);
+});
+
+test('a withdrawn course keeps its approved version but cannot be copied, edited, saved or approved', () => {
+	const m = mock();
+	m.as(KEIKO, '/course/withdraw', 'POST', { id: 'appr01' });
+	const gone = m.as(OWNER, '/course', 'GET', {}, 'id=appr01')[1];
+	expect(gone.approved).not.toBeNull();
+	expect(m.as(AIKO, '/course/create', 'POST', { start: 'copy', from: 'appr01' })[0]).toBe(409);
+	expect(m.as(KEIKO, '/course/edit', 'POST', { id: 'appr01' })[0]).toBe(409);
+	expect(m.as(KEIKO, '/course/save', 'POST', { id: 'appr01', title: 'x', summary: '', lessons: [] })[0]).toBe(409);
+	expect(m.as(OWNER, '/course/approve', 'POST', { id: 'appr01', version: gone.updated_at })[0]).toBe(409);
+});
+
+test('export: approved courses that are not withdrawn, with a credit and no email; withdrawn exported ones listed', () => {
+	const m = mock();
+	const batch = m.exportBatch();
+	// Approved, and the re-approved and exported ones; not drafts, in review, or the withdrawn.
+	expect(sorted(batch.courses)).toEqual(['appr01', 'appr02', 'appr03', 'mine02']);
+	expect(batch.withdrawn_courses).toEqual(['wdrn01']);
+	const food = batch.courses.find((c: any) => c.course.id === 'appr01');
+	expect(food!.credit).toEqual({ role: 'teacher', name: 'Keiko S.' });
+	expect(food!.course.lessons[0].items[0]).toEqual({ kind: 'verb', id: 'おきる' });
+	expect(JSON.stringify(batch)).not.toContain('@');
+});
+
+test('mark: a new course gets exported_at, an unchanged exported one does not, a re-approved one does again', () => {
+	const m = mock();
+	expect(m.markExported(['appr01', 'appr02', 'nosuch', 'revw01', 'wdrn01'])).toBe(1);
+	expect(m.markExported(['appr01'])).toBe(0);
+	expect(m.markExported(['appr03'])).toBe(1);
+	expect(m.as(AIKO, '/course', 'GET', {}, 'id=appr01')[1].exported_at).not.toBeNull();
+	// A course edited and approved again after export can be marked again.
+	vi.useFakeTimers();
+	vi.setSystemTime(Date.now() + 60_000);
+	m.as(KEIKO, '/course/edit', 'POST', { id: 'appr01' });
+	m.as(KEIKO, '/course/submit', 'POST', { id: 'appr01', own_words: true });
+	m.as(OWNER, '/course/approve', 'POST', { id: 'appr01', version: version(m, 'appr01') });
+	expect(m.markExported(['appr01'])).toBe(1);
+	vi.useRealTimers();
+});
+
+test('the readings check names the kanji with no reading and blocks sending; a read kanji passes', () => {
+	const m = mock(true, { 食: 'た', 店: 'みせ' });
+	const id = m.as(AIKO, '/course/create', 'POST', { start: 'scratch', title: '食べる' })[1].id;
+	m.as(AIKO, '/course/save', 'POST', { id, title: '食べる', summary: '贔屓の店', lessons: [{ title: '鬱', goal: 'Eat', note: '', items: [{ dataset: 'verbs', kind: 'entry', item_id: 'たべる' }] }] });
+	const check = m.as(AIKO, '/course/checks', 'GET', {}, `id=${id}`)[1].checks.find((c: any) => c.id === 'readings');
+	expect(check).toMatchObject({ ok: false, blocks_send: true, detail: 'No reading yet for: 贔屓, 鬱' });
+	expect(m.as(AIKO, '/course/submit', 'POST', { id, own_words: true })[0]).toBe(409);
+	m.as(AIKO, '/course/save', 'POST', { id, title: '食べる', summary: '', lessons: [{ title: 'One', goal: 'Eat', note: '', items: [{ dataset: 'verbs', kind: 'entry', item_id: 'たべる' }] }] });
+	const ok = m.as(AIKO, '/course/checks', 'GET', {}, `id=${id}`)[1].checks.find((c: any) => c.id === 'readings');
+	expect(ok).toMatchObject({ ok: true });
+	expect(ok.detail).toBeUndefined();
 });

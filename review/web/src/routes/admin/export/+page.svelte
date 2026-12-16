@@ -3,6 +3,7 @@
 	// stamps waiting for `make review-pull`; after its PR merges, tick what it carried and mark it exported.
 	import { onMount } from 'svelte';
 	import {
+		getCourses,
 		getExport,
 		getStampable,
 		markExported,
@@ -13,7 +14,9 @@
 		type ReadyEntry
 	} from '#lib/api.ts';
 	import ErrorLine from '#lib/ErrorLine.svelte';
-	import { groupReady, idsFromSummary } from '#lib/export.ts';
+	import { courseRows, groupReady, rowKeys, splitTicked, tickReport } from '#lib/export.ts';
+	import Japanese from '#lib/Japanese.svelte';
+	import { loadReference } from '#lib/reference.ts';
 	import { CREDIT_ROLES, DATASET_TITLES, groupTitle } from '#lib/labels.ts';
 	import { suggestionHref } from '#lib/targets.ts';
 	import type { Dataset } from '#lib/api.ts';
@@ -28,32 +31,36 @@
 	 * the PR summary's ids or ticks rows: what the pull skipped, or what came after it, must stay waiting. */
 	let ticked = $state<Set<string>>(new Set());
 	let pasted = $state('');
+	let readings = $state<Record<string, string>>({});
+	/** Titles of the withdrawn courses (the batch only lists their ids). */
+	let titles = $state<Record<string, string>>({});
 
 	const dataset = (name: string) => DATASET_TITLES[name as Dataset] ?? name;
 	const credit = (c: { role: keyof typeof CREDIT_ROLES; name: string | null }) => c.name ?? CREDIT_ROLES[c.role];
 	const entryHref = (d: string, id: string) => `/item?${new URLSearchParams({ dataset: d, id })}`;
-	const empty = $derived(!!batch && batch.suggestions.length === 0 && batch.stamps.length === 0);
+	const rows = $derived(batch ? courseRows(batch) : []);
+	const empty = $derived(!!batch && batch.suggestions.length === 0 && batch.stamps.length === 0 && rows.length === 0);
+	const shortDay = (iso: string) => iso.slice(0, 10);
 
 	async function load() {
-		const [r, b] = await Promise.all([getStampable(), getExport()]);
+		const [r, b, listed] = await Promise.all([getStampable(), getExport(), getCourses().catch(() => [])]);
 		ready = r;
 		batch = b;
+		titles = Object.fromEntries(listed.map((c) => [c.id, c.title]));
 		ticked = new Set([...ticked].filter((k) => rowKeys(b).has(k)));
 	}
 
-	const rowKeys = (b: ExportBatch) =>
-		new Set([...b.suggestions.map((s) => `s${s.id}`), ...b.stamps.map((t) => `t${t.id}`)]);
-
 	/** Ticks exactly the ids in a pasted PR summary that are still waiting. */
-	function tickFromSummary() {
+	function tickFromPaste() {
 		if (!batch) return;
-		const ids = idsFromSummary(pasted);
-		const keys = rowKeys(batch);
-		ticked = new Set([...ids.suggestions.map((id) => `s${id}`), ...ids.stamps.map((id) => `t${id}`)].filter((k) => keys.has(k)));
-		notice = ticked.size === 0 ? 'No waiting ids found in that text.' : null;
+		const report = tickReport(pasted, rowKeys(batch));
+		ticked = report.ticked;
+		const others = report.otherCourses ? ` ${report.otherCourses} course ${report.otherCourses === 1 ? 'id was' : 'ids were'} not waiting (withdrawn or already marked), so nothing to tick.` : '';
+		notice = ticked.size === 0 ? `No waiting ids found in that text.${others}` : `Ticked ${ticked.size} ${ticked.size === 1 ? 'row' : 'rows'}.${others}`;
 	}
 
 	onMount(() => {
+		loadReference().then((reference) => (readings = reference.readings));
 		load().catch((error) => (failure = problem(error)));
 	});
 
@@ -101,11 +108,10 @@
 
 	const mark = () =>
 		act(async () => {
-			const ids = (prefix: string) =>
-				[...ticked].filter((k) => k.startsWith(prefix)).map((k) => Number(k.slice(1)));
-			const done = await markExported(ids('s'), ids('t'));
+			const ids = splitTicked(ticked);
+			const done = await markExported(ids.suggestions, ids.stamps, ids.courses);
 			const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-			return `Marked ${count(done.suggestions, 'suggestion')} and ${count(done.stamps, 'stamp')} as exported.`;
+			return `Marked ${count(done.suggestions, 'suggestion')}, ${count(done.stamps, 'stamp')} and ${count(done.courses, 'course')} as exported.`;
 		});
 </script>
 
@@ -170,16 +176,17 @@
 		<h2 id="waiting-heading">Waiting for export</h2>
 		<p class="hint">
 			Run <code>make review-pull</code> to put these in a data branch. After its PR merges, paste the
-			summary's last line ("Site suggestion ids: …") to tick exactly what it wrote, then mark those exported.
-			Anything it skipped stays here.
+			summary's last line ("Site suggestion ids: … Course ids: …") to tick exactly what it wrote, then mark those exported.
+			Anything it skipped stays here. Courses ride in the same pull; a skipped course is listed in its summary.
+			Nothing reaches the app until <code>make data-release</code> signs the merged data.
 		</p>
 		{#if empty}
 			<p class="quiet">Nothing is waiting for export.</p>
 		{:else}
-			<form class="paste" onsubmit={(e) => (e.preventDefault(), tickFromSummary())}>
+			<form class="paste" onsubmit={(e) => (e.preventDefault(), tickFromPaste())}>
 				<label>
 					<span>Ids from the PR summary</span>
-					<input type="text" bind:value={pasted} placeholder="Site suggestion ids: 12, 13. Stamp ids: none." />
+					<input type="text" bind:value={pasted} placeholder="Site suggestion ids: 12, 13. Stamp ids: none. Course ids: ab3k9x." />
 				</label>
 				<button type="submit">Tick these</button>
 			</form>
@@ -215,6 +222,19 @@
 						</button>
 					</li>
 				{/each}
+				{#each rows as c (`c${c.id}`)}
+					<li>
+						<label class="tick">
+							<input type="checkbox" checked={ticked.has(`c${c.id}`)} onchange={() => toggle(`c${c.id}`)} />
+							<span class="visually-hidden">Include the course {c.title}</span>
+						</label>
+						<div>
+							<a href="/courses/review?id={c.id}"><Japanese text={c.title} {readings} prose /></a>
+							<span class="kind">{c.what === 'new' ? 'New course' : 'Course approved again'}</span>
+							<p class="credit">Course {c.id} · approved {shortDay(c.approved_at)} · credited as {c.credit}</p>
+						</div>
+					</li>
+				{/each}
 			</ul>
 			<button type="button" class="primary" disabled={busy || ticked.size === 0} onclick={mark}>
 				Mark ticked as exported
@@ -223,6 +243,29 @@
 				Mark exported before your next <code>make data-release</code>: the next newer load credits these
 				changes to that release.
 			</p>
+		{/if}
+	</section>
+
+	<section aria-labelledby="withdrawn-heading">
+		<h2 id="withdrawn-heading">Withdrawn courses ({batch.withdrawn_courses.length})</h2>
+		<p class="hint">
+			The pull drops any of these that are in the app's course list. This list only grows, and there is nothing to
+			tick: a pull that finds them already gone changes nothing.
+		</p>
+		{#if batch.withdrawn_courses.length === 0}
+			<p class="quiet">No course has been withdrawn.</p>
+		{:else}
+			<ul class="rows">
+				{#each batch.withdrawn_courses as id (id)}
+					<li>
+						<div>
+							<a href="/courses/review?id={id}">{#if titles[id]}<Japanese text={titles[id]} {readings} prose />{:else}{id}{/if}</a>
+							<span class="kind">Withdrawn</span>
+							<p class="credit">Course {id}</p>
+						</div>
+					</li>
+				{/each}
+			</ul>
 		{/if}
 	</section>
 {/if}

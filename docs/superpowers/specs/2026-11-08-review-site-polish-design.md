@@ -258,6 +258,14 @@ that isn't loaded takes its title and level from the accepted JSON; copies still
 `data/courses.json`, withdrawing a published course and `exported_at` wait for 7E, so no course reaches the app yet.
 The "How it looks in the app" sketch isn't built.
 
+**As built (step 7, 7E, 2026-12-16):** the export carries every course with an approved version that isn't withdrawn
+(its snapshot, a credit read at export time, `exported_at`) and `withdrawn_courses`; `make review-pull` writes
+`data/courses.json` from it and its summary ends `Site suggestion ids: …. Stamp ids: …. Course ids: ….`. The Export page
+lists new and re-approved courses with ticks, takes the course ids in "Tick these", and shows the withdrawn ones
+without ticks. Withdrawing is on the builder and the review page (author or owner) with a confirm that does not
+promise a course was never in the app unless it was never approved. The Courses list shows "Exported <date>" in ink and
+a Withdrawn section; failing checks may carry a `detail` line, as the readings check does with the kanji.
+
 ### App design (step 8)
 
 Approved by the owner on 17 November 2026 from the canvas section "Courses in the app (iOS)" (boards

@@ -14,6 +14,7 @@
 		saveCourse,
 		submitCourse,
 		unsubmitCourse,
+		withdrawCourse,
 		withdrawSuggestion,
 		type Book,
 		type Course,
@@ -29,6 +30,7 @@
 		editApprovedConfirm,
 		goAfterSave,
 		LEAVE_REFUSED,
+		mayWithdraw,
 		proposeHref,
 		sinceApprovalNote,
 		MAX_TEXT,
@@ -51,8 +53,12 @@
 	import LessonEditor from '#lib/LessonEditor.svelte';
 	import LessonOutline from '#lib/LessonOutline.svelte';
 	import SendForReview from '#lib/SendForReview.svelte';
+	import WithdrawCourse from '#lib/WithdrawCourse.svelte';
+	import { getSession } from '#lib/session.ts';
 	import { loadReference } from '#lib/reference.ts';
 	import { replies } from '#lib/replies.svelte.ts';
+
+	const { me } = getSession();
 
 	let course = $state<Course | null>(null);
 	let failure = $state<string | null>(null);
@@ -379,11 +385,16 @@
 			</div>
 		</section>
 	{/if}
+	{#if mayWithdraw(course, me().role)}
+		<WithdrawCourse {course} call={() => withdrawCourse(course!.id)} ondone={(done: Course) => ((sending = null), (confirmingEdit = false), adopt(done))} />
+	{/if}
 	{#if droppedLine}<p class="dropped" role="status">{droppedLine}</p>{/if}
 
 	{#if !editable}
 		<p class="readonly">
-			{#if course.mine && course.status === 'in_review'}
+			{#if course.status === 'withdrawn'}
+				This course was withdrawn. It can't be edited, sent or copied.
+			{:else if course.mine && course.status === 'in_review'}
 				This course is in review. A teacher or Martin approves it, and can ask you for changes. Take it back to edit it yourself.
 			{:else if course.mine && course.status === 'approved'}
 				This course is approved. Press Edit to change it.

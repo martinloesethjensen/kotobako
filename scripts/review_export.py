@@ -143,9 +143,49 @@ def stamped_parts(dataset, entry):
     return out
 
 
-def apply_batch(batch, docs, today):
-    """Applies `batch` to `docs` (mutated) and reports what happened."""
+def example_ids(node):
+    """The ids of every example held in `node` (a part or an entry), at any depth."""
+    found = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "examples" and isinstance(value, list):
+                found += [e["id"] for e in value if isinstance(e, dict) and "id" in e]
+            found += example_ids(value)
+    elif isinstance(node, list):
+        for value in node:
+            found += example_ids(value)
+    return found
+
+
+COURSE_KIND = {"verbs": "verb", "words": "word", "grammar": "grammar", "counters": "counter"}
+
+
+def course_refs(course):
+    """What a course's items point at, as (kind, in, id)."""
+    return {(item["kind"], item.get("in") if item["kind"] == "example" else None, item["id"])
+            for lesson in course["lessons"] for item in lesson["items"]}
+
+
+def courses_using(batch, published):
+    """{(kind, in, id): course titles} for the published courses that stay published after this batch:
+    not withdrawn by it, and judged by their new snapshot when the batch has one."""
+    users = {}
+    withdrawn = set(batch.get("withdrawn_courses") or [])
+    snapshots = {e["course"]["id"]: e["course"] for e in batch.get("courses") or []}
+    for course in (published or {}).get("courses") or []:
+        if course["id"] in withdrawn:
+            continue
+        for ref in course_refs(snapshots.get(course["id"], course)):
+            users.setdefault(ref, []).append(course["title"])
+    return users
+
+
+def apply_batch(batch, docs, today, published_courses=None):
+    """Applies `batch` to `docs` (mutated) and reports what happened. A deletion of something a published
+    course still uses (`published_courses` is the published courses.json) is held back and listed as
+    skipped."""
     report = Report()
+    in_use = courses_using(batch, published_courses)
     suggestions = batch.get("suggestions", [])
     gone = "no longer in the data"
 
@@ -155,6 +195,14 @@ def apply_batch(batch, docs, today):
     def done(s, verb, section):
         report.applied.append(Line(f"{verb} {s['item_title']}", credit_of(s["credit"]), section))
         report.suggestion_ids.append(s["id"])
+
+    def hold(s, refs):
+        titles = sorted({t for ref in refs for t in in_use.get(ref, [])})
+        if titles:
+            quoted = ", ".join(f"\u201c{t}\u201d" for t in titles)
+            skip(s, f"used by the course{'s' if len(titles) > 1 else ''} {quoted}; approve the course without it "
+                    "first")
+        return bool(titles)
 
     parts = {(s["dataset"], s["entry_id"], s["kind"], s["item_id"])
              for s in suggestions if s["action"] in ("change", "add", "delete")}
@@ -239,12 +287,22 @@ def apply_batch(batch, docs, today):
             if entry is None:
                 skip(s, gone)
                 continue
+            refs = {(COURSE_KIND[dataset], None, s["entry_id"])}
+            refs |= {("example", dataset, i) for i in example_ids(entry)}
+            if hold(s, refs):
+                continue
             docs[dataset][TOP[dataset]].remove(entry)
         else:
             entry = entry_of(docs, dataset, s["entry_id"])
             found = locate(entry, s["kind"], s["item_id"]) if entry is not None else None
             if found is None:
                 skip(s, gone)
+                continue
+            part = found[0][found[1]]
+            refs = {("example", dataset, i) for i in example_ids(part)}
+            if s["kind"] == "example":
+                refs.add(("example", dataset, s["item_id"]))
+            if hold(s, refs):
                 continue
             found[0].pop(found[1])
         done(s, "Removed", "Removed")
@@ -329,11 +387,19 @@ def _levels_of(course, by_kind, examples):
     return [level for level in LEVELS if level in found]
 
 
+def _author(credit):
+    """`{name?, role}` in the spec's key order."""
+    author = {"name": credit["name"]} if credit.get("name") else {}
+    author["role"] = credit["role"]
+    return author
+
+
 def _course_object(entry):
     """The exported snapshot as a published course (revision and since are filled in by the caller)."""
     snapshot, credit = nfc(entry["course"]), nfc(entry["credit"])
-    author = {"name": credit["name"]} if credit.get("name") else {}
-    author["role"] = credit["role"]
+    copied = snapshot.get("copied_from")
+    if copied:
+        copied = {"title": copied["title"], "author": _author(copied["author"])}
     lessons = []
     for lesson in snapshot["lessons"]:
         items = []
@@ -347,12 +413,12 @@ def _course_object(entry):
                         "note": lesson.get("note"), "textbook_lesson": lesson.get("textbook_lesson"),
                         "items": items})
     return {"id": snapshot["id"], "title": snapshot["title"], "summary": snapshot["summary"], "levels": [],
-            "author": author, "copied_from": snapshot.get("copied_from"), "follows": snapshot.get("follows"),
+            "author": _author(credit), "copied_from": copied, "follows": snapshot.get("follows"),
             "lessons": lessons}
 
 
 def _course_problems(course, docs, kanji):
-    """Why update_data.py would reject `course` (a published-shape course with revision and since), or []."""
+    """Why update_data.py would reject `course` (published shape, with revision and since), or []."""
     document = {**EMPTY_COURSES, "courses": [course]}
     problems = ud.schema_problems("courses", document)
     if problems:
@@ -367,24 +433,34 @@ def _course_problems(course, docs, kanji):
 
 
 def apply_courses(batch, docs, published, today, kanji):
-    """Returns (the new courses.json document, report Lines). No I/O; neither `docs` nor `published` is changed.
+    """Returns (the new courses.json document, report Lines). No I/O; `docs` and `published` stay as they
+    were.
 
     `docs` are the data documents after `apply_batch`; `published` is the courses.json on the base branch
     (None counts as empty); `kanji` holds the kanji kanji.json covers. A course whose items are gone, that uses
     a kanji kanji.json lacks, or that update_data.py would reject for another reason is skipped with a line, and
-    keeps its published copy if it had one. `Line.mark` is set on the courses the site should tick exported."""
+    keeps its published copy if it had one. `Line.mark` is set on the courses the site should tick
+    exported."""
     out = copy.deepcopy(published) if published is not None else copy.deepcopy(EMPTY_COURSES)
     exported = batch.get("courses") or []
     site_withdrawn = batch.get("withdrawn_courses") or []
     lines = []
-    if not exported and not site_withdrawn:
+    if "courses" not in batch and not site_withdrawn:
         return out, lines
 
     old = {c["id"]: c for c in out["courses"]}
     withdrawn = list(out["withdrawn"])
+    was_withdrawn = set(withdrawn)
+    if "courses" in batch:  # the site lists every approved course; one that is missing may have gone wrong
+        listed = {e["course"]["id"] for e in exported} | set(site_withdrawn)
+        for course in out["courses"]:
+            if course["id"] not in listed:
+                lines.append(Line(f"{course['title']} ({course['id']}) is published but the site no longer lists "
+                                  "it; withdraw it on the site or check what happened", section="Unlisted"))
     newly = [i for i in sorted(set(site_withdrawn)) if i not in withdrawn and i in old]
     for course_id in newly:
-        lines.append(Line(f"{old[course_id]['title']} ({course_id}): withdrawn", section="Withdrawn", mark=course_id))
+        lines.append(Line(f"{old[course_id]['title']} ({course_id}): withdrawn", section="Withdrawn",
+                          mark=course_id))
     withdrawn += newly
     by_kind, examples = _item_levels(docs)
 
@@ -393,10 +469,13 @@ def apply_courses(batch, docs, published, today, kanji):
     for entry in sorted(exported, key=lambda e: (e.get("approved_at") or "", e["course"]["id"])):
         course = _course_object(entry)
         course_id = course["id"]
-        if course_id in withdrawn:
-            continue
         who = f"{course['title']} ({course_id})"
         by = credit_of(entry["credit"])
+        if course_id in withdrawn:
+            if course_id in was_withdrawn:
+                lines.append(Line(f"{who} is sent by the site, but the file lists it as withdrawn; it stays "
+                                  "withdrawn", by, "Skipped"))
+            continue
         if course_id in written:
             lines.append(Line(f"Skipped {who}: the batch has it twice", by, "Skipped"))
             continue

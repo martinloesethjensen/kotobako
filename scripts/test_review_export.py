@@ -447,6 +447,122 @@ class CourseTests(unittest.TestCase):
         md = rx.summary_markdown(rx.apply_batch(batch([]), docs(), TODAY))
         self.assertEqual(md.rstrip("\n").splitlines()[-1], "Site suggestion ids: none. Stamp ids: none. Course ids: none.")
 
+    def test_copied_from_is_rebuilt_in_the_specs_key_order(self):
+        origin = {"author": {"role": "native", "name": "Yumi"}, "title": "Original"}
+        doc, _ = apply_courses(courses_batch(exported(course_course(copied_from=origin))), course_doc())
+        copied = doc["courses"][0]["copied_from"]
+        self.assertEqual(list(copied), ["title", "author"])
+        self.assertEqual(list(copied["author"]), ["name", "role"])
+
+    def test_a_published_course_the_site_no_longer_lists_is_reported_and_kept(self):
+        published = course_doc([published_course(), published_course(id="keep00", title="Kept")])
+        b = courses_batch(exported(course_course(id="keep00", title="Kept")))
+        doc, lines = apply_courses(b, published)
+        self.assertEqual([c["id"] for c in doc["courses"]], ["ab3k9x", "keep00"])
+        self.assertEqual(doc["withdrawn"], [])
+        (line,) = [l for l in lines if "no longer lists" in l.text]
+        self.assertIn("Food (ab3k9x) is published but the site no longer lists it; withdraw it on the site or "
+                      "check what happened", line.text)
+        self.assertEqual(line.mark, "")
+
+    def test_the_unlisted_report_needs_the_courses_key_but_not_any_course(self):
+        published = course_doc([published_course()])
+        _, lines = apply_courses(courses_batch(), published)
+        self.assertEqual(len([l for l in lines if "no longer lists" in l.text]), 1)
+        _, lines = rx.apply_courses({"files": {}, "suggestions": [], "stamps": []}, docs(), published, TODAY, KANJI)
+        self.assertEqual(lines, [])
+
+    def test_a_listed_withdrawal_is_not_reported_as_unlisted(self):
+        _, lines = apply_courses(courses_batch(withdrawn=["ab3k9x", "never0"]), course_doc([published_course()]))
+        self.assertFalse(any("no longer lists" in l.text for l in lines))
+
+    def test_a_course_the_site_sends_but_the_file_lists_as_withdrawn_is_reported(self):
+        published = course_doc([], ["ab3k9x"])
+        doc, lines = apply_courses(courses_batch(exported(course_course())), published)
+        self.assertEqual((doc["courses"], doc["withdrawn"]), ([], ["ab3k9x"]))
+        (line,) = [l for l in lines if "withdrawn" in l.text]
+        self.assertIn("Food (ab3k9x)", line.text)
+        self.assertEqual(line.mark, "")
+
+
+def used_by_course(item, **extra):
+    return course_doc([published_course(lessons=[{"id": "q7w2ze", "title": "Eat", "goal": "Order a meal",
+                                                  "note": None, "textbook_lesson": None, "items": [item]}],
+                                        **extra)])
+
+
+class HeldDeletionTests(unittest.TestCase):
+    """A deletion of something a published course uses waits: the course has to be approved without it."""
+
+    def delete_entry(self, id=9):
+        return suggestion(id, "delete", "verbs", "entry", "たべる", "たべる")
+
+    def delete_example(self, id=9):
+        return suggestion(id, "delete", "verbs", "example", "ex3abc", "たべる")
+
+    def run_batch(self, suggestions, published, **extra):
+        d = docs()
+        b = {**batch(suggestions), "courses": [], "withdrawn_courses": [], **extra}
+        return d, rx.apply_batch(b, d, TODAY, published)
+
+    def held(self, d, report):
+        self.assertEqual(report.suggestion_ids, [])
+        line = next(l for l in report.skipped if "suggestion 9" in l.text)
+        self.assertIn("used by the course \u201cFood\u201d; approve the course without it first", line.text)
+        return line
+
+    def test_a_part_a_course_uses_is_held(self):
+        d, report = self.run_batch([self.delete_example()], used_by_course(
+            {"kind": "example", "in": "verbs", "id": "ex3abc"}))
+        self.held(d, report)
+        self.assertEqual(len(d["verbs"]["verbs"][0]["examples"]), 1)
+
+    def test_an_entry_a_course_uses_is_held(self):
+        d, report = self.run_batch([self.delete_entry()], used_by_course({"kind": "verb", "id": "たべる"}))
+        self.held(d, report)
+        self.assertEqual(len(d["verbs"]["verbs"]), 1)
+
+    def test_an_entry_whose_example_is_used_is_held(self):
+        d, report = self.run_batch([self.delete_entry()], used_by_course(
+            {"kind": "example", "in": "verbs", "id": "ex3abc"}))
+        self.held(d, report)
+
+    def test_a_part_that_holds_a_used_example_is_held(self):
+        d = docs()
+        usage = suggestion(9, "delete", "grammar", "usage", "us1abc", "n-desu")
+        published = used_by_course({"kind": "example", "in": "grammar", "id": "ex2abc"})
+        report = rx.apply_batch({**batch([usage]), "courses": []}, d, TODAY, published)
+        self.held(d, report)
+        self.assertEqual(len(d["grammar"]["grammar"][0]["usages"]), 1)
+
+    def test_other_deletions_in_the_batch_still_go_through(self):
+        free = suggestion(10, "delete", "words", "entry", "noun:いぬ", "noun:いぬ")
+        d, report = self.run_batch([self.delete_entry(), free], used_by_course({"kind": "verb", "id": "たべる"}))
+        self.assertEqual(report.suggestion_ids, [10])
+        self.assertEqual(d["words"]["words"], [])
+
+    def test_a_course_withdrawn_in_this_batch_no_longer_holds_it(self):
+        d, report = self.run_batch([self.delete_entry()], used_by_course({"kind": "verb", "id": "たべる"}),
+                                   withdrawn_courses=["ab3k9x"])
+        self.assertEqual((report.suggestion_ids, d["verbs"]["verbs"]), ([9], []))
+
+    def test_a_new_snapshot_without_the_item_no_longer_holds_it(self):
+        snapshot = course_course(items=[{"kind": "word", "id": "noun:いぬ"}])
+        d, report = self.run_batch([self.delete_entry()], used_by_course({"kind": "verb", "id": "たべる"}),
+                                   courses=[exported(snapshot)])
+        self.assertEqual((report.suggestion_ids, d["verbs"]["verbs"]), ([9], []))
+
+    def test_a_new_snapshot_that_still_uses_the_item_holds_it(self):
+        snapshot = course_course(items=[{"kind": "verb", "id": "たべる"}])
+        d, report = self.run_batch([self.delete_entry()], used_by_course({"kind": "word", "id": "noun:いぬ"}),
+                                   courses=[exported(snapshot)])
+        self.held(d, report)
+
+    def test_without_published_courses_nothing_is_held(self):
+        d = docs()
+        report = rx.apply_batch(batch([self.delete_entry()]), d, TODAY)
+        self.assertEqual((report.suggestion_ids, d["verbs"]["verbs"]), ([9], []))
+
 
 if __name__ == "__main__":
     unittest.main()

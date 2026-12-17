@@ -88,7 +88,9 @@ def fetch_from_site():
 
 
 def has_courses(batch):
-    return bool(batch.get("courses") or batch.get("withdrawn_courses"))
+    """Whether the batch carries the courses part (the site always sends the key; an empty list still lets the
+    pull notice a published course the site stopped listing)."""
+    return "courses" in batch or bool(batch.get("withdrawn_courses"))
 
 
 def touched_files(batch):
@@ -107,27 +109,47 @@ def free_branch(repo, today):
     return name
 
 
-def write_courses(repo, batch, docs, today):
-    """Applies the batch's courses to data/courses.json (the base branch's copy is the published one) and
-    returns the report lines. The site never loads courses.json, so there is no sha check for it."""
+def read_courses(repo):
     path = repo / "data" / "courses.json"
-    published = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def write_courses(repo, batch, docs, published, today):
+    """Applies the batch's courses to data/courses.json (`published` is the base branch's copy) and returns
+    the report lines and the new document. The site never loads courses.json, so there is no sha check."""
+    path = repo / "data" / "courses.json"
     kanji = json.loads((repo / "data" / "kanji.json").read_text(encoding="utf-8"))["kanji"]
     doc, lines = rx.apply_courses(batch, docs, published, today, kanji)
     text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
     if not path.exists() or text != path.read_text(encoding="utf-8"):
         path.write_text(text, encoding="utf-8")
-    return lines
+    return lines, doc
+
+
+def course_conflicts(doc, docs):
+    """Problems that a course kept in courses.json has with the data after this batch."""
+    titles = {c["id"]: c["title"] for c in doc["courses"]}
+    out = []
+    for problem in ud.check_courses(doc, docs, docs["grammar"].get("books"), None):
+        match = re.match(r"course (\w+)", problem)
+        title = titles.get(match.group(1)) if match else None
+        out.append(f"{problem}" + (f" (the course \u201c{title}\u201d)" if title else ""))
+    return out
 
 
 def write_data(repo, batch, today):
-    """Applies the batch to data/ and returns the report."""
+    """Applies the batch to data/ and returns the report and the problems a kept course has with the new data."""
     data = repo / "data"
     texts = {name: (data / f"{name}.json").read_text(encoding="utf-8") for name in (*DUMPED, *PRESERVED)}
     docs = {name: json.loads(text) for name, text in texts.items()}
-    report = rx.apply_batch(batch, docs, today)
+    published = read_courses(repo)
+    report = rx.apply_batch(batch, docs, today, published)
+    conflicts = []
     if has_courses(batch):
-        report.courses = write_courses(repo, batch, docs, today)
+        report.courses, doc = write_courses(repo, batch, docs, published, today)
+        conflicts = course_conflicts(doc, docs)
+    elif published is not None:
+        conflicts = course_conflicts(published, docs)
     for name in touched_files(batch):
         if name in DUMPED:
             text = DUMPED[name](docs[name])
@@ -135,7 +157,7 @@ def write_data(repo, batch, today):
             text = json_preserve.rewrite(texts[name], docs[name])
         if text != texts[name]:
             (data / f"{name}.json").write_text(text, encoding="utf-8")
-    return report
+    return report, conflicts
 
 
 def pull(repo, batch, today, base, commit):
@@ -160,7 +182,13 @@ def pull(repo, batch, today, base, commit):
             raise Refused(
                 f"The site's copy of {name}.json is older than main: load the published data on the site, then "
                 "pull again. If main has unreleased data changes, run make data-release first.")
-    report = write_data(repo, batch, today)
+    report, conflicts = write_data(repo, batch, today)
+    if conflicts:
+        print(rx.summary_markdown(report))
+        print(f"error: a published course no longer fits the data this batch leaves (branch {branch} left as it "
+              "is):\n  " + "\n  ".join(conflicts) + "\nWays out: on the site, approve the course without that "
+              "item or withdraw the course; or decline the deletion; then pull again.", file=sys.stderr)
+        return 2
     result = subprocess.run([sys.executable, str(repo / "scripts" / "update_data.py")], cwd=repo,
                             capture_output=True, text=True)
     if result.returncode != 0:
@@ -211,6 +239,9 @@ def main(argv=None, fetch=None):
     print(summary)
     if args.summary:
         Path(args.summary).write_text(summary, encoding="utf-8")
+    if branch is None and not (report.courses or report.skipped or report.notes):
+        print("Nothing to export.")
+        return 0
     if branch is None:
         print("Nothing in the published data changed, so there is no branch or PR. Ticking the ids above at "
               "/admin/export is still fine.")

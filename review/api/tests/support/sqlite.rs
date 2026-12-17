@@ -1904,9 +1904,9 @@ impl CourseStore for SqliteStore {
         Ok(query(&conn, SELECT_EXPORT_COURSES, [])?)
     }
 
-    async fn withdrawn_exported(&self) -> Result<Vec<String>, CourseError> {
+    async fn withdrawn_approved(&self) -> Result<Vec<String>, CourseError> {
         let conn = self.conn.borrow();
-        let rows: Vec<CourseIdRow> = query(&conn, SELECT_WITHDRAWN_EXPORTED, [])?;
+        let rows: Vec<CourseIdRow> = query(&conn, SELECT_WITHDRAWN_APPROVED, [])?;
         Ok(rows.into_iter().map(|r| r.id).collect())
     }
 

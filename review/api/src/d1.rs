@@ -1907,8 +1907,8 @@ impl CourseStore for D1Store {
         Ok(self.rows(SELECT_EXPORT_COURSES, &[]).await?)
     }
 
-    async fn withdrawn_exported(&self) -> Result<Vec<String>, CourseError> {
-        let rows: Vec<CourseIdRow> = self.rows(SELECT_WITHDRAWN_EXPORTED, &[]).await?;
+    async fn withdrawn_approved(&self) -> Result<Vec<String>, CourseError> {
+        let rows: Vec<CourseIdRow> = self.rows(SELECT_WITHDRAWN_APPROVED, &[]).await?;
         Ok(rows.into_iter().map(|r| r.id).collect())
     }
 

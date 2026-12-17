@@ -1168,3 +1168,44 @@ async fn a_decline_touches_its_course_only_and_a_lost_decision_touches_nothing()
     assert_eq!(r.status, 409, "{}", r.body);
     assert_eq!(course_version(&s, &id), T1);
 }
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_proposal_withdrawn_after_the_checks_stops_the_write() {
+    use review_api::course_store::{CourseError, CourseStore};
+    let s = seeded().await;
+    let (id, sid) = course_with_proposal(&s, AIKO).await;
+    assert_eq!(
+        post(
+            &s,
+            "/api/decide",
+            json!({"id": sid, "decision": "accept"}),
+            KEIKO
+        )
+        .await
+        .status,
+        200
+    );
+    assert_eq!(submit(&s, &id, AIKO).await.status, 200);
+    let version = course_version(&s, &id);
+    // The checks passed on this version; then the suggestion went away before the write.
+    s.execute(&format!(
+        "UPDATE suggestions SET status = 'withdrawn' WHERE id = {sid}"
+    ));
+    let r = s
+        .approve_course(&id, &json!({"id": id}), &version, MARTIN, T1)
+        .await;
+    assert_eq!(r, Err(CourseError::Conflict));
+    assert_eq!(status_of(&s, &id), "in_review");
+    assert_eq!(
+        count(
+            &s,
+            "SELECT COUNT(*) FROM audit_log WHERE action = 'course.approve'"
+        ),
+        0
+    );
+    // Through the route the checks refuse it first; an accepted proposal still approves.
+    s.execute(&format!(
+        "UPDATE suggestions SET status = 'accepted' WHERE id = {sid}"
+    ));
+    assert_eq!(approve(&s, &id, MARTIN).await.status, 200);
+}

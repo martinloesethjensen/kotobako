@@ -176,6 +176,8 @@ pub struct CourseSummary {
     /// The approved snapshot's levels, N5 first; empty until approved.
     pub levels: Vec<String>,
     pub approved: bool,
+    /// When the approved version was last marked exported (the pull's tick); null until then.
+    pub exported_at: Option<String>,
     pub updated_at: String,
 }
 
@@ -249,6 +251,7 @@ pub struct SummaryRow {
     pub credit_name: Option<String>,
     pub levels_json: String,
     pub approved: i64,
+    pub exported_at: Option<String>,
     pub updated_at: String,
 }
 
@@ -270,6 +273,7 @@ impl From<SummaryRow> for CourseSummary {
             credit_name: r.credit_name,
             levels: serde_json::from_str(&r.levels_json).unwrap_or_default(),
             approved: r.approved != 0,
+            exported_at: r.exported_at,
             updated_at: r.updated_at,
         }
     }
@@ -722,7 +726,7 @@ pub const SELECT_COURSES: &str =
        EXISTS (SELECT 1 FROM course_items i WHERE i.lesson_id = l.id)) AS filled_lessons, \
      IFNULL(u.public_role, 'native') AS author_role, u.public_name AS credit_name, \
      IFNULL(json_extract(c.approved_json, '$.levels'), '[]') AS levels_json, \
-     (c.approved_json IS NOT NULL) AS approved, c.updated_at \
+     (c.approved_json IS NOT NULL) AS approved, c.exported_at, c.updated_at \
      FROM courses c LEFT JOIN users u ON u.email = c.author ORDER BY c.updated_at DESC, c.id";
 
 /// ?1 `targets_json`: those that are loaded items, as `item_key`s. Joins on the three key columns so the
@@ -828,7 +832,7 @@ pub const SELECT_PROPOSAL_COURSES: &str = "SELECT ci.proposal_id AS proposal_id,
      1 + (SELECT COUNT(*) FROM course_lessons l2 WHERE l2.course_id = c.id AND l2.position < l.position) AS lesson \
      FROM course_items ci JOIN courses c ON c.id = ci.course_id \
      JOIN course_lessons l ON l.course_id = ci.course_id AND l.id = ci.lesson_id \
-     WHERE ci.proposal_id IN (SELECT value FROM json_each(?1)) \
+     WHERE ci.proposal_id IN (SELECT value FROM json_each(?1)) AND c.status <> 'withdrawn' \
      ORDER BY ci.proposal_id, c.created_at, c.id, l.position";
 
 /// A course holding a proposal, for the inbox. `author` is for the route's visibility check only.
@@ -855,11 +859,15 @@ pub const UPDATE_COURSE_STATUS: &str = "UPDATE courses SET status = ?3, updated_
 // comment, read mark or audit row behind. The caller checks the first statement's change count.
 
 /// ?1 id, ?2 snapshot JSON, ?3 approver, ?4 now, ?5 the `updated_at` the approver read: in review,
-/// still that version, and not the approver's own course.
+/// still that version, and not the approver's own course; and no item that isn't loaded is tied to a proposal
+/// that isn't accepted (one withdrawn or declined after the checks ran).
 pub const APPROVE_COURSE: &str =
     "UPDATE courses SET status = 'approved', approved_json = ?2, approved_by = ?3, \
      approved_at = ?4, updated_at = ?4 WHERE id = ?1 AND status = 'in_review' AND author <> ?3 \
-     AND updated_at = ?5";
+     AND updated_at = ?5 \
+     AND NOT EXISTS (SELECT 1 FROM course_items ci JOIN suggestions s ON s.id = ci.proposal_id \
+       WHERE ci.course_id = ?1 AND s.status <> 'accepted' AND NOT EXISTS \
+       (SELECT 1 FROM items i WHERE i.dataset = ci.dataset AND i.kind = ci.kind AND i.item_id = ci.item_id))";
 
 /// ?1 id, ?2 now, ?3 the one asking, ?4 the `updated_at` the reviewer read: back to a draft; the approved
 /// snapshot, if any, is kept.
@@ -885,18 +893,18 @@ pub const READ_COURSE_AFTER_WRITE: &str = "INSERT INTO course_reads (user, cours
 pub const AUDIT_AFTER_WRITE: &str = "INSERT INTO audit_log (at, actor, action, target, detail) \
      SELECT ?1, ?2, ?3, ?4, ?5 WHERE changes() > 0";
 
-/// A never-exported draft goes with its lessons, items and comments. Children first; each is guarded by
+/// A never-exported draft with no approved version goes with its lessons, items and comments. Children first; each is guarded by
 /// the course still being a never-exported draft, and the course row goes last.
 pub const DELETE_DRAFT_ITEMS: &str = "DELETE FROM course_items WHERE course_id = ?1 AND \
-     EXISTS (SELECT 1 FROM courses WHERE id = ?1 AND status = 'draft' AND exported_at IS NULL)";
+     EXISTS (SELECT 1 FROM courses WHERE id = ?1 AND status = 'draft' AND exported_at IS NULL AND approved_json IS NULL)";
 pub const DELETE_DRAFT_LESSONS: &str = "DELETE FROM course_lessons WHERE course_id = ?1 AND \
-     EXISTS (SELECT 1 FROM courses WHERE id = ?1 AND status = 'draft' AND exported_at IS NULL)";
+     EXISTS (SELECT 1 FROM courses WHERE id = ?1 AND status = 'draft' AND exported_at IS NULL AND approved_json IS NULL)";
 pub const DELETE_DRAFT_COMMENTS: &str = "DELETE FROM course_comments WHERE course_id = ?1 AND \
-     EXISTS (SELECT 1 FROM courses WHERE id = ?1 AND status = 'draft' AND exported_at IS NULL)";
+     EXISTS (SELECT 1 FROM courses WHERE id = ?1 AND status = 'draft' AND exported_at IS NULL AND approved_json IS NULL)";
 pub const DELETE_DRAFT_READS: &str = "DELETE FROM course_reads WHERE course_id = ?1 AND \
-     EXISTS (SELECT 1 FROM courses WHERE id = ?1 AND status = 'draft' AND exported_at IS NULL)";
+     EXISTS (SELECT 1 FROM courses WHERE id = ?1 AND status = 'draft' AND exported_at IS NULL AND approved_json IS NULL)";
 pub const DELETE_DRAFT: &str =
-    "DELETE FROM courses WHERE id = ?1 AND status = 'draft' AND exported_at IS NULL";
+    "DELETE FROM courses WHERE id = ?1 AND status = 'draft' AND exported_at IS NULL AND approved_json IS NULL";
 
 /// ?1 now, ?2 actor, ?3 action, ?4 target, ?5 detail, ?6 course id: the audit row of a write that left the
 /// course's `updated_at` at `now`; nothing is logged if the write didn't happen.
@@ -923,9 +931,10 @@ pub const SELECT_EXPORT_COURSES: &str =
      FROM courses c LEFT JOIN users u ON u.email = c.author \
      WHERE c.approved_json IS NOT NULL AND c.status <> 'withdrawn' ORDER BY c.approved_at, c.id";
 
-/// Courses withdrawn after an export: the pull moves them to the published `withdrawn` list.
-pub const SELECT_WITHDRAWN_EXPORTED: &str =
-    "SELECT id FROM courses WHERE status = 'withdrawn' AND exported_at IS NOT NULL ORDER BY id";
+/// Every withdrawn course that was ever approved, marked exported or not (it may have been in a pull the owner
+/// hasn't ticked yet): the pull moves the ones the published file has to its `withdrawn` list and ignores the rest.
+pub const SELECT_WITHDRAWN_APPROVED: &str =
+    "SELECT id FROM courses WHERE status = 'withdrawn' AND approved_json IS NOT NULL ORDER BY id";
 
 /// ?1 a JSON array of ids, ?2 now. Only a course with an approved version not yet exported (never, or approved
 /// again since) changes; a withdrawn one never does.
@@ -1092,8 +1101,8 @@ pub trait CourseStore {
     /// Every course with an approved version that isn't withdrawn, oldest approval first.
     async fn export_courses(&self) -> Result<Vec<ExportCourse>, CourseError>;
 
-    /// The ids of withdrawn courses that were exported before.
-    async fn withdrawn_exported(&self) -> Result<Vec<String>, CourseError>;
+    /// The ids of withdrawn courses that had an approved version.
+    async fn withdrawn_approved(&self) -> Result<Vec<String>, CourseError>;
 
     /// A course to `withdrawn` by its author or the owner, from any other status; `Conflict` when nothing was
     /// written (already withdrawn, or `by` is neither). Audit `course.withdraw`.

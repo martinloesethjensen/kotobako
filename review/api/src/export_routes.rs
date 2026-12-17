@@ -69,7 +69,7 @@ pub async fn batch<S: Store + ReviewStore + CourseStore>(store: &S) -> ApiRespon
     let files = tri!(store.snapshot_files().await.map_err(unavailable));
     let (suggestions, stamps) = tri!(store.export_batch().await.map_err(unavailable));
     let courses = tri!(store.export_courses().await.map_err(unavailable_course));
-    let withdrawn = tri!(store.withdrawn_exported().await.map_err(unavailable_course));
+    let withdrawn = tri!(store.withdrawn_approved().await.map_err(unavailable_course));
     let courses: Vec<Value> = courses.iter().map(course_json).collect();
     let files: Map<String, Value> = files
         .into_iter()

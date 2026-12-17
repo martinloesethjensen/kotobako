@@ -670,13 +670,97 @@ async fn withdraw_by_author_or_owner_only() {
 }
 
 #[tokio::test(flavor = "current_thread")]
-async fn withdrawing_a_never_exported_course_leaves_no_tombstone() {
+async fn withdrawing_a_course_that_was_never_approved_leaves_no_tombstone() {
     let s = seeded().await;
-    let id = approved_course(&s, AIKO, KEIKO).await;
+    let id = course_in_review(&s, AIKO).await;
     assert_eq!(withdraw(&s, &id, AIKO).await.status, 200);
     let out = get(&s, "/api/admin/export", MARTIN).await;
     assert_eq!(out.body["courses"], json!([]));
     assert_eq!(out.body["withdrawn_courses"], json!([]));
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_draft_with_an_approved_version_is_withdrawn_not_deleted() {
+    use review_api::course_store::{CourseError, CourseStore};
+    let s = seeded().await;
+    let id = approved_course(&s, AIKO, KEIKO).await;
+    assert_eq!(
+        post(&s, "/api/course/edit", json!({"id": id}), AIKO)
+            .await
+            .status,
+        200
+    );
+    assert_eq!(status_of(&s, &id), "draft");
+    for who in [AIKO, MARTIN] {
+        let r = post(&s, "/api/course/delete", json!({"id": id}), who).await;
+        assert_eq!(r.status, 409, "{}", r.body);
+        assert!(
+            r.body["error"]
+                .as_str()
+                .unwrap()
+                .contains("withdraw it instead"),
+            "{}",
+            r.body
+        );
+    }
+    // The SQL says the same, whatever the route checked.
+    let r = s.delete_draft(&id, AIKO, T0).await;
+    assert_eq!(r, Err(CourseError::NotDraft));
+    assert_eq!(
+        count(
+            &s,
+            &format!("SELECT COUNT(*) FROM courses WHERE id = '{id}'")
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &s,
+            &format!("SELECT COUNT(*) FROM course_lessons WHERE course_id = '{id}'")
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &s,
+            "SELECT COUNT(*) FROM audit_log WHERE action = 'course.delete'"
+        ),
+        0
+    );
+    assert_eq!(withdraw(&s, &id, AIKO).await.status, 200);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_summary_carries_exported_at() {
+    let s = seeded().await;
+    let id = approved_course(&s, AIKO, KEIKO).await;
+    let list = get(&s, "/api/courses", AIKO).await;
+    let mine = list.body["courses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == id.as_str())
+        .unwrap()
+        .clone();
+    assert!(mine.get("exported_at").is_some(), "{mine}");
+    assert_eq!(mine["exported_at"], Value::Null);
+    let r = post(
+        &s,
+        "/api/admin/exported",
+        json!({"suggestions": [], "stamps": [], "courses": [id]}),
+        MARTIN,
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let list = get(&s, "/api/courses", BEN).await;
+    let mine = list.body["courses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == id.as_str())
+        .unwrap()
+        .clone();
+    assert_eq!(mine["exported_at"], T0);
 }
 
 #[tokio::test(flavor = "current_thread")]

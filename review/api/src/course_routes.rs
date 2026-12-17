@@ -477,6 +477,12 @@ pub async fn delete<S: CourseStore>(
     if course.author != by.email && by.role != Role::Admin {
         return error(403, "only the author or the owner can delete a course");
     }
+    if course.approved.is_some() {
+        return error(
+            409,
+            "this course has an approved version and can't be deleted; withdraw it instead",
+        );
+    }
     if course.exported_at.is_some() {
         return error(
             409,

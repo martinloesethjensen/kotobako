@@ -378,8 +378,8 @@ async fn export_skips_drafts_and_in_review() {
     assert_eq!(ids, vec![&json!(approved)], "{out}");
     assert_eq!(
         out["withdrawn_courses"],
-        json!([]),
-        "never exported: no tombstone"
+        json!([gone]),
+        "approved once, so listed even though never marked"
     );
 }
 
@@ -412,7 +412,7 @@ async fn credit_read_at_export_time() {
 }
 
 #[tokio::test(flavor = "current_thread")]
-async fn withdrawn_listed_only_when_exported_before() {
+async fn withdrawn_listed_for_every_approved_course_whether_or_not_exported() {
     let s = seeded().await;
     let sent = approved_course(&s, AIKO, KEIKO).await;
     let unsent = approved_course(&s, BEN, KEIKO).await;
@@ -428,7 +428,25 @@ async fn withdrawn_listed_only_when_exported_before() {
         json!([]),
         "a withdrawn course isn't sent again"
     );
-    assert_eq!(out["withdrawn_courses"], json!([sent]));
+    let mut both = vec![sent.clone(), unsent.clone()];
+    both.sort();
+    assert_eq!(
+        out["withdrawn_courses"],
+        json!(both),
+        "one withdrawn between the pull and the tick is listed too"
+    );
+    // A course withdrawn before it was ever approved has nothing to take out of the app.
+    let draft = post(
+        &s,
+        "/api/course/create",
+        json!({"start": "scratch", "title": "Never approved"}),
+        AIKO,
+    )
+    .await;
+    let draft = draft.body["id"].as_str().unwrap().to_string();
+    let r = post(&s, "/api/course/withdraw", json!({"id": draft}), AIKO).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(export(&s).await["withdrawn_courses"], json!(both));
 }
 
 #[tokio::test(flavor = "current_thread")]

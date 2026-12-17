@@ -2,7 +2,7 @@
 //! load the course and the textbook range and call these.
 
 use crate::course_store::Course;
-use crate::proposal::is_kanji;
+use crate::proposal::{is_hiragana, is_kanji};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -66,10 +66,6 @@ fn check(id: &'static str, text: &str, failing: Vec<String>) -> Check {
 }
 
 const READINGS: &str = "Every kanji in titles, summaries, goals and notes has a reading";
-
-fn is_hiragana(c: char) -> bool {
-    matches!(c, '\u{3041}'..='\u{3096}')
-}
 
 /// Whether the furigana dictionary gives the kanji at `start` a reading, and how many kanji that covers: the
 /// longest key whose kanji part is a prefix of the kanji run there (and, only when it covers the whole run, up to

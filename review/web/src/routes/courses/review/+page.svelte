@@ -145,7 +145,7 @@
 	{#if course.status === 'draft' || course.status === 'withdrawn'}
 		<p class="notice">
 			{course.status === 'withdrawn' ? 'This course was withdrawn.' : 'This course is a draft.'}
-			{#if course.mine}<a href="/courses/edit?id={course.id}">Open it in the builder</a>{/if}
+			{#if course.mine && course.status === 'draft'}<a href="/courses/edit?id={course.id}">Open it in the builder</a>{/if}
 		</p>
 	{/if}
 

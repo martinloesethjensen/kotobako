@@ -31,6 +31,7 @@
 		goAfterSave,
 		LEAVE_REFUSED,
 		mayWithdraw,
+		withdrawAfterSave,
 		proposeHref,
 		sinceApprovalNote,
 		MAX_TEXT,
@@ -93,8 +94,13 @@
 	const builder = createBuilder({
 		save: saveCourse,
 		read: () => ({ id: course?.id ?? '', title, summary, lessons }),
-		apply: (next) => (lessons = next),
-		onState: (state) => (saveState = state)
+		// A late save result must not touch the page once the course is withdrawn (read-only).
+		apply: (next) => {
+			if (course?.status !== 'withdrawn') lessons = next;
+		},
+		onState: (state) => {
+			if (course?.status !== 'withdrawn') saveState = state;
+		}
 	});
 	const changed = () => {
 		notice = null;
@@ -229,6 +235,19 @@
 		}
 	}
 
+	/** Saves what is on screen, then withdraws; the editor is inert (busy) from the first moment, and stays so
+	 * until the withdrawn course is adopted. A failed save or withdrawal frees it again. */
+	async function withdraw(): Promise<Course> {
+		if (!course) throw new Error('This course is not loaded.');
+		busy = true;
+		try {
+			return await withdrawAfterSave({ flush: () => builder.flush(), withdraw: () => withdrawCourse(course!.id) });
+		} catch (error) {
+			busy = false;
+			throw error instanceof ApiError ? new Error(error.message) : error;
+		}
+	}
+
 	/** Only the comments come from the answer: the outline on screen may be ahead of the server. */
 	async function comment(body: string, lesson?: string) {
 		if (!course) return;
@@ -358,7 +377,7 @@
 		{/if}
 	</header>
 
-	{#if saveState.kind === 'error'}
+	{#if editable && saveState.kind === 'error'}
 		<ErrorLine message={saveState.message} />
 		{#if saveState.retryable !== false}<button type="button" class="small retry" onclick={() => builder.retry()}>Try again</button>{/if}
 	{/if}
@@ -386,7 +405,7 @@
 		</section>
 	{/if}
 	{#if mayWithdraw(course, me().role)}
-		<WithdrawCourse {course} call={() => withdrawCourse(course!.id)} ondone={(done: Course) => ((sending = null), (confirmingEdit = false), adopt(done))} />
+		<WithdrawCourse {course} call={withdraw} ondone={(done: Course) => ((sending = null), (confirmingEdit = false), adopt(done), (busy = false))} />
 	{/if}
 	{#if droppedLine}<p class="dropped" role="status">{droppedLine}</p>{/if}
 

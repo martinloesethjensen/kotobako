@@ -9,7 +9,7 @@
 		call,
 		ondone
 	}: {
-		course: { id: string; exported_at: string | null };
+		course: { id: string; exported_at: string | null; approved: unknown };
 		call: () => Promise<unknown>;
 		ondone: (answer: any) => void;
 	} = $props();
@@ -24,7 +24,7 @@
 		<button type="button" class="quiet" onclick={flow.ask}>Withdraw this course</button>
 	{:else}
 		<section class="confirm" aria-label="Withdraw this course">
-			<p>{withdrawConfirm(course.exported_at)}</p>
+			<p>{withdrawConfirm(course.exported_at, course.approved !== null)}</p>
 			{#if state.kind === 'error'}<ErrorLine message={state.message} />{/if}
 			<div class="buttons">
 				<button type="button" class="primary" disabled={state.kind === 'working'} onclick={flow.confirm}>Withdraw course</button>

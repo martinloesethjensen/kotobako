@@ -83,5 +83,5 @@ export function groupReady(entries: ReadyEntry[]): ReadyGroup[] {
  * courses, or ones already marked), which are fine and tick nothing. */
 export function tickReport(text: string, keys: Set<string>): { ticked: Set<string>; otherCourses: number } {
 	const ticked = tickFromSummary(text, keys);
-	return { ticked, otherCourses: idsFromSummary(text).courses.filter((id) => !keys.has(`c${id}`)).length };
+	return { ticked, otherCourses: new Set(idsFromSummary(text).courses.filter((id) => !keys.has(`c${id}`))).size };
 }

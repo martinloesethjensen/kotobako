@@ -337,7 +337,8 @@ that a course holds changes the course's version, so an approver who had the pag
 page offer "Withdraw this course". The confirm says what happens: once the course was exported, the app drops it with
 the next data release and learners who started it keep their lessons as their own; if it isn't marked exported, it says
 the next data release takes it out if it is already in the app (a course withdrawn before the owner ticked it may
-already be). Cancelling sends nothing. Afterwards the course is read-only with a Withdrawn tag, can't be copied, and
+already be); a course that was never approved can't be in the app, so it says only that it is set aside for good.
+The builder saves what is on screen first (and doesn't withdraw if that fails) and is inert while it runs. Cancelling sends nothing. Afterwards the course is read-only with a Withdrawn tag, can't be copied, and
 appears under "Withdrawn" on the Courses page for its author and Martin. On the Courses list an exported course carries
 an ink "Exported <date>" tag next to its status: green stays for "Live in the app". A failing check can carry a line
 under it; the readings check names the kanji with no reading.

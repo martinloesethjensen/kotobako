@@ -702,12 +702,23 @@ export function decisionProblem(error: { status?: number; message: string; body?
 
 // --- Withdrawing and exporting (PR 7E) -------------------------------------------------------------
 
-/** What withdrawing does, said the way it is for this course: exported ones leave the app with the next data
- * release; one that never went out simply goes away. */
-export const withdrawConfirm = (exportedAt: string | null) =>
-	exportedAt
-		? 'This course has been exported. The app drops it with the next data release, and learners who started it keep their lessons as their own. You can\'t undo this.'
-		: "If it's already in the app, the next data release takes it out. Learners keep its lessons as their own. You can't undo this.";
+/** What withdrawing does, said the way it is for this course: one never approved can't be in the app; an exported
+ * one leaves it with the next data release; one approved but not marked exported may already be there. */
+export const withdrawConfirm = (exportedAt: string | null, approved: boolean) =>
+	!approved
+		? "Withdrawing sets this course aside for good. It can't be edited or sent again."
+		: exportedAt
+			? "This course has been exported. The app drops it with the next data release, and learners who started it keep their lessons as their own. You can't undo this."
+			: "If it's already in the app, the next data release takes it out. Learners keep its lessons as their own. You can't undo this.";
+
+export const WITHDRAW_UNSAVED = "Your latest changes couldn't be saved yet, so nothing was withdrawn.";
+
+/** Withdraws only once what is on screen is saved: a queued edit and a save in flight both finish first, and a
+ * failed save stops it (the Worker replaces the whole outline on a save, so a late save would hit a read-only course). */
+export async function withdrawAfterSave<T>(options: { flush: () => Promise<boolean>; withdraw: () => Promise<T> }): Promise<T> {
+	if (!(await options.flush())) throw new Error(WITHDRAW_UNSAVED);
+	return options.withdraw();
+}
 
 /** The author or the owner, from any status but withdrawn. The Worker checks it again. */
 export const mayWithdraw = (c: { mine: boolean; status: CourseStatus }, role: Role) =>

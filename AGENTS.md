@@ -137,6 +137,7 @@ Run `make` for the full list. Common ones:
 | `DataSyncStatus` | Per-file sync status shown in Settings |
 | `DataFileSync` (internal) | Shared persist → confirm → record-status flow for `WordsStore`, `FuriganaStore`, `CountersStore` and `CourseCatalogueStore` |
 | `CourseCatalogueStore`, `CatalogueCourse`, `CatalogueLesson`, `ItemRef`, `CoursesDataFile` | Courses by reviewers (`data/courses.json`): the catalogue, its lessons' typed item ids, and the picker's `availability` (spec: `docs/superpowers/specs/2026-11-17-courses-data-design.md`) |
+| `OpenedCourses` | Courses opened once (`courses.opened`), for the picker's "New" pill |
 | `SyncVerification` (internal) | The eight sync services' rollback rejection, hash verification and JSON decoding |
 | `KanjiStore`, `KanjiEntry`, `KanjiDataFile` | The stroke-order data (`data/kanji.json`, built by `scripts/build_kanji.py`): `entry(for:)`, and `kanji(in:)` for the kanji in some text that have data (spec: `docs/superpowers/specs/2026-11-07-kanji-stroke-order-design.md`) |
 | `KanjiStroke`, `StrokeMatcher`, `KanjiTraceSession`, `KanjiReading` | A stroke's start, end, direction and number position; judging a traced stroke; tracing progress; kun notation `た.べる` → `た(べる)` |
@@ -175,6 +176,7 @@ Run `make` for the full list. Common ones:
 | `LessonHeader`, `FormulaCard`, `LessonUsages`, `ExampleList`, `FormsTable`, `WrongForm(text:candidates:)`, `RightForm` | Grammar lesson pieces: header with formula and Practise; numbered usages; examples on a ruled card with the pattern underlined; Polite/Casual table; a wrong form marking only its wrong part |
 | `GivingQuizView`, `GivingScene.english` | The giving and receiving quiz screen, and a scene's English (shared with `GivingDiagram`) |
 | `GivingDiagram` | "Who gives to whom" card: verb and person chips over the picture and its sentence, drawn from `GivingScene`; the subject is the filled name; its verb is the formula card's ending (one `ending` in `GrammarDetailView`) |
+| `CoursePickerView`, `CourseCard`, `CourseWording` | "Choose a course" (textbooks, reviewers' courses, Start empty), its course card, and the wording for credits, copies and the data date (`App/Courses`) |
 | `ThemeSwatch` | A theme's swatch (its half that is showing, ink ring when selected), for Settings › Theme and onboarding |
 | `OnboardingOption` | A selectable onboarding card: 2 pt ink border and `.isSelected` when chosen |
 | `RowChevron` | Disclosure chevron at the end of an opening row |

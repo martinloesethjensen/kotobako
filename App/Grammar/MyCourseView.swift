@@ -1,7 +1,7 @@
 import SwiftUI
 import VerbKit
 
-/// Settings › Grammar › My course: pick textbooks to start from, then edit the lessons.
+/// Settings › Grammar › My course: choose where to start (`CoursePickerView`), then edit the lessons.
 struct MyCourseView: View {
     @Environment(\.palette) private var palette
     @Environment(VerbStore.self) private var verbStore
@@ -9,7 +9,6 @@ struct MyCourseView: View {
     @Environment(WordsStore.self) private var wordsStore
     @Environment(CountersStore.self) private var countersStore
     @Environment(CourseCatalogueStore.self) private var catalogue
-    @State private var selectedBooks: Set<String> = []
     @State private var confirmingReset = false
     @State private var addingLesson = false
     @State private var newLessonName = ""
@@ -29,44 +28,20 @@ struct MyCourseView: View {
             if let course = courseStore.course {
                 courseList(course)
             } else {
-                startForm
+                startPicker
             }
         }
         .paperBackground()
-        .navigationTitle("My course")
     }
 
     // MARK: - No course
 
-    private var startForm: some View {
-        Form {
-            Section {
-                ForEach(textbooks) { book in
-                    Toggle(book.title, isOn: Binding(
-                        get: { selectedBooks.contains(book.id) },
-                        set: { on in if on { selectedBooks.insert(book.id) } else { selectedBooks.remove(book.id) } }
-                    ))
-                    .paperSwitch()
-                }
-            } header: {
-                Text("Start from")
-            } footer: {
-                Text("Textbook lessons are matched by us and marked unreviewed until checked.")
-            }
-            .paperRow()
-            Section {
-                Button("Create course") {
-                    let ids = textbooks.map(\.id).filter(selectedBooks.contains)
-                    courseStore.start(from: ids, in: context)
-                }
-                .disabled(points.isEmpty || selectedBooks.isEmpty)
-                Button("Start empty") {
-                    courseStore.start(from: [], in: context)
-                }
-                .disabled(points.isEmpty)
-            }
-            .paperRow()
-        }
+    private var startPicker: some View {
+        CoursePickerView(
+            textbooks: textbooks,
+            isStartEmptyDisabled: points.isEmpty,
+            onStartEmpty: { courseStore.start(from: [], in: context) }
+        )
     }
 
     // MARK: - Course
@@ -105,10 +80,18 @@ struct MyCourseView: View {
                 .paperRow()
             }
             Section {
+                // No start-empty there: it would wipe this course.
+                NavigationLink("Add lessons from a course") {
+                    CoursePickerView(textbooks: textbooks)
+                }
+            }
+            .paperRow()
+            Section {
                 Button("Reset course", role: .destructive) { confirmingReset = true }
             }
             .paperRow()
         }
+        .navigationTitle("My course")
         .toolbar {
             #if os(iOS)
             ToolbarItem(placement: .topBarTrailing) { EditButton() }

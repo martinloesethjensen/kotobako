@@ -55,6 +55,12 @@ final class CourseCatalogueStoreTests: XCTestCase {
         )
     }
 
+    func testIsOfflineFollowsTheMonitor() throws {
+        let persisting = try persisting()
+        XCTAssertTrue(store(offline(), persisting: persisting, online: false).isOffline)
+        XCTAssertFalse(store(offline(), persisting: persisting).isOffline)
+    }
+
     func testInstallsBundledWhenNewer() async throws {
         let store = store(offline(), persisting: try persisting(), bundled: bundled())
         XCTAssertEqual(store.availability, .loading)

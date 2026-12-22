@@ -43,7 +43,7 @@ struct VerbAppEntityQuery: EntityStringQuery {
     }
 }
 
-/// "Show たべる": opens the verb page through the same `verbtable://` link the widgets use.
+/// "Show たべる": opens the verb page through the same `kotobako://` link the widgets use.
 struct ShowVerbIntent: AppIntent {
     static let title: LocalizedStringResource = "Show a verb"
     static let description = IntentDescription("Opens a verb's conjugation table.")
@@ -92,7 +92,7 @@ struct StartQuizIntent: AppIntent {
     }
 }
 
-struct VerbTableShortcuts: AppShortcutsProvider {
+struct KotobakoShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: ShowVerbIntent(),

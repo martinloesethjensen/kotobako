@@ -25,7 +25,7 @@ struct ReadingCell: View {
     var body: some View {
         VStack(spacing: 2) {
             if style == .large {
-                Text(counter.written(number))
+                JapaneseText(units: counter.units(for: number))
                     .font(.caption)
                     .foregroundStyle(palette.muted)
             }
@@ -33,10 +33,14 @@ struct ReadingCell: View {
                 .font(style == .large ? .title3 : .body)
                 .foregroundStyle(palette.ink)
                 .soundChangeMark(changed)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
             if readings.count > 1 {
                 Text(readings.dropFirst().joined(separator: " · "))
                     .font(.caption2)
                     .foregroundStyle(palette.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
             }
         }
         .multilineTextAlignment(.center)

@@ -17,7 +17,7 @@ must **not** be "cleaned up" casually.
 | `scripts/` | Python data generation/signing/audio tools and shell helpers |
 | `docs/` | Specs, plans, signing docs |
 
-`JPVerbConjugation.xcodeproj` is generated from `project.yml` with XcodeGen and is **not
+`Kotobako.xcodeproj` is generated from `project.yml` with XcodeGen and is **not
 committed**. Never edit it; edit `project.yml` and run `make project`.
 
 ## Architecture rules
@@ -32,7 +32,7 @@ committed**. Never edit it; edit `project.yml` and run `make project`.
    `App/VerbColors.swift`, `App/Theme/ThemePalette.swift` and `App/Theme/ThemePalettes.swift`
    (listed in `project.yml`). If a widget needs another App file, add it to
    the widget target's `sources` and run `make check-project`.
-5. **Stores are injected, not global.** `JPVerbConjugationApp` creates the `@MainActor @Observable`
+5. **Stores are injected, not global.** `KotobakoApp` creates the `@MainActor @Observable`
    stores and injects them with `.environment(...)`. Views read them with
    `@Environment(StoreType.self)`. Previews/tests construct their own.
 6. **Persist before confirming.** Every sync service returns a result but records nothing.
@@ -53,7 +53,7 @@ Android is planned once the iOS app is ready. It is not in this repository yet, 
 cross-platform framework has been chosen. Until that changes:
 
 - Treat the published `data/` files, the signed `manifest.json` scheme, stable verb/counter ids,
-  `verbtable://` routes, and the versioned `.wordbank` JSON archive as **cross-platform contracts**.
+  `kotobako://` routes, and the versioned `.wordbank` JSON archive as **cross-platform contracts**.
   Keep them documented and free of Apple-only assumptions (App Group paths, SwiftData models,
   `UserDefaults`, Swift `Codable` quirks).
 - Keep reusable rules — conjugation, quiz generation, search/normalization, import/export — in
@@ -100,6 +100,7 @@ Run `make` for the full list. Common ones:
 | `TitleMotif`, `MotifStroke`, `MotifColor` | The twelve still title motifs as path data in a 64×40 box; colours per theme half live in App |
 | `CounterHome.startHere`, `CounterHighlight.range(in:counter:)` | The Counters home's "Start here" tiles; where a counted number (三本, 3本, さんぼん) sits in an example |
 | `Counter.listUnits(_:separator:)`, `Counter.shortMeaning` | Several counters as one line of ruby units; a meaning's lead before its colon, for tiles |
+| `Counter.units(for:)`, `CountedThing.units`, `CounterNumber.labelUnit`, `Counter.furiganaReadings(_:bare:)`, `TextUnit.ruby(_:reading:)` | Furigana for counted forms and counted words from the counters' own readings, never the dictionary; in App, `countingFurigana(_:bare:)` layers them over text. A *Read it* prompt stays bare |
 | `WordBankTagCounts.top(_:limit:)` | The Word Bank list's tag chips: the most used tags with counts |
 | `AppIconMatching`, `IconChange` | "App icon matches theme": alternate icon names (`AppIcon-<theme>`) and when a tap changes the icon (never the seasonal override) |
 | `FormHighlight.range(of:for:in:)` | Where a kana form sits in an example sentence, spelled with the verb's kanji or in kana |
@@ -116,7 +117,7 @@ Run `make` for the full list. Common ones:
 | `FuriganaSetting.defaultsKey` | The "Show furigana" App Group key |
 | `SpeechText.spoken/clipName` | Clean text for TTS and the recorded-clip filename contract |
 | `DataVersion.isOlder(_:than:)` | Reject replayed/older manifests |
-| `Route`, `Route+URL`, `QuizLink` | Navigation and deep links (`verbtable://`); `QuizLink.weakSpots` is `verbtable://quiz/weak` |
+| `Route`, `Route+URL`, `QuizLink` | Navigation and deep links (`kotobako://`); `QuizLink.weakSpots` is `kotobako://quiz/weak` |
 | `StudyReminderPlan`, `StudyReminderSettings`, `StudyReminderKind` | Which Review and Streak keeper notifications to schedule (wording in App's `StudyReminderText`; spec: `docs/superpowers/specs/2026-11-25-study-reminders-design.md`) |
 | `FavouriteVerbs` | Persisted favourite ids |
 | `FolderTree` | Word Bank folder queries (descendants, paths, moves) |
@@ -206,7 +207,7 @@ Run `make` for the full list. Common ones:
 | `speakOnTap(_:)`, `SpeakButton` | Pronunciation UI |
 | `openRoute` environment action | Navigate to a `Route` from any view |
 | `reportProblem` environment action, `feedbackHost()`, `ReportProblemButton` | Open the feedback sheet from any view, menu or toolbar; put `feedbackHost()` on the content of any sheet that shows a report button |
-| `dismissOnLink(_:)` | Close a read-only sheet or popover when a `verbtable://` link opens a page (not for editors or quizzes) |
+| `dismissOnLink(_:)` | Close a read-only sheet or popover when a `kotobako://` link opens a page (not for editors or quizzes) |
 
 ## Duplication: intentional vs. backlog
 

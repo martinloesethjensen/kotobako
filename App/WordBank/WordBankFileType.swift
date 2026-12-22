@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension UTType {
-    static let wordBank = UTType(exportedAs: "dev.martinloeseth.jpverbconjugation.wordbank", conformingTo: .json)
+    static let wordBank = UTType(exportedAs: "app.kotobako.wordbank", conformingTo: .json)
 }
 
 /// For `fileExporter`: the bytes of a `.wordbank` file.

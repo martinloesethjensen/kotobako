@@ -10,13 +10,13 @@ final class QuizLinkTests: XCTestCase {
     }
 
     func testURLShape() {
-        XCTAssertEqual(QuizLink().url.absoluteString, "verbtable://quiz")
-        XCTAssertEqual(QuizLink(topic: .potential).url.absoluteString, "verbtable://quiz/potential")
+        XCTAssertEqual(QuizLink().url.absoluteString, "kotobako://quiz")
+        XCTAssertEqual(QuizLink(topic: .potential).url.absoluteString, "kotobako://quiz/potential")
     }
 
     func testRejectsOtherLinks() throws {
         XCTAssertNil(QuizLink(url: Route.verb("たべる").url))
-        XCTAssertNil(QuizLink(url: try XCTUnwrap(URL(string: "verbtable://quiz/nonsense"))))
+        XCTAssertNil(QuizLink(url: try XCTUnwrap(URL(string: "kotobako://quiz/nonsense"))))
         XCTAssertNil(QuizLink(url: try XCTUnwrap(URL(string: "https://quiz/basic"))))
     }
 

@@ -9,6 +9,7 @@ struct CounterSearchResultsView: View {
     let summary: String
     let hiddenMatchCount: Int
     let open: (CounterDestination) -> Void
+    @AppStorage(FuriganaSetting.defaultsKey, store: .appGroup) private var showFurigana = true
 
     var body: some View {
         List {
@@ -79,12 +80,16 @@ struct CounterSearchResultsView: View {
                 open(.counter(match.counter, focus: match.number))
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(match.counter.written(match.number))
-                        .font(.title2.weight(.bold))
-                    Text(match.reading)
-                        .font(.body)
+                    JapaneseText(units: TextUnit.ruby(match.counter.written(match.number), reading: match.reading))
+                        .font(.headword(.title2))
+                    // With furigana on, the reading is already over the form.
+                    if !showFurigana {
+                        Text(match.reading)
+                            .font(.body)
+                    }
                     HStack(spacing: 6) {
-                        Text("\(match.counter.counter) at \(match.number == .what ? "何" : match.number.key)")
+                        JapaneseText(units: match.counter.headwordUnits
+                            + [TextUnit(text: " at "), match.number.labelUnit])
                             .font(.caption)
                             .foregroundStyle(palette.muted)
                         if match.number.isExtended { UnreviewedLabel() }
@@ -101,7 +106,9 @@ struct CounterSearchResultsView: View {
     /// "傘 かさ · umbrella", then its counters. One counter makes the whole row open it.
     private func thingRow(_ match: CounterThingMatch) -> some View {
         let label = VStack(alignment: .leading, spacing: 4) {
-            Text("\(match.thing.word) \(match.thing.kana) · \(match.thing.meaning)")
+            // With furigana on, the kana is already over the word.
+            let kana = showFurigana || match.thing.kana == match.thing.word ? "" : " \(match.thing.kana)"
+            JapaneseText(units: match.thing.units + [TextUnit(text: "\(kana) · \(match.thing.meaning)")])
                 .font(.body)
         }
         return Group {
@@ -112,7 +119,8 @@ struct CounterSearchResultsView: View {
                     HStack {
                         label
                         Spacer(minLength: 0)
-                        Text(only.counter).font(.title3.weight(.bold))
+                        JapaneseText(units: only.headwordUnits).font(.headword(.title3))
+                        RowChevron()
                     }
                     .contentShape(Rectangle())
                 }
@@ -122,8 +130,10 @@ struct CounterSearchResultsView: View {
                     label
                     HStack {
                         ForEach(match.counters) { counter in
-                            Button(counter.counter) { open(.counter(counter, focus: nil)) }
-                                .buttonStyle(.paperSecondaryInline)
+                            Button { open(.counter(counter, focus: nil)) } label: {
+                                JapaneseText(units: counter.headwordUnits)
+                            }
+                            .buttonStyle(.paperSecondaryInline)
                         }
                     }
                 }

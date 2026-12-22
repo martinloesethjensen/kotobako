@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 
 @main
-struct VerbTableWidgets: WidgetBundle {
+struct KotobakoWidgets: WidgetBundle {
     var body: some Widget {
         VerbTableWidget()
         GrammarRuleWidget()

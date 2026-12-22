@@ -5,16 +5,21 @@ import VerbKit
 struct CounterRow: View {
     @Environment(\.palette) private var palette
     let counter: Counter
+    @AppStorage(FuriganaSetting.defaultsKey, store: .appGroup) private var showFurigana = true
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(counter.counter)
-                .font(.title.weight(.bold))
+            JapaneseText(units: counter.headwordUnits)
+                .font(.headword(.title))
+                .foregroundStyle(palette.ink)
                 .frame(minWidth: 40)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(counter.reading)
-                        .font(.body)
+                    // With furigana on, the reading is already over the counter.
+                    if !showFurigana || counter.reading == counter.counter {
+                        Text(counter.reading)
+                            .font(.body)
+                    }
                     LevelBadge(level: counter.jlpt)
                 }
                 Text(counter.meaning)
@@ -26,6 +31,7 @@ struct CounterRow: View {
             Image(systemName: counter.symbol)
                 .foregroundStyle(palette.muted)
                 .accessibilityHidden(true)
+            RowChevron()
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())

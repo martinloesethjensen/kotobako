@@ -5,7 +5,7 @@ public enum Route: Hashable, Sendable {
     case verb(String)
     /// `GrammarPoint.id`. `pitfall` is an index into the lesson's `pitfalls`: the lesson opens
     /// scrolled to that pitfall (Common mistakes uses it). It is in-app only — `url` leaves it out,
-    /// so a `verbtable://grammar/<id>` link always opens the lesson at its top.
+    /// so a `kotobako://grammar/<id>` link always opens the lesson at its top.
     case grammar(String, pitfall: Int? = nil)
     /// `Counter.id`.
     case counter(String)

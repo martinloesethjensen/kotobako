@@ -2,9 +2,9 @@ import Foundation
 
 public extension Route {
     /// The custom URL scheme the app registers; widgets use it to open a verb.
-    static let urlScheme = "verbtable"
+    static let urlScheme = "kotobako"
 
-    /// `verbtable://verb/<id>`, `grammar/<id>`, `counter/<id>` or `counters/<id>` (a group),
+    /// `kotobako://verb/<id>`, `grammar/<id>`, `counter/<id>` or `counters/<id>` (a group),
     /// with the id percent-encoded. A grammar route's pitfall anchor is in-app only and not
     /// part of the URL.
     var url: URL {

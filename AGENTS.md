@@ -141,6 +141,7 @@ Run `make` for the full list. Common ones:
 | `DataFileSync` (internal) | Shared persist → confirm → record-status flow for `WordsStore`, `FuriganaStore`, `CountersStore` and `CourseCatalogueStore` |
 | `CourseCatalogueStore`, `CatalogueCourse`, `CatalogueLesson`, `ItemRef`, `CoursesDataFile` | Courses by reviewers (`data/courses.json`): the catalogue, its lessons' typed item ids, and the picker's `availability` (spec: `docs/superpowers/specs/2026-11-17-courses-data-design.md`) |
 | `OpenedCourses` | Courses opened once (`courses.opened`), for the picker's "New" pill |
+| `LessonPractice`, `LessonPracticeOption` | Which quizzes a course lesson's items support (verb forms, particles, connections, counters) and those quizzes' questions, from one place so an offered option always has a question; `levels` limits only the connection quiz's words |
 | `CourseSource` | What "Start" does for a course or textbook (`startStep`: open, start, add or ask) and how many lessons it brings; `MyCourse.sources(in:)` names what My course holds |
 | `SyncVerification` (internal) | The eight sync services' rollback rejection, hash verification and JSON decoding |
 | `KanjiStore`, `KanjiEntry`, `KanjiDataFile` | The stroke-order data (`data/kanji.json`, built by `scripts/build_kanji.py`): `entry(for:)`, and `kanji(in:)` for the kanji in some text that have data (spec: `docs/superpowers/specs/2026-11-07-kanji-stroke-order-design.md`) |

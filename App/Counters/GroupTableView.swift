@@ -19,6 +19,7 @@ struct GroupTableView: View {
     @ScaledMetric(relativeTo: .body) private var narrowNumberWidth: CGFloat = 30
     @ScaledMetric(relativeTo: .body) private var wideNumberWidth: CGFloat = 54
     @State private var range: CounterRange = .core
+    @AppStorage(FuriganaSetting.defaultsKey, store: .appGroup) private var showFurigana = true
     @ScaledMetric(relativeTo: .body) private var columnWidth: CGFloat = 108
 
     init(group: CounterGroup) {
@@ -44,10 +45,6 @@ struct GroupTableView: View {
     /// Between rows. Every row has the same height, so the pinned number column stays aligned.
     private static let rowSpacing: CGFloat = 3
 
-    private static func label(_ number: CounterNumber) -> String {
-        number == .what ? "何" : number.key
-    }
-
     /// The range being shown: the picked one, or the core one when the picked one has no rows here.
     private func shown(_ ranges: [CounterRange]) -> CounterRange {
         ranges.contains(range) ? range : .core
@@ -59,8 +56,6 @@ struct GroupTableView: View {
         let ranges = CounterRange.available(for: counters)
         let shown = shown(ranges)
         let numbers = shown.numbers(for: counters)
-        // Readings above 10 are longer, so they wrap to two lines in a three-column table.
-        let height = shown.isExtended ? rowHeight * 1.7 : rowHeight
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let summary {
@@ -70,12 +65,12 @@ struct GroupTableView: View {
                 }
                 if ranges.count > 1 { rangePicker(ranges, shown: shown) }
                 HStack(alignment: .top, spacing: 8) {
-                    numberColumn(numbers, rowHeight: height)
+                    numberColumn(numbers, rowHeight: rowHeight)
                     if members.count <= 3 && !typeSize.isAccessibilitySize {
-                        counterGrid(members, numbers: numbers, rowHeight: height, fill: true)
+                        counterGrid(members, numbers: numbers, rowHeight: rowHeight, fill: true)
                     } else {
                         ScrollView(.horizontal, showsIndicators: false) {
-                            counterGrid(members, numbers: numbers, rowHeight: height, fill: false)
+                            counterGrid(members, numbers: numbers, rowHeight: rowHeight, fill: false)
                         }
                     }
                 }
@@ -114,7 +109,7 @@ struct GroupTableView: View {
         return VStack(spacing: Self.rowSpacing) {
             Color.clear.frame(width: width, height: headerHeight)
             ForEach(numbers) { number in
-                JapaneseText(units: [Self.labelUnit(number)])
+                JapaneseText(units: [number.labelUnit])
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(palette.muted)
                     .frame(width: width, height: rowHeight)
@@ -159,11 +154,12 @@ struct GroupTableView: View {
     private func header(_ counter: Counter, note: String?) -> some View {
         NavigationLink(value: CounterDestination.counter(counter, focus: nil)) {
             VStack(spacing: 2) {
-                Text(counter.counter)
+                JapaneseText(units: counter.headwordUnits)
                     .font(.headword(.title2))
                     .foregroundStyle(palette.ink)
                 HStack(spacing: 4) {
-                    Text(counter.reading)
+                    // With furigana on, the reading is already over the counter.
+                    if !showFurigana || counter.reading == counter.counter { Text(counter.reading) }
                     if counter.sound == "irregular" {
                         Text("irregular")
                             .font(.caption2.weight(.semibold))
@@ -208,13 +204,9 @@ struct GroupTableView: View {
         if changed.isEmpty { return units + [TextUnit(text: "no sound changes")] }
         for (index, number) in changed.enumerated() {
             if index > 0 { units.append(TextUnit(text: ", ", glueToPrevious: true)) }
-            units.append(Self.labelUnit(number))
+            units.append(number.labelUnit)
         }
         return units
-    }
-
-    private static func labelUnit(_ number: CounterNumber) -> TextUnit {
-        TextUnit(text: label(number), reading: number == .what ? "なん" : nil)
     }
 
     private func speakColumn(_ counter: Counter, numbers: [CounterNumber]) {

@@ -151,6 +151,8 @@ final class RealCountersDataTests: XCTestCase {
                 let reading = dictionary.merging(example.readings).reading(of: example.jp)
                 for number in CounterNumber.allCases {
                     let run = Array(counter.written(number))
+                    // つ at ten is 十 alone, which is also the start of 十一個: not a run to check.
+                    guard counter.written(number).hasSuffix(counter.counter) else { continue }
                     var start = 0
                     while start + run.count <= sentence.count {
                         defer { start += 1 }

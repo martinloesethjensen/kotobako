@@ -28,7 +28,8 @@ struct NumberStrip: View {
             } else {
                 strip
             }
-            Text(caption)
+            JapaneseText(caption)
+                .countingFurigana([counter])
                 .font(.footnote)
                 .foregroundStyle(palette.muted)
         }
@@ -43,7 +44,7 @@ struct NumberStrip: View {
                 Button {
                     selection = number
                 } label: {
-                    Text(label(number))
+                    JapaneseText(units: [number.labelUnit])
                         .font(.callout)
                         .foregroundStyle(palette.ink)
                         .soundChangeMark(changed)

@@ -68,6 +68,11 @@ struct CounterQuizSheet: View {
         }
     }
 
+    /// The readings of the examples in the rows below.
+    private static let exampleReadings = FuriganaDictionary(readings: [
+        "本": "ほん", "傘": "かさ", "三本": "さんぼん", "何人": "なんにん", "三十分": "さんじゅっぷん",
+    ])
+
     private var weakSpotsDetail: String {
         weakSpotCount > 0 ? "\(weakSpotCount) \(weakSpotCount == 1 ? "reading" : "readings")" : "Answer some questions first"
     }
@@ -78,9 +83,15 @@ struct CounterQuizSheet: View {
             choice = value
         } label: {
             HStack {
-                Text(title).foregroundStyle(enabled ? palette.ink : palette.muted)
+                // The detail sits under the title, so an example never has to wrap inside a reading.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(enabled ? palette.ink : palette.muted)
+                    JapaneseText(detail)
+                        .font(.subheadline)
+                        .foregroundStyle(palette.muted)
+                        .environment(\.furiganaDictionary, Self.exampleReadings)
+                }
                 Spacer()
-                Text(detail).foregroundStyle(palette.muted)
                 Image(systemName: choice == value ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(choice == value ? palette.button : palette.muted)
             }

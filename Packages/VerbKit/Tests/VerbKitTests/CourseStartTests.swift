@@ -70,4 +70,63 @@ final class CourseStartTests: XCTestCase {
         XCTAssertEqual(course.lessons[0].items(knownTo: ctx().known), [.grammar("node")])
         XCTAssertEqual(course.count(of: .grammar, knownTo: ctx().known), 1)
     }
+
+    // MARK: Re-adding a source whose lessons were deleted
+
+    private func deleteAll(_ mine: inout MyCourse, in context: CourseContext) {
+        for lesson in mine.resolved(in: context) { mine.deleteLesson(lesson.id, in: context) }
+    }
+
+    func testABookWithAllLessonsDeletedCanBeAddedAgain() {
+        let context = ctx()
+        var mine = MyCourse.starting(from: ["genki-1"], in: context)
+        deleteAll(&mine, in: context)
+        let custom = mine.addLesson(named: "Mine")
+        XCTAssertEqual(CourseSource.book("genki-1").startStep(for: mine, in: context), .ask(lessons: 1))
+        mine.addBook("genki-1", in: context)
+        XCTAssertEqual(mine.baseBookIDs, ["genki-1"])
+        XCTAssertEqual(mine.removedSources, [])
+        XCTAssertEqual(mine.resolved(in: context).map(\.name), ["Mine", "Genki I · Lesson 3", "Genki I · Lesson 7"])
+        XCTAssertEqual(mine.resolved(in: context)[0].id, custom)
+        XCTAssertEqual(CourseSource.book("genki-1").startStep(for: mine, in: context), .open)
+    }
+
+    func testACourseWithAllLessonsDeletedCanBeAddedAgain() {
+        let context = ctx(catalogue: [course])
+        var mine = MyCourse.starting(course: course)
+        deleteAll(&mine, in: context)
+        XCTAssertEqual(CourseSource.course(course).startStep(for: mine, in: context), .add)
+        mine.addCourse(course, in: context)
+        XCTAssertEqual(mine.courseIDs, ["c7k2mq"])
+        XCTAssertEqual(mine.removedSources, [])
+        XCTAssertEqual(mine.resolved(in: context).map(\.name), ["Morning"])
+        XCTAssertEqual(CourseSource.course(course).startStep(for: mine, in: context), .open)
+    }
+
+    func testReAddingRestoresWithoutDuplicatingAndKeepsOtherSourcesDeleted() {
+        let context = ctx(catalogue: [course])
+        var mine = MyCourse.starting(course: course)
+        mine.addBook("genki-1", in: context)
+        let lessons = mine.resolved(in: context)
+        mine.deleteLesson(lessons[0].id, in: context)
+        mine.deleteLesson(lessons[1].id, in: context)
+        mine.addBook("genki-1", in: context)
+        XCTAssertEqual(mine.baseBookIDs, ["genki-1"])
+        XCTAssertEqual(mine.resolved(in: context).map(\.name), ["Genki I · Lesson 7", "Genki I · Lesson 3"])
+        XCTAssertEqual(mine.removedSources, [.course(CourseLessonKey(course: "c7k2mq", lesson: "aaaaaa"))])
+    }
+
+    /// A lesson that has no edit yet (it arrived with a data update) is still in My course.
+    func testAPendingLessonCountsAsInMyCourse() {
+        let mine = MyCourse(baseBookIDs: ["genki-1"])
+        XCTAssertEqual(CourseSource.book("genki-1").startStep(for: mine, in: ctx()), .open)
+    }
+
+    func testAnAddedBooksLessonsStayAboveLaterOwnLessons() {
+        let context = ctx()
+        var mine = MyCourse()
+        mine.addBook("genki-1", in: context)
+        _ = mine.addLesson(named: "Mine")
+        XCTAssertEqual(mine.resolved(in: context).map(\.name), ["Genki I · Lesson 3", "Genki I · Lesson 7", "Mine"])
+    }
 }

@@ -43,8 +43,7 @@ struct CourseOverviewView: View {
         }
     }
 
-    /// Not offered (any more), or not known yet: a link must not claim a course is gone before the
-    /// courses have arrived.
+    /// Withdrawn, or not known (yet): a link must not claim a course is gone before it has arrived.
     @ViewBuilder
     private var unavailable: some View {
         Group {
@@ -55,12 +54,19 @@ struct CourseOverviewView: View {
                 PaperEmptyState("Courses download with the app's data",
                                 message: "They'll appear here next time you're online. Nothing to do.")
             case .ready:
-                let title = courseStore.course?.seen[courseID]?.title ?? "This course"
-                PaperEmptyState(
-                    "No longer offered",
-                    message: "\(title) isn't in the app any more. If you started it, its lessons are in My course."
-                ) {
-                    Button("Open My course", action: onFinish)
+                let seen = courseStore.course?.seen[courseID]
+                // Courses sync late, so an unknown id may simply not have arrived yet.
+                if catalogue.isWithdrawn(courseID) || seen != nil {
+                    PaperEmptyState(
+                        "No longer offered",
+                        message: "\(seen?.title ?? "This course") isn't in the app any more. If you started it, its lessons are in My course."
+                    ) {
+                        Button("Open My course", action: onFinish)
+                    }
+                } else {
+                    PaperEmptyState("Course not found", message: "It may arrive with the next data update.") {
+                        Button("Open My course", action: onFinish)
+                    }
                 }
             }
         }
@@ -68,9 +74,11 @@ struct CourseOverviewView: View {
     }
 
     private func overview(_ course: CatalogueCourse) -> some View {
-        let known = CourseContext.current(
+        let context = CourseContext.current(
             verbStore: verbStore, wordsStore: wordsStore, countersStore: countersStore, catalogue: catalogue
-        ).known
+        )
+        let known = context.known
+        let isInMyCourse = CourseSource.course(course).startStep(for: courseStore.course, in: context) == .open
         return ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header(course)
@@ -84,7 +92,7 @@ struct CourseOverviewView: View {
                     ForEach(Array(course.lessons.enumerated()), id: \.element.id) { index, lesson in
                         lessonRow(lesson, number: index + 1, items: lesson.items(knownTo: known).count)
                     }
-                    footnote("Nothing is added to My course until you tap Start.")
+                    if !isInMyCourse { footnote("Nothing is added to My course until you tap Start.") }
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     JapaneseText("Written by \(CourseWording.authorInSentence(course.author)). Checked by a second teacher before it shipped.")
@@ -197,7 +205,7 @@ struct CourseOverviewView: View {
     }
 }
 
-#Preview("No longer offered") {
+#Preview("Course not found") {
     CoursePreview.host(file: CoursePreview.samples) {
         CourseOverviewView(courseID: "gone00", onFinish: {})
     }

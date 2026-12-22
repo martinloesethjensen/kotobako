@@ -66,6 +66,8 @@ struct RootView: View {
         // A .wordbank file from Files, AirDrop or Mail: show what importing it would do.
         if url.isFileURL, url.pathExtension.lowercased() == "wordbank" {
             showingSettings = false
+            pendingCourse = nil
+            courseLink = nil
             wordBankTransfer.pendingImport = WordBankImportRequest(url: url)
             return
         }

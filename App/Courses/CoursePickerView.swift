@@ -138,10 +138,9 @@ struct CoursePickerView: View {
         .padding(16)
         .overlay {
             RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(palette.rule, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                .strokeBorder(palette.rule, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
         }
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.updatesFrequently)
     }
 }
 

@@ -156,7 +156,6 @@ struct StartCourseSheet: View {
                     }
                 }
                 .buttonStyle(.paper)
-                .padding()
                 .confirmationDialog("Start over with this course?", isPresented: $confirmingStartOver,
                                     titleVisibility: .visible) {
                     Button("Start over", role: .destructive) { onChoose(.startOver) }
@@ -164,6 +163,12 @@ struct StartCourseSheet: View {
                 } message: {
                     Text(CourseWording.startOverDetail(lessons))
                 }
+                .frame(maxWidth: 640)
+                .padding(.horizontal)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity)
+                .background(palette.paper)
+                .overlay(alignment: .top) { PaperDivider() }
             }
             .paperBackground()
             .toolbar {
@@ -172,9 +177,9 @@ struct StartCourseSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 360)
+        .frame(minWidth: 420, minHeight: 480)
         #endif
     }
 

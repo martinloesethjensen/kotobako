@@ -249,7 +249,7 @@ struct GrammarListView: View {
                         ForEach(section.points) { point in pointRow(point) }
                     } header: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(section.lesson.name)
+                            JapaneseText(section.lesson.name).breaksOnlyAfter("・")
                             if section.lesson.unreviewed {
                                 Text("unreviewed").font(.caption2).textCase(nil)
                             }

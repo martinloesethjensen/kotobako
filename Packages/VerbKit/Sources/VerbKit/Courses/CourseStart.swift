@@ -5,7 +5,7 @@ public enum CourseSource: Hashable, Sendable {
 
     /// What "Start" means for this source against the learner's current My course.
     public enum StartStep: Equatable, Sendable {
-        /// My course already holds it: show My course, replace nothing.
+        /// My course has a lesson from it: show My course, replace nothing.
         case open
         /// No My course yet: start it from this source.
         case start
@@ -17,13 +17,17 @@ public enum CourseSource: Hashable, Sendable {
 
     public func startStep(for mine: MyCourse?, in context: CourseContext) -> StartStep {
         guard let mine else { return .start }
-        let isIn = switch self {
-        case let .course(course): mine.courseIDs.contains(course.id)
-        case let .book(id): mine.baseBookIDs.contains(id)
+        let lessons = mine.resolved(in: context)
+        // By lessons, not by the stored id: one whose lessons were all deleted can be added again.
+        let isIn = lessons.contains { lesson in
+            switch (self, lesson.source) {
+            case let (.course(course), .course(key)): key.course == course.id
+            case let (.book(id), .textbook(key)): key.book == id
+            default: false
+            }
         }
         if isIn { return .open }
-        let count = mine.resolved(in: context).count
-        return count == 0 ? .add : .ask(lessons: count)
+        return lessons.isEmpty ? .add : .ask(lessons: lessons.count)
     }
 
     /// How many lessons the source puts into My course.

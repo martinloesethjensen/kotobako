@@ -10,6 +10,7 @@ struct TextbookOverviewView: View {
     @Environment(VerbStore.self) private var verbStore
     @Environment(WordsStore.self) private var wordsStore
     @Environment(CountersStore.self) private var countersStore
+    @Environment(CourseStore.self) private var courseStore
     @Environment(CourseCatalogueStore.self) private var catalogue
 
     var body: some View {
@@ -17,6 +18,7 @@ struct TextbookOverviewView: View {
             verbStore: verbStore, wordsStore: wordsStore, countersStore: countersStore, catalogue: catalogue
         )
         let lessons = MyCourse.starting(from: [book.id], in: context).resolved(in: context)
+        let isInMyCourse = CourseSource.book(book.id).startStep(for: courseStore.course, in: context) == .open
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -43,9 +45,11 @@ struct TextbookOverviewView: View {
                             lessonRow(key.lesson, grammar: lesson.grammarIDs.count, unreviewed: lesson.unreviewed)
                         }
                     }
-                    Text("Nothing is added to My course until you tap Start.")
-                        .font(.footnote)
-                        .foregroundStyle(palette.muted)
+                    if !isInMyCourse {
+                        Text("Nothing is added to My course until you tap Start.")
+                            .font(.footnote)
+                            .foregroundStyle(palette.muted)
+                    }
                 }
             }
             .frame(maxWidth: 640, alignment: .leading)

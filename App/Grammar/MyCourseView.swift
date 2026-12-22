@@ -133,9 +133,7 @@ struct MyCourseView: View {
             }
             Button("Cancel", role: .cancel) { deleting = nil }
         } message: { lesson in
-            Text(lesson.source == nil
-                 ? "Its grammar list will be removed."
-                 : "Its grammar list will be removed. A textbook lesson can only come back with Reset course.")
+            Text(deleteWarning(lesson))
         }
         .alert("Add lesson", isPresented: $addingLesson) {
             TextField("Name", text: $newLessonName)
@@ -166,10 +164,25 @@ struct MyCourseView: View {
         }
     }
 
+    /// What deleting `lesson` loses, and how to get a linked one back.
+    private func deleteWarning(_ lesson: CourseLesson) -> String {
+        let lost = "This lesson and your edits to it will be removed."
+        switch lesson.source {
+        case nil:
+            return "Its grammar list will be removed."
+        case .textbook:
+            return "\(lost) To get it back, add the textbook again once all its lessons are deleted, or use Reset course."
+        case let .course(key) where catalogue.isWithdrawn(key.course):
+            return "\(lost) Its course is no longer offered, so it can't come back."
+        case .course:
+            return "\(lost) To get it back, add the course again once all its lessons are deleted, or use Reset course."
+        }
+    }
+
     private func lessonHeader(_ lesson: CourseLesson) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 0) {
-                Text(lesson.name)
+                JapaneseText(lesson.name).breaksOnlyAfter("・")
                 if lesson.unreviewed {
                     Text("unreviewed").font(.caption).foregroundStyle(palette.muted).textCase(nil)
                 }

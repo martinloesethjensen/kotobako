@@ -42,7 +42,7 @@ pub struct ApiResponse {
 
 pub struct AppConfig {
     pub access: AccessConfig,
-    /// `https://review.martinloeseth.dev`; state-changing requests must come from it.
+    /// `https://review.kotobako.app`; state-changing requests must come from it.
     pub site_origin: String,
 }
 

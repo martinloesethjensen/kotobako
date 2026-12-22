@@ -88,7 +88,7 @@ struct OnDeviceEntrySuggester: EntrySuggesting {
             )
             return suggestion(from: response.content, for: text)
         } catch {
-            Logger(subsystem: "dev.martinloeseth.kotobako", category: "suggestions")
+            Logger(subsystem: "app.kotobako", category: "suggestions")
                 .error("On-device suggestion failed: \(String(describing: error), privacy: .private)")
             throw error
         }

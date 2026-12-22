@@ -207,7 +207,7 @@ struct KotobakoApp: App {
         do {
             return try VerbModelContainer.make()
         } catch {
-            Logger(subsystem: "dev.martinloeseth.kotobako", category: "persistence")
+            Logger(subsystem: "app.kotobako", category: "persistence")
                 .error("VerbModelContainer.make() failed (\(error, privacy: .private)); falling back to an in-memory store. Check the App Group entitlement and DEVELOPMENT_TEAM in project.yml.")
             do {
                 return try VerbModelContainer.makeInMemory()

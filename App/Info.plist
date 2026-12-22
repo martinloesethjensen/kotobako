@@ -17,7 +17,7 @@
 			<string>Owner</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>dev.martinloeseth.kotobako.wordbank</string>
+				<string>app.kotobako.wordbank</string>
 			</array>
 		</dict>
 	</array>
@@ -37,7 +37,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>dev.martinloeseth.kotobako</string>
+			<string>app.kotobako</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>kotobako</string>
@@ -78,7 +78,7 @@
 			<key>UTTypeDescription</key>
 			<string>Word Bank</string>
 			<key>UTTypeIdentifier</key>
-			<string>dev.martinloeseth.kotobako.wordbank</string>
+			<string>app.kotobako.wordbank</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>

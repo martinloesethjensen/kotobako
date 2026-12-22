@@ -1,6 +1,6 @@
 name: Kotobako
 options:
-  bundleIdPrefix: dev.martinloeseth
+  bundleIdPrefix: app.kotobako
 packages:
   VerbKit:
     path: Packages/VerbKit
@@ -28,11 +28,11 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         CFBundleURLTypes:
-          - CFBundleURLName: dev.martinloeseth.kotobako
+          - CFBundleURLName: app.kotobako
             CFBundleURLSchemes:
               - kotobako
         UTExportedTypeDeclarations:
-          - UTTypeIdentifier: dev.martinloeseth.kotobako.wordbank
+          - UTTypeIdentifier: app.kotobako.wordbank
             UTTypeDescription: Word Bank
             UTTypeConformsTo:
               - public.json
@@ -47,7 +47,7 @@ targets:
             CFBundleTypeRole: Editor
             LSHandlerRank: Owner
             LSItemContentTypes:
-              - dev.martinloeseth.kotobako.wordbank
+              - app.kotobako.wordbank
         UILaunchScreen:
           UIImageName: LaunchImage
           UIColorName: LaunchBackground
@@ -60,7 +60,7 @@ targets:
           - UIInterfaceOrientationLandscapeRight
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.martinloeseth.kotobako
+        PRODUCT_BUNDLE_IDENTIFIER: app.kotobako
         PRODUCT_NAME: "Kotobako"
         SWIFT_VERSION: "5.0"
         CODE_SIGN_STYLE: Automatic
@@ -101,7 +101,7 @@ targets:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.martinloeseth.kotobako.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: app.kotobako.widgets
         PRODUCT_NAME: "KotobakoWidgets"
         SWIFT_VERSION: "5.0"
         CODE_SIGN_STYLE: Automatic

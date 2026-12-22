@@ -34,6 +34,11 @@ public enum QuizQuestionKind: String, CaseIterable, Codable, Sendable {
     /// on old kinds' history: an older app build skips an attempt of this kind. It is not a verb
     /// question: the verb quiz and weak spots never handle it.
     case verbPair
+    /// A giving and receiving question (#112): who gave, or who received, in an あげる・くれる・もらう
+    /// sentence. Only recorded in quiz history, with the lesson's id as the subject and the verb and
+    /// what was asked as the form id ("kureru.received"). Builds on old kinds' history: an older app
+    /// build skips an attempt of this kind. It is neither a verb nor a counter question.
+    case giving
 
     /// A counter question, which verb code (the verb quiz, weak spots, the widget) never handles.
     public var isCounter: Bool { self == .counterChoice || self == .counterReading || self == .counterAsk }

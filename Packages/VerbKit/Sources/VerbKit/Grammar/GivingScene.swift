@@ -16,7 +16,7 @@ public struct GivingScene: Equatable, Sendable {
         }
     }
 
-    public enum Verb: CaseIterable, Sendable {
+    public enum Verb: String, CaseIterable, Sendable {
         case ageru, kureru, morau
 
         public var dictionaryForm: String {
@@ -63,11 +63,14 @@ public struct GivingScene: Equatable, Sendable {
     public var kind: Kind
     public var verb: Verb
     public var person: Person
+    /// Leaves the person out of the sentence, as real speech does (田中さんが花をくれました).
+    public var omitsPerson: Bool
 
-    public init(kind: Kind, verb: Verb, person: Person) {
+    public init(kind: Kind, verb: Verb, person: Person, omitsPerson: Bool = false) {
         self.kind = kind
         self.verb = verb
         self.person = person
+        self.omitsPerson = omitsPerson
     }
 
     /// くれる only comes to me or my side, so it can't describe two other people.
@@ -75,6 +78,9 @@ public struct GivingScene: Equatable, Sendable {
 
     /// True when the gift goes from the person to the partner.
     public var personGives: Bool { verb == .ageru }
+
+    public var giver: String { personGives ? person.name : Self.partner }
+    public var receiver: String { personGives ? Self.partner : person.name }
 
     public var personIsSubject: Bool { verb != .kureru }
 
@@ -93,7 +99,7 @@ public struct GivingScene: Equatable, Sendable {
 
     private var beforeVerb: String? {
         guard isPossible else { return nil }
-        let person = person.name + personParticle, partner = Self.partner + partnerParticle
+        let person = omitsPerson ? "" : person.name + personParticle, partner = Self.partner + partnerParticle
         return (personIsSubject ? person + partner : partner + person) + (kind == .gift ? "花を" : "日本語を")
     }
 }

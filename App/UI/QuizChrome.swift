@@ -68,6 +68,7 @@ struct QuizChoiceGrid: View {
     /// The verb each choice is a form of, for choices written in the quiz's script; nil when
     /// the choices are other text (form names, counters, particles).
     var verb: ((String) -> Verb)? = nil
+    var showsFurigana = false
     let onChoose: (String) -> Void
 
     var body: some View {
@@ -75,7 +76,8 @@ struct QuizChoiceGrid: View {
             ForEach(Array(choices.enumerated()), id: \.offset) { index, choice in
                 QuizChoiceButton(
                     choice: choice, index: index, isCorrect: isCorrect(choice),
-                    isSelected: choice == selected, isAnswered: isAnswered, verb: verb?(choice)
+                    isSelected: choice == selected, isAnswered: isAnswered, verb: verb?(choice),
+                    showsFurigana: showsFurigana
                 ) {
                     onChoose(choice)
                 }

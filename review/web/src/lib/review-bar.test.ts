@@ -74,3 +74,12 @@ test('the asked person keeps the answer card when the suggestion it was asked on
 	expect(body.indexOf('Keiko asked for your opinion')).toBeLessThan(body.indexOf('Mio'));
 	expect(body.match(/asked for your opinion/g)).toHaveLength(1);
 });
+
+test('the suggestion cards get the readings, for the red pen', () => {
+	const s = { ...addition, id: 2, action: 'change' as const, item_id: 'x', proposed: { jp: '学校' } };
+	const review = { ...(stub(false) as object), suggestionsOf: () => [s] } as unknown as EntryReview;
+	const { body } = render(ReviewBar, {
+		props: { ...props, value: { jp: '会社' }, fields: [field('jp')], readings: { 学校: 'がっこう' }, review }
+	});
+	expect(body).toContain('<rt>がっこう</rt>');
+});

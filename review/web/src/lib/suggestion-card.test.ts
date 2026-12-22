@@ -78,3 +78,32 @@ describe('the new-since line', () => {
 		expect(body).not.toContain('New since your last visit');
 	});
 });
+
+describe('the red pen on a card has furigana', () => {
+	const card = (over: Partial<Suggestion>, current: Record<string, unknown>) =>
+		render(SuggestionCard, {
+			props: {
+				suggestion: { ...addition, id: 4, action: 'change', ...over } as Suggestion,
+				current,
+				names: ['jp'],
+				readings: { 学校: 'がっこう' }
+			}
+		}).body.replace(/<!--.*?-->/g, '');
+
+	test("from the site's readings, the item's own and the reviewer's", () => {
+		const body = card(
+			{ proposed: { jp: '会社と学校' }, furigana: { 会社: 'かいしゃ' } },
+			{ jp: '何と学校', readings: { 何: 'なん' } }
+		);
+		expect(body).toContain('<rt>なん</rt>');
+		expect(body).toContain('<rt>かいしゃ</rt>');
+		expect(body).toContain('<rt>がっこう</rt>');
+	});
+	test('on the wording it was accepted with too', () => {
+		const body = card(
+			{ status: 'accepted', proposed: { jp: '学校' }, admin_edit: { jp: '会社' }, furigana: { 会社: 'かいしゃ' } },
+			{ jp: '学校' }
+		);
+		expect(body).toMatch(/<ins[^>]*><ruby lang="ja">会社<rt>かいしゃ/);
+	});
+});

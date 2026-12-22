@@ -27,6 +27,7 @@
 	// What the change ends as: the editor's wording when it was edited on accepting.
 	const after = $derived(textFields(change.admin_edit ?? change.proposed));
 	const before = $derived(change.before && change.action === 'change' ? change.before : null);
+	const ownReadings = (item: Record<string, unknown> | null) => (item?.readings ?? {}) as Record<string, string>;
 	// With a before: the fields that differ (as the red pen sees them). Without: every field but the ids.
 	const names = $derived(before ? changedNames(before, after) : plainNames(after));
 	const fieldsLine = $derived(before ? names.map(fieldLabel).join(', ') : '');
@@ -50,7 +51,14 @@
 	</div>
 
 	{#if before}
-		<RedPen {before} {after} {names} />
+		<RedPen
+			{before}
+			{after}
+			{names}
+			{readings}
+			beforeExtra={ownReadings(before)}
+			afterExtra={{ ...ownReadings(before), ...ownReadings(change.admin_edit ?? change.proposed), ...change.furigana }}
+		/>
 	{:else if change.action === 'delete'}
 		<p class="struck">
 			{#if struck}<Japanese text={struck} {readings} />{:else}<Japanese text={change.item_title} {readings} />{/if}

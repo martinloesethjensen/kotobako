@@ -48,3 +48,14 @@ test('Was shows Japanese with furigana', () => {
 	});
 	expect(body).toMatch(/Was: <span lang=\"ja\">[\s\S]*?<ruby[^>]*>食<rt>た<\/rt><\/ruby>/);
 });
+
+test("the preview's red pen has furigana, the typed readings included", () => {
+	const jp = [{ name: 'jp', input: 'text', optional: false, choices: [] }] as Field[];
+	const draft = { values: { jp: '会社へ' }, answers: { 会社: 'かいしゃ' }, why: '' };
+	const { body } = render(SuggestForm, {
+		props: { ...base, fields: jp, current: { jp: '学校へ' }, readings: { 学校: 'がっこう' }, draft }
+	});
+	const html = body.replace(/<!--.*?-->/g, '');
+	expect(html).toMatch(/<del[^>]*><ruby lang="ja">学校<rt>がっこう/);
+	expect(html).toMatch(/<ins[^>]*><ruby lang="ja">会社<rt>かいしゃ/);
+});

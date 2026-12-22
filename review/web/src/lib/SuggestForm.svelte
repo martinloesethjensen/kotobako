@@ -191,7 +191,7 @@
 			{/each}
 		{/if}
 		{#if comparing && Object.keys(edits).length}
-			<div class="pen"><RedPen before={current} after={{ ...current, ...edits }} names={Object.keys(edits)} /></div>
+			<div class="pen"><RedPen before={current} after={{ ...current, ...edits }} names={Object.keys(edits)} {readings} beforeExtra={extra} afterExtra={{ ...extra, ...furigana }} /></div>
 		{/if}
 	</div>
 

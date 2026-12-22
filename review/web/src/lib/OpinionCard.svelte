@@ -98,7 +98,14 @@
 				>
 					<span class="author">{s.author_name}</span>
 					{#if s.action === 'change' && s.proposed}
-						<RedPen before={current ?? {}} after={s.proposed} names={names.length ? names : Object.keys(s.proposed)} />
+						<RedPen
+							before={current ?? {}}
+							after={s.proposed}
+							names={names.length ? names : Object.keys(s.proposed)}
+							{readings}
+							beforeExtra={(current?.readings ?? {}) as Record<string, string>}
+							afterExtra={{ ...(current?.readings as Record<string, string> | undefined), ...(s.proposed.readings as Record<string, string> | undefined), ...s.furigana }}
+						/>
 					{:else if s.action === 'delete'}
 						<span class="gist">Remove this {KINDS[s.kind] ?? s.kind}</span>
 					{:else}

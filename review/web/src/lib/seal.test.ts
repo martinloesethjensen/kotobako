@@ -30,8 +30,49 @@ describe('RedPen', () => {
 		const { body } = render(RedPen, {
 			props: { before: { jp: '毎日学校に行きます' }, after: { jp: '毎日学校へ行きます' }, names: ['jp'] }
 		});
-		expect(body.match(/<del[^>]*>に<\/del>/g)).toHaveLength(1);
-		expect(body.match(/<ins[^>]*>へ<\/ins>/g)).toHaveLength(1);
+		// Without Svelte's SSR markers.
+		const html = body.replace(/<!--.*?-->/g, '');
+		expect(html.match(/<del[^>]*>に<\/del>/g)).toHaveLength(1);
+		expect(html.match(/<ins[^>]*>へ<\/ins>/g)).toHaveLength(1);
 		expect(body).toContain('Japanese');
+	});
+});
+
+describe('RedPen furigana', () => {
+	const pen = (props: Record<string, unknown>) =>
+		render(RedPen, { props: props as never }).body.replace(/<!--.*?-->/g, '');
+
+	test('removed, inserted and kept Japanese all carry their readings', () => {
+		const body = pen({
+			before: { jp: '毎日学校に行く' },
+			after: { jp: '毎日会社に行く' },
+			names: ['jp'],
+			readings: { 毎日: 'まいにち', 学校: 'がっこう', 行: 'い' },
+			afterExtra: { 会社: 'かいしゃ' }
+		});
+		expect(body).toMatch(/<del[^>]*><ruby lang="ja">学校<rt>がっこう<\/rt><\/ruby><\/del>/);
+		expect(body).toMatch(/<ins[^>]*><ruby lang="ja">会社<rt>かいしゃ<\/rt><\/ruby><\/ins>/);
+		expect(body).toContain('<ruby lang="ja">毎日<rt>まいにち</rt></ruby>');
+	});
+	test("each side reads with its own item's readings", () => {
+		const body = pen({
+			before: { jp: '何だ' },
+			after: { jp: '何よ' },
+			names: ['jp'],
+			readings: { 何: 'なに' },
+			beforeExtra: { 何: 'なん' },
+			afterExtra: { 何: 'なん' }
+		});
+		expect(body).toContain('<rt>なん</rt>');
+		expect(body).not.toContain('<rt>なに</rt>');
+	});
+	test('English prose gets ruby on its kanji', () => {
+		const body = pen({
+			before: { explanation: 'Use 行く here.' },
+			after: { explanation: 'Use 行く there.' },
+			names: ['explanation'],
+			readings: { 行: 'い' }
+		});
+		expect(body).toContain('<ruby lang="ja">行<rt>い</rt></ruby>');
 	});
 });

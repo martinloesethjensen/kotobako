@@ -86,3 +86,11 @@ test('a failed reload after a sent answer says the answer went through', async (
 		'Your answer was sent; reload the page to see it.'
 	);
 });
+
+test('the options to pick between have furigana', () => {
+	const { body } = render(OpinionCard, {
+		props: { opinion, ...props, readings: { 食: 'た', 寝: 'ね', 後: 'あと' } }
+	});
+	const pens = body.replace(/<!--.*?-->/g, '');
+	expect(pens).toMatch(/<ins[^>]*>(?:(?!<\/ins>).)*<ruby lang="ja">後<rt>あと/);
+});

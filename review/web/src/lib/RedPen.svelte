@@ -1,23 +1,43 @@
 <script lang="ts">
 	// A change as a teacher's red-pen correction: removed text struck through, the replacement written
-	// above it. Only the fields that changed are shown.
-	import { diffFields, type Piece } from './diff.ts';
+	// above it. Only the fields that changed are shown. Kanji carry furigana on both sides.
+	import { diffFields, diffRuby, type RubyPiece, type Unit } from './diff.ts';
 	import { fieldLabel, JAPANESE_FIELDS } from './labels.ts';
+	import Ruby from './Ruby.svelte';
+	import { segments } from './ruby.ts';
 
 	let {
 		before,
 		after,
-		names
-	}: { before: Record<string, unknown>; after: Record<string, unknown>; names: string[] } = $props();
+		names,
+		readings = {},
+		beforeExtra = {},
+		afterExtra = {}
+	}: {
+		before: Record<string, unknown>;
+		after: Record<string, unknown>;
+		names: string[];
+		/** The site's readings, and each side's own (an example's, or the ones a reviewer typed). */
+		readings?: Record<string, string>;
+		beforeExtra?: Record<string, string>;
+		afterExtra?: Record<string, string>;
+	} = $props();
 
+	const unitOf = (name: string): Unit => (JAPANESE_FIELDS.has(name) ? 'char' : 'word');
 	const changed = $derived(
-		diffFields(before, after, names, (name) => (JAPANESE_FIELDS.has(name) ? 'char' : 'word'))
+		diffFields(before, after, names, unitOf).map(({ name }) => ({
+			name,
+			pieces: diffRuby(
+				segments(String(before[name] ?? ''), readings, beforeExtra),
+				segments(String(after[name] ?? ''), readings, afterExtra),
+				unitOf(name)
+			)
+		}))
 	);
 
 	/** Pieces with each removal and the addition right after it paired up, so the fix sits above. */
-	type Run = { same?: string; removed?: string; added?: string };
-	function runs(pieces: Piece[]): Run[] {
-		const out: Run[] = [];
+	function runs(pieces: RubyPiece[]): RubyPiece[] {
+		const out: RubyPiece[] = [];
 		for (const piece of pieces) {
 			const last = out.at(-1);
 			if (piece.added !== undefined && last?.removed !== undefined && last.added === undefined) {
@@ -32,10 +52,10 @@
 	{#each changed as field (field.name)}
 		<dt>{fieldLabel(field.name)}</dt>
 		<dd lang={JAPANESE_FIELDS.has(field.name) ? 'ja' : undefined}>
-			{#each runs(field.pieces) as run, i (i)}{#if run.same !== undefined}{run.same}{:else}<span
+			{#each runs(field.pieces) as run, i (i)}{#if run.same}<Ruby parts={run.same} />{:else}<span
 						class="fix"
-						>{#if run.added !== undefined}<ins>{run.added}</ins>{/if}{#if run.removed !== undefined}<del
-								>{run.removed}</del
+						>{#if run.added}<ins><Ruby parts={run.added} /></ins>{/if}{#if run.removed}<del
+								><Ruby parts={run.removed} /></del
 							>{/if}</span
 					>{/if}{/each}
 		</dd>
@@ -70,6 +90,12 @@
 	ins,
 	del {
 		white-space: pre-wrap;
+	}
+
+	dd :global(rt) {
+		font-size: 0.5em;
+		font-weight: 400;
+		line-height: 1.2;
 	}
 
 	/* The correction is written above what it replaces. */

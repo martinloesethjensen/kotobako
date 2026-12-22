@@ -43,6 +43,8 @@ class PullTests(unittest.TestCase):
                        check=True)
         git(self.clone, "config", "user.email", "test@example.com")
         git(self.clone, "config", "user.name", "Test")
+        # CI checks a pull request out detached; `git switch -` in the tests needs a branch to come back to.
+        git(self.clone, "switch", "--quiet", "-C", "under-test")
         self.cwd = os.getcwd()
         os.chdir(self.clone)
 

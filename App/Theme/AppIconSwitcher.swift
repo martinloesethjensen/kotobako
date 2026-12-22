@@ -25,7 +25,7 @@ enum AppIconSwitcher {
         #endif
     }
 
-    private static let log = Logger(subsystem: "dev.martinloeseth.jpverbconjugation", category: "AppIcon")
+    private static let log = Logger(subsystem: "app.kotobako", category: "AppIcon")
     /// True while iOS is changing the icon: a second tap would queue a second alert.
     private static var changing = false
 

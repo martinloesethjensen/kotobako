@@ -100,11 +100,11 @@ final class StudyReminderPlanTests: XCTestCase {
     }
 
     func testWeakQuizLinkRoundTrips() {
-        XCTAssertEqual(QuizLink.weakSpots.url.absoluteString, "verbtable://quiz/weak")
-        XCTAssertEqual(QuizLink(url: URL(string: "verbtable://quiz/weak")!), .weakSpots)
-        XCTAssertEqual(QuizLink(url: URL(string: "verbtable://quiz/basic")!), QuizLink(topic: .basic))
-        XCTAssertEqual(QuizLink(url: URL(string: "verbtable://quiz")!), QuizLink(topic: nil))
-        XCTAssertNil(QuizLink(url: URL(string: "verbtable://quiz/nope")!))
+        XCTAssertEqual(QuizLink.weakSpots.url.absoluteString, "kotobako://quiz/weak")
+        XCTAssertEqual(QuizLink(url: URL(string: "kotobako://quiz/weak")!), .weakSpots)
+        XCTAssertEqual(QuizLink(url: URL(string: "kotobako://quiz/basic")!), QuizLink(topic: .basic))
+        XCTAssertEqual(QuizLink(url: URL(string: "kotobako://quiz")!), QuizLink(topic: nil))
+        XCTAssertNil(QuizLink(url: URL(string: "kotobako://quiz/nope")!))
         XCTAssertFalse(QuizLink(topic: .basic).weakSpots)
     }
 }

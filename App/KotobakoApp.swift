@@ -6,7 +6,7 @@ import os
 import VerbKit
 
 @main
-struct JPVerbConjugationApp: App {
+struct KotobakoApp: App {
     @State private var networkMonitor: NetworkMonitor
     @State private var verbStore: VerbStore
     @State private var furiganaStore: FuriganaStore
@@ -207,7 +207,7 @@ struct JPVerbConjugationApp: App {
         do {
             return try VerbModelContainer.make()
         } catch {
-            Logger(subsystem: "dev.martinloeseth.jpverbconjugation", category: "persistence")
+            Logger(subsystem: "app.kotobako", category: "persistence")
                 .error("VerbModelContainer.make() failed (\(error, privacy: .private)); falling back to an in-memory store. Check the App Group entitlement and DEVELOPMENT_TEAM in project.yml.")
             do {
                 return try VerbModelContainer.makeInMemory()

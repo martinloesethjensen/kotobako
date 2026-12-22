@@ -13,7 +13,7 @@ public enum DailyReminder {
         public let identifier: String
         public let title: String
         public let body: String
-        /// Opens the verb page: `verbtable://verb/<id>`.
+        /// Opens the verb page: `kotobako://verb/<id>`.
         public let url: URL
     }
 

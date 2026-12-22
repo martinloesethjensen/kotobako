@@ -871,6 +871,7 @@ impl ReviewStore for D1Store {
             furigana_json,
             base_hash,
             before_json,
+            reply,
         } = edit;
         match self.status(id).await? {
             None => return Err(StoreError::NotFound),
@@ -906,6 +907,22 @@ impl ReviewStore for D1Store {
             ],
         )?;
         let mut batch = vec![log, update];
+        // Right after the update: both statements look at `changes()`.
+        if let Some(reply) = reply {
+            batch.push(self.statement(
+                INSERT_REPLY_AFTER_DECIDE,
+                &[number(id), text(by), text(reply), text(now)],
+            )?);
+            let target = format!("suggestion/{id}");
+            let log = [
+                text(now),
+                text(by),
+                text("comment.add"),
+                text(&target),
+                text(""),
+            ];
+            batch.push(self.statement(AUDIT_AFTER_WRITE, &log)?);
+        }
         if accept {
             for other in also_decline {
                 let binds = [

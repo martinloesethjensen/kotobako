@@ -193,6 +193,9 @@ struct KotobakoApp: App {
             .environment(wordsStore)
             .environment(countersStore)
             .environment(courseCatalogue)
+            // A lesson of My course shows verb examples and starts quizzes.
+            .environment(formCatalogueStore)
+            .environment(quizSessions)
         }
         #endif
     }

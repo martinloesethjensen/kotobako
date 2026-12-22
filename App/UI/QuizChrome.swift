@@ -181,6 +181,33 @@ extension View {
     }
 }
 
+// MARK: - Presentation
+
+extension View {
+    /// A quiz over the page while `quiz` is set: full screen on iOS, a sheet on macOS. It works from
+    /// inside a sheet too, where `RootView`'s own quiz covers can't present.
+    @ViewBuilder
+    func quizCover<Quiz, Screen: View>(
+        _ quiz: Binding<Quiz?>, onDismiss: (() -> Void)? = nil, @ViewBuilder screen: @escaping (Quiz) -> Screen
+    ) -> some View {
+        let isPresented = Binding(
+            get: { quiz.wrappedValue != nil },
+            set: { if !$0 { quiz.wrappedValue = nil } }
+        )
+        #if os(iOS)
+        fullScreenCover(isPresented: isPresented, onDismiss: onDismiss) {
+            if let asked = quiz.wrappedValue { screen(asked) }
+        }
+        #else
+        sheet(isPresented: isPresented, onDismiss: onDismiss) {
+            if let asked = quiz.wrappedValue {
+                screen(asked).frame(minWidth: 560, minHeight: 640)
+            }
+        }
+        #endif
+    }
+}
+
 // MARK: - Results
 
 /// The counter and connection quizzes' results screen: score, a subtitle, each missed question,

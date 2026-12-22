@@ -242,27 +242,3 @@ struct GrammarDetailView: View {
         }
     }
 }
-
-private extension View {
-    /// A lesson's quiz over the page while there are questions: full screen on iOS, a sheet on macOS.
-    @ViewBuilder
-    func quizCover<Question, Quiz: View>(
-        _ questions: Binding<[Question]?>, @ViewBuilder quiz: @escaping ([Question]) -> Quiz
-    ) -> some View {
-        let isPresented = Binding(
-            get: { questions.wrappedValue != nil },
-            set: { if !$0 { questions.wrappedValue = nil } }
-        )
-        #if os(iOS)
-        fullScreenCover(isPresented: isPresented) {
-            if let asked = questions.wrappedValue { quiz(asked) }
-        }
-        #else
-        sheet(isPresented: isPresented) {
-            if let asked = questions.wrappedValue {
-                quiz(asked).frame(minWidth: 560, minHeight: 640)
-            }
-        }
-        #endif
-    }
-}

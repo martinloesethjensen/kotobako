@@ -215,6 +215,8 @@ struct RootView: View {
         .onChange(of: formCatalogueStore.catalogue.version) { updateFormLookup() }
         .environment(formLookup)
         .environment(\.linkArrivals, linkArrivals)
+        // Outside the sheets above, so the pages in them can close them.
+        .environment(\.openFromSheet, OpenRouteAction { open($0.url) })
         .environment(\.furiganaEnabled, showFurigana)
         .environment(\.furiganaDictionary, furiganaStore.dictionary)
         #if os(iOS)

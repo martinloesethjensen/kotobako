@@ -11,6 +11,8 @@ public enum Route: Hashable, Sendable {
     case counter(String)
     /// `CounterGroup.id`.
     case counterGroup(String)
+    /// `CatalogueCourse.id`.
+    case course(String)
 }
 
 public enum RouteTarget: Equatable, Sendable {
@@ -18,6 +20,8 @@ public enum RouteTarget: Equatable, Sendable {
     case grammar(GrammarPoint)
     case counter(Counter)
     case counterGroup(CounterGroup)
+    /// Just the id: an unknown or withdrawn course still opens, to say so.
+    case course(String)
 }
 
 public extension Route {
@@ -38,7 +42,7 @@ public extension Route {
 
     /// `nil` when the target doesn't exist locally (e.g. a grammar point
     /// that hasn't synced yet), so callers can hide the link instead of
-    /// navigating nowhere. `counters` and `groups` default to empty so callers that only deal in
+    /// navigating nowhere. A course always resolves (see `RouteTarget.course`). `counters` and `groups` default to empty so callers that only deal in
     /// verbs and grammar keep compiling.
     func resolve(
         verbs: [Verb], grammarPoints: [GrammarPoint], counters: [Counter] = [], groups: [CounterGroup] = []
@@ -52,6 +56,8 @@ public extension Route {
             return counters.first { $0.id == id }.map(RouteTarget.counter)
         case let .counterGroup(id):
             return groups.first { $0.id == id }.map(RouteTarget.counterGroup)
+        case let .course(id):
+            return .course(id)
         }
     }
 }

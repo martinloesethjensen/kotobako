@@ -16,6 +16,9 @@ struct MyCourseView: View {
     @State private var renameText = ""
     @State private var pickingFor: CourseLesson?
     @State private var deleting: CourseLesson?
+    /// The overview the start picker opened.
+    @State private var selection: CoursePickerSelection?
+    @State private var addingFromCourse = false
 
     private var points: [GrammarPoint] { verbStore.grammarPoints }
     private var textbooks: [Textbook] { verbStore.textbooks }
@@ -24,7 +27,9 @@ struct MyCourseView: View {
     }
 
     var body: some View {
-        Group {
+        // A real container, not a Group: a Group would hand the destinations below to whichever
+        // branch is showing, and Start swaps the branch while the overview is open.
+        ZStack {
             if let course = courseStore.course {
                 courseList(course)
             } else {
@@ -32,6 +37,14 @@ struct MyCourseView: View {
             }
         }
         .paperBackground()
+        // Here rather than on the picker: Start replaces the picker with the lessons.
+        .navigationDestination(item: $selection) { selection in
+            CourseSelectionView(selection: selection) { self.selection = nil }
+        }
+        // Closing this pops the picker and any overview above it, back to the lessons.
+        .navigationDestination(isPresented: $addingFromCourse) {
+            AddFromCourseView(textbooks: textbooks) { addingFromCourse = false }
+        }
     }
 
     // MARK: - No course
@@ -39,6 +52,7 @@ struct MyCourseView: View {
     private var startPicker: some View {
         CoursePickerView(
             textbooks: textbooks,
+            selection: $selection,
             isStartEmptyDisabled: points.isEmpty,
             onStartEmpty: { courseStore.start(from: [], in: context) }
         )
@@ -81,8 +95,13 @@ struct MyCourseView: View {
             }
             Section {
                 // No start-empty there: it would wipe this course.
-                NavigationLink("Add lessons from a course") {
-                    CoursePickerView(textbooks: textbooks)
+                Button { addingFromCourse = true } label: {
+                    HStack {
+                        Text("Add lessons from a course").foregroundStyle(palette.ink)
+                        Spacer()
+                        RowChevron()
+                    }
+                    .contentShape(Rectangle())
                 }
             }
             .paperRow()
@@ -167,5 +186,20 @@ struct MyCourseView: View {
             }
             .textCase(nil)
         }
+    }
+}
+
+/// The picker pushed from the lessons: the same rows and overviews, without "Start empty".
+private struct AddFromCourseView: View {
+    let textbooks: [Textbook]
+    let onFinish: () -> Void
+
+    @State private var selection: CoursePickerSelection?
+
+    var body: some View {
+        CoursePickerView(textbooks: textbooks, selection: $selection)
+            .navigationDestination(item: $selection) { selection in
+                CourseSelectionView(selection: selection, onFinish: onFinish)
+            }
     }
 }

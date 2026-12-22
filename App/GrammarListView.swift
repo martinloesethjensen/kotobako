@@ -284,6 +284,8 @@ struct GrammarListView: View {
         .dismissOnLink {
             showingBlocks = false
             showingMistakes = false
+            // My course saves as it goes, and a course link needs the screen for its own sheet.
+            showingCourse = false
         }
         .sheet(isPresented: $showingCourse) {
             NavigationStack {

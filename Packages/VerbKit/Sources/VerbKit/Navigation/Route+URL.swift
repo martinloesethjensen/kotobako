@@ -4,8 +4,8 @@ public extension Route {
     /// The custom URL scheme the app registers; widgets use it to open a verb.
     static let urlScheme = "kotobako"
 
-    /// `kotobako://verb/<id>`, `grammar/<id>`, `counter/<id>` or `counters/<id>` (a group),
-    /// with the id percent-encoded. A grammar route's pitfall anchor is in-app only and not
+    /// `kotobako://verb/<id>`, `grammar/<id>`, `counter/<id>`, `counters/<id>` (a group) or
+    /// `course/<id>`, with the id percent-encoded. A grammar route's pitfall anchor is in-app only and not
     /// part of the URL.
     var url: URL {
         var components = URLComponents()
@@ -23,6 +23,9 @@ public extension Route {
         case let .counterGroup(id):
             components.host = "counters"
             components.percentEncodedPath = "/" + Self.encode(id)
+        case let .course(id):
+            components.host = "course"
+            components.percentEncodedPath = "/" + Self.encode(id)
         }
         return components.url!
     }
@@ -38,6 +41,7 @@ public extension Route {
         case "grammar": self = .grammar(id)
         case "counter": self = .counter(id)
         case "counters": self = .counterGroup(id)
+        case "course": self = .course(id)
         default: return nil
         }
     }

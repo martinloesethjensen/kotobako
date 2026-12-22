@@ -117,7 +117,7 @@ Run `make` for the full list. Common ones:
 | `FuriganaSetting.defaultsKey` | The "Show furigana" App Group key |
 | `SpeechText.spoken/clipName` | Clean text for TTS and the recorded-clip filename contract |
 | `DataVersion.isOlder(_:than:)` | Reject replayed/older manifests |
-| `Route`, `Route+URL`, `QuizLink` | Navigation and deep links (`kotobako://`); `QuizLink.weakSpots` is `kotobako://quiz/weak` |
+| `Route`, `Route+URL`, `QuizLink` | Navigation and deep links (`kotobako://`, including `course/<id>`); `QuizLink.weakSpots` is `kotobako://quiz/weak` |
 | `StudyReminderPlan`, `StudyReminderSettings`, `StudyReminderKind` | Which Review and Streak keeper notifications to schedule (wording in App's `StudyReminderText`; spec: `docs/superpowers/specs/2026-11-25-study-reminders-design.md`) |
 | `FavouriteVerbs` | Persisted favourite ids |
 | `FolderTree` | Word Bank folder queries (descendants, paths, moves) |
@@ -139,6 +139,7 @@ Run `make` for the full list. Common ones:
 | `DataFileSync` (internal) | Shared persist → confirm → record-status flow for `WordsStore`, `FuriganaStore`, `CountersStore` and `CourseCatalogueStore` |
 | `CourseCatalogueStore`, `CatalogueCourse`, `CatalogueLesson`, `ItemRef`, `CoursesDataFile` | Courses by reviewers (`data/courses.json`): the catalogue, its lessons' typed item ids, and the picker's `availability` (spec: `docs/superpowers/specs/2026-11-17-courses-data-design.md`) |
 | `OpenedCourses` | Courses opened once (`courses.opened`), for the picker's "New" pill |
+| `CourseSource` | What "Start" does for a course or textbook (`startStep`: open, start, add or ask) and how many lessons it brings; `MyCourse.sources(in:)` names what My course holds |
 | `SyncVerification` (internal) | The eight sync services' rollback rejection, hash verification and JSON decoding |
 | `KanjiStore`, `KanjiEntry`, `KanjiDataFile` | The stroke-order data (`data/kanji.json`, built by `scripts/build_kanji.py`): `entry(for:)`, and `kanji(in:)` for the kanji in some text that have data (spec: `docs/superpowers/specs/2026-11-07-kanji-stroke-order-design.md`) |
 | `KanjiStroke`, `StrokeMatcher`, `KanjiTraceSession`, `KanjiReading` | A stroke's start, end, direction and number position; judging a traced stroke; tracing progress; kun notation `た.べる` → `た(べる)` |

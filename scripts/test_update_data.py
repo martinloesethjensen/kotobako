@@ -1529,6 +1529,17 @@ class CoursesTests(unittest.TestCase):
         self.assertIn("courses.json", messages[0])
         self.assertIn("nosuchverb", "\n".join(messages))
 
+    def test_a_credit_name_needs_no_stroke_data(self):
+        d = RunTests.make_dir(self)
+        origin = {"title": "t", "author": {"role": "teacher", "name": "翔"}}
+        course = self.course([self.lesson([{"kind": "verb", "id": "する"}])],
+                             author={"role": "teacher", "name": "伊藤"}, copied_from=origin)
+        (d / "courses.json").write_text(json.dumps(self.doc([course]), ensure_ascii=False, indent=2) + "\n",
+                                        encoding="utf-8")
+        KanjiDataTests.write_kanji(self, d, drop={"伊", "藤", "翔"})
+        code, messages = ud.run(d)
+        self.assertEqual(code, 0, messages)
+
     def test_run_requires_the_courses_file(self):
         d = RunTests.make_dir(self)
         (d / "courses.json").unlink()

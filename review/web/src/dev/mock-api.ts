@@ -152,6 +152,7 @@ function handler() {
 		isLoaded: data.isLoaded,
 		books: data.books,
 		users,
+		readings: () => data.reference().readings,
 		get me() {
 			return me;
 		}
@@ -193,6 +194,12 @@ function handler() {
 		if (coursed) return send(coursed[0], coursed[1]);
 		const reviewed = review.handle(path ?? '', req.method ?? 'GET', params, body);
 		if (reviewed) {
+			// The export desk also carries the courses (the Worker's `courses` and `withdrawn_courses`).
+			if (path === '/admin/export' && reviewed[0] === 200) return send(200, { ...(reviewed[1] as object), ...courses.exportBatch() });
+			if (path === '/admin/exported' && req.method === 'POST' && reviewed[0] === 200) {
+				const ids = Array.isArray(body.courses) ? body.courses.map(String) : [];
+				return send(200, { ...(reviewed[1] as object), courses: courses.markExported(ids) });
+			}
 			// The inbox also lists the courses waiting for a teacher (the Worker's `courses_waiting`).
 			if (path === '/inbox' && reviewed[0] === 200) {
 				// A grammar proposal made from a course lesson carries the course (the Worker's `course`).

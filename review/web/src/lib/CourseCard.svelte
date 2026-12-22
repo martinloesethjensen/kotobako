@@ -2,7 +2,8 @@
 	// One course on the list: status tag, title, summary, a bar with a segment per lesson, and who made it.
 	import type { CourseSummary } from './api.ts';
 	import Japanese from './Japanese.svelte';
-	import { courseHref, courseMetaLine, courseStatusLabel, lessonsBarLabel } from './courses.ts';
+	import { courseHref, courseMetaLine, courseStatusLabel, exportedTag, lessonsBarLabel } from './courses.ts';
+	import { shortDate } from './dates.ts';
 
 	let { course, readings = {} }: { course: CourseSummary; readings?: Record<string, string> } = $props();
 
@@ -10,11 +11,15 @@
 	// Approved isn't "In the app": green waits until an export has carried the course (7E).
 	const tone = $derived(course.status === 'approved' || course.status === 'in_review' ? 'review' : 'draft');
 	const label = $derived(courseStatusLabel(course));
+	const exported = $derived(exportedTag(course, (d) => shortDate(d)));
 </script>
 
 <li class="course">
 	<a class="link" href={courseHref(course)}>
-		<span class="tag {tone}">{label}</span>
+		<span class="tags">
+			<span class="tag {tone}">{label}</span>
+			{#if exported}<span class="tag exported">{exported}</span>{/if}
+		</span>
 		<span class="title"><Japanese text={course.title} {readings} prose /></span>
 		{#if course.summary}<span class="summary"><Japanese text={course.summary} {readings} prose /></span>{/if}
 		{#if course.lessons > 0}
@@ -44,6 +49,12 @@
 
 	.link:hover .title {
 		text-decoration: underline;
+	}
+
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
 	}
 
 	.tag {

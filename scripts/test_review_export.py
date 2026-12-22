@@ -1,4 +1,5 @@
 import copy
+import json
 import unittest
 
 import mark_reviewed as mr
@@ -25,7 +26,7 @@ def docs():
                     "examples": [{"id": "ex2abc", "jp": "どうしたんですか。", "en": "What's wrong?"}]}],
         "pitfalls": [], "contrasts": [], "related": [],
     }
-    verb = {"dict": "たべる", "kanji": "食べる", "type": "ru", "meaning": "to eat",
+    verb = {"dict": "たべる", "kanji": "食べる", "type": "ru", "jlpt": "N5", "meaning": "to eat",
             "forms": {"te": "たべて", "potential": "たべられる"},
             "examples": [{"id": "ex3abc", "form": "te", "jp": "食べてから寝ます。", "en": "I eat, then sleep."}]}
     return {
@@ -216,6 +217,359 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("Check the kanji.", md)
         self.assertIn("Site suggestion ids: 12, 13.", md)
         self.assertNotIn("#", md.replace("### ", "").replace("## ", ""))
+
+
+KANJI = set("食犬傘")
+
+
+def course_doc(courses=(), withdrawn=()):
+    return {"version": "1.0.0", "description": "Courses.", "courses": list(courses), "withdrawn": list(withdrawn)}
+
+
+def course_course(id="ab3k9x", title="Food", items=None, **extra):
+    """A course as the site exports it (`approved_json`): no revision, since or author."""
+    course = {"id": id, "title": title, "summary": "Eating", "levels": ["N5"], "copied_from": None,
+              "follows": None,
+              "lessons": [{"id": "q7w2ze", "title": "Eat", "goal": "Order a meal", "note": None,
+                           "textbook_lesson": None,
+                           "items": items or [{"kind": "verb", "id": "たべる"}]}]}
+    course.update(extra)
+    return course
+
+
+def exported(course, role="teacher", name="Aiko S.", approved_at="2026-11-05T12:00:00Z"):
+    credit = {"role": role}
+    if name:
+        credit["name"] = name
+    return {"course": course, "credit": credit, "approved_at": approved_at, "exported_at": None}
+
+
+def courses_batch(*courses, withdrawn=()):
+    return {"files": {}, "suggestions": [], "stamps": [], "courses": list(courses),
+            "withdrawn_courses": list(withdrawn)}
+
+
+def published_course(**extra):
+    course = {"id": "ab3k9x", "revision": 2, "since": "2026-10-01", "title": "Food", "summary": "Eating",
+              "levels": ["N5"], "author": {"name": "Aiko S.", "role": "teacher"}, "copied_from": None,
+              "follows": None,
+              "lessons": [{"id": "q7w2ze", "title": "Eat", "goal": "Order a meal", "note": None,
+                           "textbook_lesson": None, "items": [{"kind": "verb", "id": "たべる"}]}]}
+    course.update(extra)
+    return course
+
+
+def apply_courses(b, published=None, d=None, kanji=KANJI):
+    return rx.apply_courses(b, d or docs(), published, TODAY, kanji)
+
+
+def texts(lines):
+    return [line.text for line in lines]
+
+
+class CourseTests(unittest.TestCase):
+    def test_a_new_course_gets_revision_1_and_todays_since(self):
+        doc, lines = apply_courses(courses_batch(exported(course_course())), course_doc())
+        (course,) = doc["courses"]
+        self.assertEqual((course["revision"], course["since"]), (1, TODAY))
+        self.assertEqual(course["author"], {"name": "Aiko S.", "role": "teacher"})
+        self.assertEqual(list(course), ["id", "revision", "since", "title", "summary", "levels", "author",
+                                        "copied_from", "follows", "lessons"])
+        self.assertEqual([line.mark for line in lines if line.mark], ["ab3k9x"])
+        self.assertEqual(ud.check_courses(doc, docs(), None, None), [])
+
+    def test_the_author_has_no_name_when_the_credit_has_none(self):
+        doc, _ = apply_courses(courses_batch(exported(course_course(), role="native", name=None)), course_doc())
+        self.assertEqual(doc["courses"][0]["author"], {"role": "native"})
+
+    def test_an_unchanged_course_keeps_its_revision_and_since(self):
+        published = course_doc([published_course()])
+        doc, lines = apply_courses(courses_batch(exported(course_course())), published)
+        self.assertEqual(doc["courses"], published["courses"])
+        self.assertTrue(any("unchanged" in text for text in texts(lines)), texts(lines))
+
+    def test_a_changed_course_goes_up_one_and_keeps_since(self):
+        published = course_doc([published_course()])
+        doc, lines = apply_courses(courses_batch(exported(course_course(title="Food and drink"))), published)
+        course = doc["courses"][0]
+        self.assertEqual((course["revision"], course["since"], course["title"]), (3, "2026-10-01", "Food and drink"))
+        self.assertTrue(any("revision 3" in text for text in texts(lines)), texts(lines))
+        self.assertEqual(published["courses"][0]["revision"], 2)
+
+    def test_a_changed_credit_counts_as_a_change(self):
+        published = course_doc([published_course()])
+        doc, _ = apply_courses(courses_batch(exported(course_course(), name=None)), published)
+        self.assertEqual(doc["courses"][0]["revision"], 3)
+        self.assertEqual(doc["courses"][0]["author"], {"role": "teacher"})
+
+    def test_levels_are_recomputed_from_the_data(self):
+        d = docs()
+        d["verbs"]["verbs"][0]["jlpt"] = "N3"
+        d["grammar"]["grammar"][0]["jlpt"] = "N4"
+        items = [{"kind": "grammar", "id": "n-desu"}, {"kind": "verb", "id": "たべる"},
+                 {"kind": "example", "id": "ex1abc", "in": "counters"}]
+        stale = course_course(items=items, levels=["N1"])
+        doc, _ = apply_courses(courses_batch(exported(stale)), course_doc(), d)
+        self.assertEqual(doc["courses"][0]["levels"], ["N5", "N4", "N3"])
+
+    def test_a_level_change_raises_the_revision(self):
+        published = course_doc([published_course()])
+        d = docs()
+        d["verbs"]["verbs"][0]["jlpt"] = "N4"
+        doc, _ = apply_courses(courses_batch(exported(course_course())), published, d)
+        self.assertEqual((doc["courses"][0]["levels"], doc["courses"][0]["revision"]), (["N4"], 3))
+
+    def test_course_with_missing_item_is_skipped(self):
+        d = docs()
+        gone = course_course(items=[{"kind": "verb", "id": "のむ"}])
+        doc, lines = apply_courses(courses_batch(exported(gone)), course_doc(), d)
+        self.assertEqual(doc["courses"], [])
+        (line,) = [l for l in lines if l.section == "Skipped"]
+        self.assertIn("ab3k9x", line.text)
+        self.assertIn("のむ", line.text)
+        self.assertEqual([l.mark for l in lines if l.mark], [])
+
+    def test_an_item_removed_by_the_batch_skips_the_course(self):
+        d = docs()
+        rx.apply_batch(batch([suggestion(1, "delete", "verbs", "entry", "たべる", "たべる")]), d, TODAY)
+        doc, lines = apply_courses(courses_batch(exported(course_course())), course_doc(), d)
+        self.assertEqual(doc["courses"], [])
+        self.assertTrue(any(l.section == "Skipped" for l in lines))
+
+    def test_a_skipped_course_that_was_published_stays_as_published(self):
+        published = course_doc([published_course()])
+        gone = course_course(title="Changed", items=[{"kind": "verb", "id": "のむ"}])
+        doc, lines = apply_courses(courses_batch(exported(gone)), published)
+        self.assertEqual(doc["courses"], published["courses"])
+        self.assertTrue(any(l.section == "Skipped" for l in lines))
+        self.assertEqual([l.mark for l in lines if l.mark], [])
+
+    def test_a_credit_name_needs_no_stroke_data(self):
+        origin = {"title": "Food", "author": {"role": "teacher", "name": "翔"}}
+        c = course_course(copied_from=origin)
+        kanji = rx.build_kanji.kanji_in([json.dumps(course_course(), ensure_ascii=False)])
+        doc, _ = apply_courses(courses_batch(exported(c, name="伊藤")), course_doc(), kanji=kanji)
+        self.assertEqual("伊藤", doc["courses"][0]["author"]["name"])
+
+    def test_a_kanji_outside_kanji_json_is_skipped(self):
+        c = course_course(title="傘の話")
+        doc, lines = apply_courses(courses_batch(exported(c)), course_doc(), kanji={"食"})
+        self.assertEqual(doc["courses"], [])
+        (line,) = [l for l in lines if l.section == "Skipped"]
+        self.assertIn("傘", line.text)
+        self.assertIn("話", line.text)
+
+    def test_other_problems_skip_too(self):
+        bad = course_course(follows={"book": "nope-1"})
+        doc, lines = apply_courses(courses_batch(exported(bad)), course_doc())
+        self.assertEqual(doc["courses"], [])
+        self.assertIn("nope-1", [l for l in lines if l.section == "Skipped"][0].text)
+
+    def test_a_textbook_course_is_checked_against_the_books(self):
+        d = docs()
+        d["grammar"]["books"] = [{"id": "genki-1", "lessons": 12}]
+        ok = course_course(follows={"book": "genki-1"})
+        ok["lessons"][0]["textbook_lesson"] = 3
+        out_of_range = course_course(id="zz9zz9", follows={"book": "genki-1"})
+        out_of_range["lessons"][0]["textbook_lesson"] = 40
+        doc, lines = apply_courses(courses_batch(exported(ok), exported(out_of_range)), course_doc(), d)
+        self.assertEqual([c["id"] for c in doc["courses"]], ["ab3k9x"])
+        self.assertEqual(len([l for l in lines if l.section == "Skipped"]), 1)
+
+    def test_withdrawn_is_published_plus_site_withdrawals_the_file_had(self):
+        published = course_doc([published_course(), published_course(id="keep00")], ["old000"])
+        doc, lines = apply_courses(courses_batch(withdrawn=["ab3k9x", "never0", "old000"]), published)
+        self.assertEqual(doc["withdrawn"], ["old000", "ab3k9x"])
+        self.assertEqual([c["id"] for c in doc["courses"]], ["keep00"])
+        self.assertEqual([l.mark for l in lines if l.mark], ["ab3k9x"])
+        self.assertTrue(any(l.section == "Withdrawn" for l in lines))
+        self.assertEqual(ud.check_courses(doc, docs(), None, published), [])
+
+    def test_a_withdrawn_id_that_was_never_published_is_not_added(self):
+        doc, lines = apply_courses(courses_batch(withdrawn=["never0"]), course_doc())
+        self.assertEqual(doc["withdrawn"], [])
+        self.assertEqual([l.mark for l in lines if l.mark], [])
+
+    def test_a_course_in_the_batch_and_withdrawn_stays_withdrawn(self):
+        published = course_doc([published_course()])
+        doc, _ = apply_courses(courses_batch(exported(course_course()), withdrawn=["ab3k9x"]), published)
+        self.assertEqual((doc["courses"], doc["withdrawn"]), ([], ["ab3k9x"]))
+
+    def test_order_is_kept_and_new_courses_are_appended_by_approval(self):
+        published = course_doc([published_course(id="bbbbbb"), published_course(id="aaaaaa")])
+        b = courses_batch(exported(course_course(id="eeeeee"), approved_at="2026-11-06T00:00:00Z"),
+                          exported(course_course(id="dddddd"), approved_at="2026-11-07T00:00:00Z"),
+                          exported(course_course(id="cccccc"), approved_at="2026-11-06T00:00:00Z"),
+                          exported(course_course(id="aaaaaa", title="Renamed"), approved_at="2026-11-01T00:00:00Z"))
+        doc, _ = apply_courses(b, published)
+        self.assertEqual([c["id"] for c in doc["courses"]], ["bbbbbb", "aaaaaa", "cccccc", "eeeeee", "dddddd"])
+
+    def test_strings_are_nfc(self):
+        c = course_course(title="\u30ab\u3099\u30a4\u30c8\u3099", summary="e\u0301")  # ガイド, é decomposed
+        doc, _ = apply_courses(courses_batch(exported(c, name="Zo\u0308e")), course_doc())
+        course = doc["courses"][0]
+        self.assertEqual(course["title"], "\u30ac\u30a4\u30c9")
+        self.assertEqual(course["summary"], "\u00e9")
+        self.assertEqual(course["author"]["name"], "Z\u00f6e")
+
+    def test_it_does_no_io_and_leaves_its_inputs_alone(self):
+        published = course_doc([published_course()])
+        before = copy.deepcopy(published)
+        b = courses_batch(exported(course_course(title="Food and drink")))
+        before_batch = copy.deepcopy(b)
+        apply_courses(b, published)
+        self.assertEqual((published, b), (before, before_batch))
+
+    def test_a_batch_without_course_parts_leaves_the_file_as_it_was(self):
+        published = course_doc([published_course()], ["old000"])
+        doc, lines = rx.apply_courses({"files": {}, "suggestions": [], "stamps": []}, docs(), published, TODAY, KANJI)
+        self.assertEqual(doc, published)
+        self.assertEqual(lines, [])
+
+    def test_an_empty_published_file_fills_and_passes_the_checks(self):
+        doc, _ = apply_courses(courses_batch(exported(course_course())), course_doc())
+        self.assertEqual(ud.check_courses(doc, docs(), None, course_doc()), [])
+        self.assertEqual(ud.schema_problems("courses", doc), [])
+
+    def test_a_missing_published_file_counts_as_empty(self):
+        doc, _ = apply_courses(courses_batch(exported(course_course())), None)
+        self.assertEqual(doc["courses"][0]["revision"], 1)
+        self.assertEqual(doc["version"], "1.0.0")
+
+    def test_the_summary_has_a_courses_section_and_course_ids_in_its_last_line(self):
+        d = docs()
+        report = rx.apply_batch(batch([suggestion(7, "note", "verbs", "entry", "たべる", "たべる", comment="hm")]),
+                                d, TODAY)
+        doc, lines = apply_courses(courses_batch(exported(course_course()),
+                                                 exported(course_course(id="zzzzzz", items=[{"kind": "verb", "id": "x"}]))),
+                                   course_doc(), d)
+        report.courses = lines
+        md = rx.summary_markdown(report)
+        self.assertIn("### Courses", md)
+        self.assertIn("Food (ab3k9x)", md)
+        self.assertIn("zzzzzz", md)
+        self.assertEqual(md.rstrip("\n").splitlines()[-1],
+                         "Site suggestion ids: 7. Stamp ids: none. Course ids: ab3k9x.")
+
+    def test_course_ids_say_none_without_courses(self):
+        md = rx.summary_markdown(rx.apply_batch(batch([]), docs(), TODAY))
+        self.assertEqual(md.rstrip("\n").splitlines()[-1], "Site suggestion ids: none. Stamp ids: none. Course ids: none.")
+
+    def test_copied_from_is_rebuilt_in_the_specs_key_order(self):
+        origin = {"author": {"role": "native", "name": "Yumi"}, "title": "Original"}
+        doc, _ = apply_courses(courses_batch(exported(course_course(copied_from=origin))), course_doc())
+        copied = doc["courses"][0]["copied_from"]
+        self.assertEqual(list(copied), ["title", "author"])
+        self.assertEqual(list(copied["author"]), ["name", "role"])
+
+    def test_a_published_course_the_site_no_longer_lists_is_reported_and_kept(self):
+        published = course_doc([published_course(), published_course(id="keep00", title="Kept")])
+        b = courses_batch(exported(course_course(id="keep00", title="Kept")))
+        doc, lines = apply_courses(b, published)
+        self.assertEqual([c["id"] for c in doc["courses"]], ["ab3k9x", "keep00"])
+        self.assertEqual(doc["withdrawn"], [])
+        (line,) = [l for l in lines if "no longer lists" in l.text]
+        self.assertIn("Food (ab3k9x) is published but the site no longer lists it; withdraw it on the site or "
+                      "check what happened", line.text)
+        self.assertEqual(line.mark, "")
+
+    def test_the_unlisted_report_needs_the_courses_key_but_not_any_course(self):
+        published = course_doc([published_course()])
+        _, lines = apply_courses(courses_batch(), published)
+        self.assertEqual(len([l for l in lines if "no longer lists" in l.text]), 1)
+        _, lines = rx.apply_courses({"files": {}, "suggestions": [], "stamps": []}, docs(), published, TODAY, KANJI)
+        self.assertEqual(lines, [])
+
+    def test_a_listed_withdrawal_is_not_reported_as_unlisted(self):
+        _, lines = apply_courses(courses_batch(withdrawn=["ab3k9x", "never0"]), course_doc([published_course()]))
+        self.assertFalse(any("no longer lists" in l.text for l in lines))
+
+    def test_a_course_the_site_sends_but_the_file_lists_as_withdrawn_is_reported(self):
+        published = course_doc([], ["ab3k9x"])
+        doc, lines = apply_courses(courses_batch(exported(course_course())), published)
+        self.assertEqual((doc["courses"], doc["withdrawn"]), ([], ["ab3k9x"]))
+        (line,) = [l for l in lines if "withdrawn" in l.text]
+        self.assertIn("Food (ab3k9x)", line.text)
+        self.assertEqual(line.mark, "")
+
+
+def used_by_course(item, **extra):
+    return course_doc([published_course(lessons=[{"id": "q7w2ze", "title": "Eat", "goal": "Order a meal",
+                                                  "note": None, "textbook_lesson": None, "items": [item]}],
+                                        **extra)])
+
+
+class HeldDeletionTests(unittest.TestCase):
+    """A deletion of something a published course uses waits: the course has to be approved without it."""
+
+    def delete_entry(self, id=9):
+        return suggestion(id, "delete", "verbs", "entry", "たべる", "たべる")
+
+    def delete_example(self, id=9):
+        return suggestion(id, "delete", "verbs", "example", "ex3abc", "たべる")
+
+    def run_batch(self, suggestions, published, **extra):
+        d = docs()
+        b = {**batch(suggestions), "courses": [], "withdrawn_courses": [], **extra}
+        return d, rx.apply_batch(b, d, TODAY, published)
+
+    def held(self, d, report):
+        self.assertEqual(report.suggestion_ids, [])
+        line = next(l for l in report.skipped if "suggestion 9" in l.text)
+        self.assertIn("used by the course \u201cFood\u201d; approve the course without it first", line.text)
+        return line
+
+    def test_a_part_a_course_uses_is_held(self):
+        d, report = self.run_batch([self.delete_example()], used_by_course(
+            {"kind": "example", "in": "verbs", "id": "ex3abc"}))
+        self.held(d, report)
+        self.assertEqual(len(d["verbs"]["verbs"][0]["examples"]), 1)
+
+    def test_an_entry_a_course_uses_is_held(self):
+        d, report = self.run_batch([self.delete_entry()], used_by_course({"kind": "verb", "id": "たべる"}))
+        self.held(d, report)
+        self.assertEqual(len(d["verbs"]["verbs"]), 1)
+
+    def test_an_entry_whose_example_is_used_is_held(self):
+        d, report = self.run_batch([self.delete_entry()], used_by_course(
+            {"kind": "example", "in": "verbs", "id": "ex3abc"}))
+        self.held(d, report)
+
+    def test_a_part_that_holds_a_used_example_is_held(self):
+        d = docs()
+        usage = suggestion(9, "delete", "grammar", "usage", "us1abc", "n-desu")
+        published = used_by_course({"kind": "example", "in": "grammar", "id": "ex2abc"})
+        report = rx.apply_batch({**batch([usage]), "courses": []}, d, TODAY, published)
+        self.held(d, report)
+        self.assertEqual(len(d["grammar"]["grammar"][0]["usages"]), 1)
+
+    def test_other_deletions_in_the_batch_still_go_through(self):
+        free = suggestion(10, "delete", "words", "entry", "noun:いぬ", "noun:いぬ")
+        d, report = self.run_batch([self.delete_entry(), free], used_by_course({"kind": "verb", "id": "たべる"}))
+        self.assertEqual(report.suggestion_ids, [10])
+        self.assertEqual(d["words"]["words"], [])
+
+    def test_a_course_withdrawn_in_this_batch_no_longer_holds_it(self):
+        d, report = self.run_batch([self.delete_entry()], used_by_course({"kind": "verb", "id": "たべる"}),
+                                   withdrawn_courses=["ab3k9x"])
+        self.assertEqual((report.suggestion_ids, d["verbs"]["verbs"]), ([9], []))
+
+    def test_a_new_snapshot_without_the_item_no_longer_holds_it(self):
+        snapshot = course_course(items=[{"kind": "word", "id": "noun:いぬ"}])
+        d, report = self.run_batch([self.delete_entry()], used_by_course({"kind": "verb", "id": "たべる"}),
+                                   courses=[exported(snapshot)])
+        self.assertEqual((report.suggestion_ids, d["verbs"]["verbs"]), ([9], []))
+
+    def test_a_new_snapshot_that_still_uses_the_item_holds_it(self):
+        snapshot = course_course(items=[{"kind": "verb", "id": "たべる"}])
+        d, report = self.run_batch([self.delete_entry()], used_by_course({"kind": "word", "id": "noun:いぬ"}),
+                                   courses=[exported(snapshot)])
+        self.held(d, report)
+
+    def test_without_published_courses_nothing_is_held(self):
+        d = docs()
+        report = rx.apply_batch(batch([self.delete_entry()]), d, TODAY)
+        self.assertEqual((report.suggestion_ids, d["verbs"]["verbs"]), ([9], []))
 
 
 if __name__ == "__main__":

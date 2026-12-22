@@ -827,12 +827,12 @@ macro_rules! course_events {
             "(c.created_at > IFNULL(r.read_at, '')), '', 1, k.id ",
             "FROM courses k JOIN course_comments c ON c.course_id = k.id LEFT JOIN users u ON u.email = c.author ",
             "LEFT JOIN course_reads r ON r.user = ?1 AND r.course_id = k.id ",
-            "WHERE k.author = ?1 AND c.author <> ?1 ",
+            "WHERE k.author = ?1 AND c.author <> ?1 AND k.status <> 'withdrawn' ",
             "UNION ALL SELECT 'course_approved', 1, 0, 0, k.approved_at, IFNULL(u.display_name, ''), '', k.title, ",
             "'', '', '', '', '', NULL, NULL, (k.approved_at > IFNULL(r.read_at, '')), '', 1, k.id ",
             "FROM courses k LEFT JOIN users u ON u.email = k.approved_by ",
             "LEFT JOIN course_reads r ON r.user = ?1 AND r.course_id = k.id ",
-            "WHERE k.author = ?1 AND k.approved_at IS NOT NULL AND k.approved_by <> ?1 ",
+            "WHERE k.author = ?1 AND k.approved_at IS NOT NULL AND k.approved_by <> ?1 AND k.status <> 'withdrawn' ",
             "UNION ALL SELECT 'course_comment', 0, c.id, 0, c.created_at, IFNULL(u.display_name, ''), c.body, k.title, ",
             "'', '', '', '', '', NULL, NULL, (c.created_at > IFNULL(r.read_at, '')), '', 1, k.id ",
             "FROM (SELECT course_id, MIN(id) AS first FROM course_comments WHERE author = ?1 GROUP BY course_id) m ",
@@ -1603,14 +1603,16 @@ pub trait ReviewStore {
     async fn ready_to_stamp(&self) -> Result<Vec<ReadyEntry>, StoreError>;
     /// Accepted suggestions and stamps not yet exported, oldest first.
     async fn export_batch(&self) -> Result<(Vec<ExportRow>, Vec<Stamp>), StoreError>;
-    /// Marks those still waiting as exported (audit row `export.mark`); returns how many of each changed.
+    /// Marks those still waiting as exported, and the courses (by id) with an approved version not yet exported
+    /// (audit row `export.mark`); returns how many suggestions, stamps and courses changed.
     async fn mark_exported(
         &self,
         suggestions: &[i64],
         stamps: &[i64],
+        courses: &[String],
         actor: &str,
         now: &str,
-    ) -> Result<(usize, usize), StoreError>;
+    ) -> Result<(usize, usize, usize), StoreError>;
     /// Stores a pending stamp with its audit row (`stamp.add`); a pending one for the target is kept.
     async fn add_stamp(&self, s: &NewStamp, actor: &str, now: &str) -> Result<(), StoreError>;
     /// Deletes the pending stamp (audit row `stamp.withdraw`); false when there was none.

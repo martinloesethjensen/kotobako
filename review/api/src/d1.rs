@@ -924,6 +924,8 @@ impl ReviewStore for D1Store {
         let close = [text(now), text(by), number(id)];
         batch.push(self.statement(INSERT_CLOSE_AUDIT, &close)?);
         batch.push(self.statement(CLOSE_OPINIONS, &close)?);
+        // A course holding a proposal this decision settled is a new version, in the same batch.
+        batch.push(self.statement(TOUCH_COURSES_OF_DECIDED, &[text(now), text(by)])?);
         let results = self.db.batch(batch).await.map_err(backend)?;
         if changes(results.get(1)) == 0 {
             return Err(StoreError::Conflict);
@@ -1052,19 +1054,30 @@ impl ReviewStore for D1Store {
         &self,
         suggestions: &[i64],
         stamps: &[i64],
+        courses: &[String],
         actor: &str,
         now: &str,
-    ) -> Result<(usize, usize), StoreError> {
+    ) -> Result<(usize, usize, usize), StoreError> {
         let ids = |v: &[i64]| serde_json::to_string(v).unwrap_or_else(|_| "[]".into());
+        let course_ids = json_list(courses);
         let a = self.statement(
             MARK_SUGGESTIONS_EXPORTED,
             &[text(&ids(suggestions)), text(now)],
         )?;
         let b = self.statement(MARK_STAMPS_EXPORTED, &[text(&ids(stamps)), text(now)])?;
-        let detail = format!("suggestions={} stamps={}", ids(suggestions), ids(stamps));
+        let c = self.statement(MARK_COURSES_EXPORTED, &[text(&course_ids), text(now)])?;
+        let detail = format!(
+            "suggestions={} stamps={} courses={course_ids}",
+            ids(suggestions),
+            ids(stamps)
+        );
         let log = self.log(now, actor, "export.mark", "export", &detail)?;
-        let results = self.db.batch(vec![a, b, log]).await.map_err(backend)?;
-        Ok((changes(results.first()), changes(results.get(1))))
+        let results = self.db.batch(vec![a, b, c, log]).await.map_err(backend)?;
+        Ok((
+            changes(results.first()),
+            changes(results.get(1)),
+            changes(results.get(2)),
+        ))
     }
 
     async fn add_stamp(&self, s: &NewStamp, actor: &str, now: &str) -> Result<(), StoreError> {
@@ -1888,6 +1901,24 @@ impl CourseStore for D1Store {
         ];
         let results = self.db.batch(batch).await.map_err(backend)?;
         require_written(changes(results.get(1)), CourseError::Conflict)
+    }
+
+    async fn export_courses(&self) -> Result<Vec<ExportCourse>, CourseError> {
+        Ok(self.rows(SELECT_EXPORT_COURSES, &[]).await?)
+    }
+
+    async fn withdrawn_approved(&self) -> Result<Vec<String>, CourseError> {
+        let rows: Vec<CourseIdRow> = self.rows(SELECT_WITHDRAWN_APPROVED, &[]).await?;
+        Ok(rows.into_iter().map(|r| r.id).collect())
+    }
+
+    async fn withdraw_course(&self, id: &str, by: &str, now: &str) -> Result<(), CourseError> {
+        let batch = vec![
+            self.statement(WITHDRAW_COURSE, &[text(id), text(by), text(now)])?,
+            self.after_write_log((now, by), "course.withdraw", id, "")?,
+        ];
+        let results = self.db.batch(batch).await.map_err(backend)?;
+        require_written(changes(results.first()), CourseError::Conflict)
     }
 
     async fn proposal_courses(&self, ids: &[i64]) -> Result<Vec<ProposalCourse>, CourseError> {

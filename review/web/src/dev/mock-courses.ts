@@ -51,6 +51,8 @@ export type CourseContext = {
 	books: () => Json[] | undefined;
 	users: User[];
 	me: User;
+	/** The loaded furigana readings; without them the readings check is skipped. */
+	readings?: () => Record<string, string>;
 };
 
 const KINDS = ['verb', 'word', 'grammar', 'counter', 'example'];
@@ -166,6 +168,63 @@ export function courseMock(ctx: CourseContext) {
 		lessons: [lesson('Showing contrast', 'Say what you do and what you don\'t', [verb('いく'), proposed('nagara-demo', 'ながら', 'hana@example.com', 'open')])]
 	});
 
+	// Exported after it was approved: the list shows "Exported" in ink.
+	courses.push({
+		...base,
+		id: 'appr02',
+		title: 'Weather words',
+		summary: 'Talking about the weather.',
+		author: 'keiko@example.com',
+		status: 'approved',
+		own_words_at: seedAt,
+		approved_by: 'owner@example.com',
+		approved_at: seedAt,
+		submitted_at: seedAt,
+		exported_at: '2026-12-01T09:00:00.000Z',
+		lessons: [lesson('Rain and sun', 'Say what the weather is', [verb('いく')])]
+	});
+	// Approved again after its export: the Export page lists it as updated.
+	courses.push({
+		...base,
+		id: 'appr03',
+		title: 'Shopping',
+		summary: 'At the shop.',
+		author: 'keiko@example.com',
+		status: 'approved',
+		own_words_at: seedAt,
+		approved_by: 'owner@example.com',
+		approved_at: '2026-12-05T09:00:00.000Z',
+		submitted_at: seedAt,
+		exported_at: '2026-12-01T09:00:00.000Z',
+		lessons: [lesson('Buying', 'Buy something', [verb('のむ')])]
+	});
+	// Exported, then withdrawn: it is in the Export page's withdrawn list, and read-only.
+	courses.push({
+		...base,
+		id: 'wdrn01',
+		title: 'Old greetings',
+		summary: '',
+		author: ctx.me.email,
+		status: 'withdrawn',
+		own_words_at: seedAt,
+		approved_by: 'owner@example.com',
+		approved_at: seedAt,
+		submitted_at: seedAt,
+		exported_at: '2026-12-01T09:00:00.000Z',
+		withdrawn_at: '2026-12-08T09:00:00.000Z',
+		lessons: [lesson('Hello', 'Say hello', [verb('いく')])]
+	});
+	// A draft with kanji that have no reading: its checks (the send panel) fail on the readings check.
+	courses.push({
+		...base,
+		id: 'mine03',
+		title: 'Favourite shop',
+		summary: '贔屓の店で買い物。',
+		author: ctx.me.email,
+		status: 'draft',
+		lessons: [lesson('Shopping', 'Buy something', [verb('のむ')])]
+	});
+
 	// What was asked for on the viewer's draft, so the builder has something to show.
 	const reviewer = ctx.me.email === 'keiko@example.com' ? 'owner@example.com' : 'keiko@example.com';
 	const comments: Comment[] = [
@@ -176,7 +235,7 @@ export function courseMock(ctx: CourseContext) {
 	let nextComment = 4;
 	const isOwner = () => ctx.me.role === 'admin';
 	const nameOf = (email: string | null) => (email ? (ctx.users.find((u) => u.email === email)?.display_name ?? '') : null);
-	const visible = (c: Course) => c.status !== 'draft' || c.author === ctx.me.email || isOwner();
+	const visible = (c: Course) => (c.status !== 'draft' && c.status !== 'withdrawn') || c.author === ctx.me.email || isOwner();
 	const find = (id: string | null) => courses.find((c) => c.id === id);
 
 	const entryOf = (r: Ref) => (ctx.isLoaded(r.dataset) ? lookup(r) : undefined);
@@ -223,7 +282,7 @@ export function courseMock(ctx: CourseContext) {
 			}))
 		};
 	}
-	for (const c of courses) if (c.status === 'approved') c.approved = snapshot(c);
+	for (const c of courses) if (c.approved_at !== null) c.approved = snapshot(c);
 
 	const itemJson = (r: Item) => {
 		const found = entryOf(r);
@@ -280,6 +339,7 @@ export function courseMock(ctx: CourseContext) {
 		credit_name: ctx.users.find((u) => u.email === c.author)?.public_name ?? null,
 		levels: ((c.approved as { levels?: string[] } | null)?.levels ?? []) as string[],
 		approved: c.approved !== null,
+		exported_at: c.exported_at,
 		updated_at: c.updated_at
 	});
 
@@ -316,6 +376,7 @@ export function courseMock(ctx: CourseContext) {
 		if (start === 'copy') {
 			const from = find(typeof body.from === 'string' ? body.from : null);
 			if (!from) return [404, { error: 'no such course' }];
+			if (from.status === 'withdrawn') return [409, { error: "a withdrawn course can't be copied" }];
 			if (!from.approved) return bad('only an approved course can be copied');
 			const source = from.approved as Json;
 			let dropped = 0;
@@ -409,6 +470,20 @@ export function courseMock(ctx: CourseContext) {
 
 	const COUNTER_INFO = 'Counter readings above 10 are unreviewed; the app labels them.';
 	const TEXTBOOK_RANGE = 'Textbook lesson numbers are within the book the course follows';
+	/** Kanji runs in the course's texts with no reading: a kanji no furigana key holds. The Worker's check is finer
+	 * (longest key, okurigana); this is enough to show the states. Skipped when no readings are given. */
+	function readingsCheck(c: Course) {
+		const text = 'Every kanji in titles, summaries, goals and notes has a reading';
+		const readings = ctx.readings?.();
+		if (!readings) return { id: 'readings', ok: true, text, lessons: [] as string[], blocks_send: true };
+		const known = new Set(Object.keys(readings).join(''));
+		const texts = [c.title, c.summary, ...c.lessons.flatMap((l) => [l.title, l.goal, l.note])];
+		const unread: string[] = [];
+		for (const t of texts) for (const run of t.match(/[\u4e00-\u9fff々]+/g) ?? []) if ([...run].some((k) => !known.has(k)) && !unread.includes(run)) unread.push(run);
+		return unread.length
+			? { id: 'readings', ok: false, text, lessons: [] as string[], blocks_send: true, detail: `No reading yet for: ${unread.join(', ')}` }
+			: { id: 'readings', ok: true, text, lessons: [] as string[], blocks_send: true };
+	}
 	function checksOf(c: Course) {
 		const failing = (keep: (l: Lesson) => boolean) => c.lessons.filter(keep).map((l) => l.id);
 		const make = (id: string, text: string, lessons: string[], blocks_send = true) => ({ id, ok: lessons.length === 0, text, lessons, blocks_send });
@@ -429,6 +504,7 @@ export function courseMock(ctx: CourseContext) {
 			c.follows_book && !book
 				? { id: 'textbook_range', ok: false, text: TEXTBOOK_RANGE, lessons: [] as string[], blocks_send: true }
 				: make('textbook_range', TEXTBOOK_RANGE, failing((l) => l.textbook_lesson !== null && (!book || l.textbook_lesson < first || l.textbook_lesson > book.lessons))),
+			readingsCheck(c),
 			{ id: 'own_words', ok: c.own_words_at !== null, text: 'The author ticked that nothing is copied from a textbook', lessons: [] as string[], blocks_send: true }
 		];
 		const info = c.lessons.some((l) => l.items.some((r) => courseKind(r.dataset, r.kind) === 'counter')) ? [COUNTER_INFO] : [];
@@ -570,6 +646,14 @@ export function courseMock(ctx: CourseContext) {
 		if (['/course/submit', '/course/unsubmit', '/course/edit', '/course/approve', '/course/changes', '/course/comment'].includes(path)) {
 			return review(path, body);
 		}
+		if (path === '/course/withdraw') {
+			const c = find(typeof body.id === 'string' ? body.id : null);
+			if (!c || !visible(c)) return [404, { error: 'no such course' }];
+			if (c.author !== ctx.me.email && !isOwner()) return [403, { error: 'only the author or the owner can withdraw a course' }];
+			if (c.status === 'withdrawn') return [409, { error: 'this course is already withdrawn' }];
+			Object.assign(c, { status: 'withdrawn', withdrawn_at: now(), updated_at: now() });
+			return [200, courseJson(c)];
+		}
 		if (path === '/course/delete') {
 			const c = find(typeof body.id === 'string' ? body.id : null);
 			if (!c || !visible(c)) return [404, { error: 'no such course' }];
@@ -581,5 +665,31 @@ export function courseMock(ctx: CourseContext) {
 		return undefined;
 	}
 
-	return { handle, waiting, proposalCourse };
+	/** `GET /api/admin/export`'s course parts (export_routes.rs): every course with an approved version that isn't
+	 * withdrawn, its snapshot and credit; and the withdrawn ones that were ever approved. */
+	const exportBatch = () => ({
+		courses: courses
+			.filter((c) => c.approved && c.status !== 'withdrawn')
+			.sort((a, b) => (a.approved_at ?? '').localeCompare(b.approved_at ?? '') || a.id.localeCompare(b.id))
+			.map((c) => {
+				const author = ctx.users.find((u) => u.email === c.author);
+				return {
+					course: c.approved as Json,
+					credit: { role: author?.public_role ?? 'native', ...(author?.public_name ? { name: author.public_name } : {}) },
+					approved_at: c.approved_at,
+					exported_at: c.exported_at
+				};
+			}),
+		withdrawn_courses: courses.filter((c) => c.status === 'withdrawn' && c.approved).map((c) => c.id).sort()
+	});
+
+	/** `POST /api/admin/exported`'s `courses`: marks those with an approved version, not withdrawn, never marked or
+	 * approved again since; answers how many. */
+	function markExported(ids: string[]): number {
+		const marked = courses.filter((c) => ids.includes(c.id) && c.approved && c.status !== 'withdrawn' && (!c.exported_at || c.exported_at < (c.approved_at ?? '')));
+		for (const c of marked) c.exported_at = now();
+		return marked.length;
+	}
+
+	return { handle, waiting, proposalCourse, exportBatch, markExported };
 }

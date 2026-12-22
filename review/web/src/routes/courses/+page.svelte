@@ -37,6 +37,7 @@
 
 	const mine = $derived((courses ?? []).filter((c) => c.mine && c.status !== 'withdrawn'));
 	const waiting = $derived(waitingForTeacher(courses ?? [], decidesAll(me().role)));
+	const withdrawn = $derived((courses ?? []).filter((c) => c.status === 'withdrawn' && (c.mine || me().role === 'admin')));
 	const inTheApp = $derived((courses ?? []).filter((c) => c.status === 'approved'));
 
 	// Start a course.
@@ -159,6 +160,15 @@
 				{#each inTheApp as course (course.id)}<CourseCard {course} {readings} />{/each}
 			</ul>
 		</section>
+
+		{#if withdrawn.length}
+			<section aria-labelledby="withdrawn-heading">
+				<div class="head"><h2 id="withdrawn-heading">Withdrawn</h2></div>
+				<ul>
+					{#each withdrawn as course (course.id)}<CourseCard {course} {readings} />{/each}
+				</ul>
+			</section>
+		{/if}
 	</div>
 {:else if !failure}
 	<p class="quiet">Loading…</p>

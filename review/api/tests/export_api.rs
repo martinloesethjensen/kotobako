@@ -289,3 +289,256 @@ async fn a_change_is_stale_in_export_once_newer_data_is_loaded() {
         .clone();
     assert_eq!(row["stale"], false, "{row}");
 }
+
+// --- Courses (step 7, PR 7E) --------------------------------------------------------------------------
+
+async fn export(s: &SqliteStore) -> Value {
+    let r = get(s, "/api/admin/export", MARTIN).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert!(
+        !r.body.to_string().contains('@'),
+        "an email leaked: {}",
+        r.body
+    );
+    r.body
+}
+
+async fn mark_courses(s: &SqliteStore, ids: &[&str]) -> Response {
+    post(
+        s,
+        "/api/admin/exported",
+        json!({"suggestions": [], "stamps": [], "courses": ids}),
+        MARTIN,
+    )
+    .await
+}
+
+fn count(s: &SqliteStore, sql: &str) -> i64 {
+    s.conn.borrow().query_row(sql, [], |r| r.get(0)).unwrap()
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn export_sends_approved_snapshot_not_draft_edits() {
+    let s = seeded().await;
+    s.execute("UPDATE users SET public_role = 'teacher' WHERE email = 'keiko@example.com'");
+    let id = approved_course(&s, AIKO, KEIKO).await;
+    let before = export(&s).await;
+    let list = before["courses"].as_array().unwrap();
+    assert_eq!(list.len(), 1, "{before}");
+    let c = &list[0];
+    assert_eq!(c["course"]["id"], id.as_str());
+    assert_eq!(c["course"]["title"], "Food");
+    assert_eq!(
+        c["course"]["lessons"][0]["items"].as_array().unwrap().len(),
+        2
+    );
+    for key in ["revision", "since", "author"] {
+        assert!(c["course"].get(key).is_none(), "{key} is the pull's: {c}");
+    }
+    assert_eq!(c["credit"], json!({"role": "native"}), "no name, no key");
+    assert_eq!(c["approved_at"], T0);
+    assert_eq!(c["exported_at"], Value::Null);
+    // Edit the approved course: it is a draft again, and the old snapshot keeps shipping.
+    let r = post(&s, "/api/course/edit", json!({"id": id}), AIKO).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let save = json!({"id": id, "title": "Changed", "summary": "New", "lessons": [
+        {"title": "New", "goal": "Other", "note": "", "items": []}]});
+    assert_eq!(post(&s, "/api/course/save", save, AIKO).await.status, 200);
+    let after = export(&s).await;
+    assert_eq!(
+        after["courses"], before["courses"],
+        "the draft edits stay home"
+    );
+    assert_eq!(after["courses"][0]["course"]["title"], "Food");
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn export_skips_drafts_and_in_review() {
+    let s = seeded().await;
+    let draft = post(
+        &s,
+        "/api/course/create",
+        json!({"start": "scratch", "title": "Draft"}),
+        AIKO,
+    )
+    .await;
+    assert_eq!(draft.status, 201);
+    course_in_review(&s, BEN).await;
+    let approved = approved_course(&s, AIKO, KEIKO).await;
+    let gone = approved_course(&s, BEN, KEIKO).await;
+    let r = post(&s, "/api/course/withdraw", json!({"id": gone}), BEN).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let out = export(&s).await;
+    let ids: Vec<&Value> = out["courses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| &c["course"]["id"])
+        .collect();
+    assert_eq!(ids, vec![&json!(approved)], "{out}");
+    assert_eq!(
+        out["withdrawn_courses"],
+        json!([gone]),
+        "approved once, so listed even though never marked"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn credit_read_at_export_time() {
+    let s = seeded().await;
+    s.execute("UPDATE users SET public_role = 'teacher' WHERE email = 'aiko@example.com'");
+    approved_course(&s, AIKO, KEIKO).await;
+    assert_eq!(
+        export(&s).await["courses"][0]["credit"],
+        json!({"role": "teacher"})
+    );
+    let r = post(
+        &s,
+        "/api/me/public-name",
+        json!({"public_name": "Aiko S."}),
+        AIKO,
+    )
+    .await;
+    assert_eq!(r.status, 200);
+    assert_eq!(
+        export(&s).await["courses"][0]["credit"],
+        json!({"role": "teacher", "name": "Aiko S."})
+    );
+    s.execute("UPDATE users SET public_role = 'owner' WHERE email = 'aiko@example.com'");
+    assert_eq!(
+        export(&s).await["courses"][0]["credit"],
+        json!({"role": "owner", "name": "Aiko S."})
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn withdrawn_listed_for_every_approved_course_whether_or_not_exported() {
+    let s = seeded().await;
+    let sent = approved_course(&s, AIKO, KEIKO).await;
+    let unsent = approved_course(&s, BEN, KEIKO).await;
+    assert_eq!(mark_courses(&s, &[&sent]).await.status, 200);
+    for id in [&sent, &unsent] {
+        let who = if *id == sent { AIKO } else { BEN };
+        let r = post(&s, "/api/course/withdraw", json!({"id": id}), who).await;
+        assert_eq!(r.status, 200, "{}", r.body);
+    }
+    let out = export(&s).await;
+    assert_eq!(
+        out["courses"],
+        json!([]),
+        "a withdrawn course isn't sent again"
+    );
+    let mut both = vec![sent.clone(), unsent.clone()];
+    both.sort();
+    assert_eq!(
+        out["withdrawn_courses"],
+        json!(both),
+        "one withdrawn between the pull and the tick is listed too"
+    );
+    // A course withdrawn before it was ever approved has nothing to take out of the app.
+    let draft = post(
+        &s,
+        "/api/course/create",
+        json!({"start": "scratch", "title": "Never approved"}),
+        AIKO,
+    )
+    .await;
+    let draft = draft.body["id"].as_str().unwrap().to_string();
+    let r = post(&s, "/api/course/withdraw", json!({"id": draft}), AIKO).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(export(&s).await["withdrawn_courses"], json!(both));
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn mark_exported_sets_course_exported_at() {
+    let s = seeded().await;
+    let id = approved_course(&s, AIKO, KEIKO).await;
+    let r = mark_courses(&s, &[&id, "nope00"]).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body, json!({"suggestions": 0, "stamps": 0, "courses": 1}));
+    assert_eq!(export(&s).await["courses"][0]["exported_at"], T0);
+    // Marking again, or with ids the site doesn't know, changes nothing.
+    let again = mark_courses(&s, &[&id, "nope00"]).await;
+    assert_eq!(again.body["courses"], 0);
+    let draft = post(
+        &s,
+        "/api/course/create",
+        json!({"start": "scratch", "title": "Draft"}),
+        AIKO,
+    )
+    .await;
+    let draft = draft.body["id"].as_str().unwrap().to_string();
+    assert_eq!(
+        mark_courses(&s, &[&draft]).await.body["courses"],
+        0,
+        "no approved version"
+    );
+    assert_eq!(
+        count(
+            &s,
+            &format!(
+                "SELECT COUNT(*) FROM courses WHERE id = '{draft}' AND exported_at IS NOT NULL"
+            )
+        ),
+        0
+    );
+    // Older callers that don't know about courses still work.
+    let old = post(
+        &s,
+        "/api/admin/exported",
+        json!({"suggestions": [], "stamps": []}),
+        MARTIN,
+    )
+    .await;
+    assert_eq!(old.status, 200, "{}", old.body);
+    assert_eq!(
+        count(
+            &s,
+            "SELECT COUNT(*) FROM audit_log WHERE action = 'export.mark'"
+        ),
+        4,
+        "one audit row per mark"
+    );
+    let detail: String = s
+        .conn
+        .borrow()
+        .query_row(
+            "SELECT detail FROM audit_log WHERE action = 'export.mark' ORDER BY id LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(detail.contains(&id), "{detail}");
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_course_re_approved_after_export_is_marked_again() {
+    let s = seeded().await;
+    let id = approved_course(&s, AIKO, KEIKO).await;
+    assert_eq!(mark_courses(&s, &[&id]).await.body["courses"], 1);
+    assert_eq!(
+        post(&s, "/api/course/edit", json!({"id": id}), AIKO)
+            .await
+            .status,
+        200
+    );
+    let r = post(
+        &s,
+        "/api/course/submit",
+        json!({"id": id, "own_words": true}),
+        AIKO,
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let version = course_version(&s, &id);
+    let r = post_at(
+        &s,
+        "/api/course/approve",
+        json!({"id": id, "version": version}),
+        KEIKO,
+        "2026-11-07T12:00:00Z",
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(mark_courses(&s, &[&id]).await.body["courses"], 1);
+}

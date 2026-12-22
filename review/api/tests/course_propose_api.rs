@@ -1046,3 +1046,17 @@ async fn tying_without_an_old_proposal_needs_a_proposal_less_item_that_is_not_lo
         "only the first proposal's row"
     );
 }
+
+#[tokio::test(flavor = "current_thread")]
+async fn the_inbox_shows_no_course_once_it_is_withdrawn() {
+    let s = seeded().await;
+    let (id, lesson) = draft(&s, AIKO, verbs(&s, 1)).await;
+    propose(&s, AIKO, &id, &lesson, point("miteiru")).await;
+    assert_eq!(inbox(&s, KEIKO).await[0]["course"]["title"], "Secret title");
+    let r = post(&s, "/api/course/withdraw", json!({"id": id}), AIKO).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let rows = inbox(&s, KEIKO).await;
+    assert_eq!(rows.len(), 1, "the proposal itself still waits");
+    assert_eq!(rows[0]["course"], Value::Null);
+    assert!(!rows[0].to_string().contains("Secret title"));
+}

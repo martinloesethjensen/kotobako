@@ -107,6 +107,7 @@ enum Handler {
     CourseSubmit,
     CourseUnsubmit,
     CourseEdit,
+    CourseWithdraw,
     CourseApprove,
     CourseChanges,
     CourseComment,
@@ -479,6 +480,12 @@ const ROUTES: &[Route] = &[
     },
     Route {
         method: "POST",
+        path: "/api/course/withdraw",
+        need: Need::Reviewer,
+        handler: Handler::CourseWithdraw,
+    },
+    Route {
+        method: "POST",
         path: "/api/course/approve",
         need: Need::Reviewer,
         handler: Handler::CourseApprove,
@@ -679,6 +686,9 @@ pub async fn handle<S: Store + ReviewStore + CourseStore, R: Source>(
             course_routes::unsubmit(&req.body, &principal, store, today).await
         }
         Handler::CourseEdit => course_routes::edit(&req.body, &principal, store, today).await,
+        Handler::CourseWithdraw => {
+            course_routes::withdraw(&req.body, &principal, store, today).await
+        }
         Handler::CourseApprove => course_routes::approve(&req.body, &principal, store, today).await,
         Handler::CourseChanges => {
             course_routes::changes_asked(&req.body, &principal, store, today).await

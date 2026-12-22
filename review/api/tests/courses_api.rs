@@ -590,3 +590,252 @@ async fn the_list_carries_filled_lessons_the_author_role_and_levels() {
     assert_eq!(find(&list)["levels"], json!(["N5", "N4"]));
     assert!(!list.body.to_string().contains('@'));
 }
+
+// --- Withdrawing (step 7, PR 7E) ----------------------------------------------------------------------
+
+async fn withdraw(s: &SqliteStore, id: &str, who: &str) -> Response {
+    post(s, "/api/course/withdraw", json!({"id": id}), who).await
+}
+
+fn count(s: &SqliteStore, sql: &str) -> i64 {
+    s.conn.borrow().query_row(sql, [], |r| r.get(0)).unwrap()
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn withdraw_by_author_or_owner_only() {
+    let s = seeded().await;
+    let id = approved_course(&s, AIKO, KEIKO).await;
+    let r = withdraw(&s, &id, BEN).await;
+    assert_eq!(r.status, 403, "an outsider: {}", r.body);
+    let r = withdraw(&s, &id, KEIKO).await;
+    assert_eq!(r.status, 403, "a teacher who isn't the author: {}", r.body);
+    assert_eq!(
+        count(
+            &s,
+            "SELECT COUNT(*) FROM courses WHERE status = 'withdrawn'"
+        ),
+        0
+    );
+    assert_eq!(
+        count(
+            &s,
+            "SELECT COUNT(*) FROM audit_log WHERE action = 'course.withdraw'"
+        ),
+        0
+    );
+    // Nobody who can't see it learns it exists.
+    let draft = create(&s, AIKO).await;
+    assert_eq!(withdraw(&s, &draft, BEN).await.status, 404);
+    // The author withdraws; the answer is the course, with an audit row.
+    let r = withdraw(&s, &id, AIKO).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["status"], "withdrawn");
+    assert_eq!(r.body["withdrawn_at"], T0);
+    assert!(
+        r.body["approved"].is_object(),
+        "the approved version stays on record"
+    );
+    assert!(!r.body.to_string().contains('@'));
+    assert_eq!(
+        count(
+            &s,
+            "SELECT COUNT(*) FROM audit_log WHERE action = 'course.withdraw'"
+        ),
+        1
+    );
+    // Once is enough: nothing more is written.
+    let r = withdraw(&s, &id, AIKO).await;
+    assert_eq!(r.status, 409, "{}", r.body);
+    assert_eq!(
+        count(
+            &s,
+            "SELECT COUNT(*) FROM audit_log WHERE action = 'course.withdraw'"
+        ),
+        1
+    );
+    // The owner withdraws other people's courses, from any status but withdrawn.
+    let other = course_in_review(&s, BEN).await;
+    let r = withdraw(&s, &other, MARTIN).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let r = withdraw(&s, &draft, MARTIN).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(
+        count(
+            &s,
+            "SELECT COUNT(*) FROM audit_log WHERE action = 'course.withdraw'"
+        ),
+        3
+    );
+    assert_eq!(withdraw(&s, "nope00", MARTIN).await.status, 404);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn withdrawing_a_course_that_was_never_approved_leaves_no_tombstone() {
+    let s = seeded().await;
+    let id = course_in_review(&s, AIKO).await;
+    assert_eq!(withdraw(&s, &id, AIKO).await.status, 200);
+    let out = get(&s, "/api/admin/export", MARTIN).await;
+    assert_eq!(out.body["courses"], json!([]));
+    assert_eq!(out.body["withdrawn_courses"], json!([]));
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_draft_with_an_approved_version_is_withdrawn_not_deleted() {
+    use review_api::course_store::{CourseError, CourseStore};
+    let s = seeded().await;
+    let id = approved_course(&s, AIKO, KEIKO).await;
+    assert_eq!(
+        post(&s, "/api/course/edit", json!({"id": id}), AIKO)
+            .await
+            .status,
+        200
+    );
+    assert_eq!(status_of(&s, &id), "draft");
+    for who in [AIKO, MARTIN] {
+        let r = post(&s, "/api/course/delete", json!({"id": id}), who).await;
+        assert_eq!(r.status, 409, "{}", r.body);
+        assert!(
+            r.body["error"]
+                .as_str()
+                .unwrap()
+                .contains("withdraw it instead"),
+            "{}",
+            r.body
+        );
+    }
+    // The SQL says the same, whatever the route checked.
+    let r = s.delete_draft(&id, AIKO, T0).await;
+    assert_eq!(r, Err(CourseError::NotDraft));
+    assert_eq!(
+        count(
+            &s,
+            &format!("SELECT COUNT(*) FROM courses WHERE id = '{id}'")
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &s,
+            &format!("SELECT COUNT(*) FROM course_lessons WHERE course_id = '{id}'")
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &s,
+            "SELECT COUNT(*) FROM audit_log WHERE action = 'course.delete'"
+        ),
+        0
+    );
+    assert_eq!(withdraw(&s, &id, AIKO).await.status, 200);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_summary_carries_exported_at() {
+    let s = seeded().await;
+    let id = approved_course(&s, AIKO, KEIKO).await;
+    let list = get(&s, "/api/courses", AIKO).await;
+    let mine = list.body["courses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == id.as_str())
+        .unwrap()
+        .clone();
+    assert!(mine.get("exported_at").is_some(), "{mine}");
+    assert_eq!(mine["exported_at"], Value::Null);
+    let r = post(
+        &s,
+        "/api/admin/exported",
+        json!({"suggestions": [], "stamps": [], "courses": [id]}),
+        MARTIN,
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let list = get(&s, "/api/courses", BEN).await;
+    let mine = list.body["courses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == id.as_str())
+        .unwrap()
+        .clone();
+    assert_eq!(mine["exported_at"], T0);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_withdrawn_course_cannot_be_copied_saved_sent_edited_or_approved() {
+    let s = seeded().await;
+    let id = approved_course(&s, AIKO, KEIKO).await;
+    assert_eq!(withdraw(&s, &id, AIKO).await.status, 200);
+    let r = post(
+        &s,
+        "/api/course/create",
+        json!({"start": "copy", "title": "Mine", "from": id}),
+        BEN,
+    )
+    .await;
+    assert_eq!(r.status, 409, "{}", r.body);
+    assert_eq!(
+        count(&s, "SELECT COUNT(*) FROM courses"),
+        1,
+        "no copy was made"
+    );
+    let r = post(&s, "/api/course/save", save_body(&id, vec![]), AIKO).await;
+    assert_eq!(r.status, 409, "{}", r.body);
+    let r = post(
+        &s,
+        "/api/course/submit",
+        json!({"id": id, "own_words": true}),
+        AIKO,
+    )
+    .await;
+    assert_eq!(r.status, 409, "{}", r.body);
+    let r = post(&s, "/api/course/edit", json!({"id": id}), AIKO).await;
+    assert_eq!(r.status, 409, "{}", r.body);
+    let r = post(&s, "/api/course/unsubmit", json!({"id": id}), AIKO).await;
+    assert_eq!(r.status, 409, "{}", r.body);
+    let version = course_version(&s, &id);
+    // A teacher can't open someone else's withdrawn course at all.
+    for (who, expected) in [(KEIKO, 404), (MARTIN, 409)] {
+        let r = post(
+            &s,
+            "/api/course/approve",
+            json!({"id": id, "version": version}),
+            who,
+        )
+        .await;
+        assert_eq!(r.status, expected, "{}", r.body);
+    }
+    let r = post(&s, "/api/course/delete", json!({"id": id}), AIKO).await;
+    assert_eq!(
+        r.status, 409,
+        "a withdrawn course is never deleted: {}",
+        r.body
+    );
+    assert_eq!(status_of(&s, &id), "withdrawn");
+}
+
+fn status_of(s: &SqliteStore, id: &str) -> String {
+    s.conn
+        .borrow()
+        .query_row("SELECT status FROM courses WHERE id = ?1", [id], |r| {
+            r.get(0)
+        })
+        .unwrap()
+}
+
+/// Withdrawing must not open a private outline to everyone: a withdrawn course is read like a draft.
+#[tokio::test(flavor = "current_thread")]
+async fn a_withdrawn_course_is_hidden_from_others_except_the_owner() {
+    let s = seeded().await;
+    let id = create(&s, AIKO).await;
+    assert_eq!(withdraw(&s, &id, AIKO).await.status, 200);
+    assert_eq!(course(&s, &id, AIKO).await.status, 200);
+    assert_eq!(course(&s, &id, MARTIN).await.status, 200);
+    for who in [BEN, KEIKO] {
+        assert_eq!(course(&s, &id, who).await.status, 404);
+        let list = get(&s, "/api/courses", who).await;
+        assert!(!list.body.to_string().contains(&id), "{}", list.body);
+    }
+}

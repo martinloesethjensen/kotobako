@@ -788,6 +788,18 @@ def check_course_lesson(where, lesson, by_kind, examples, follows, books):
     return problems
 
 
+def without_credit_names(value):
+    """`value` without the names in its `author` objects: a person's name needs no stroke data."""
+    if isinstance(value, list):
+        return [without_credit_names(v) for v in value]
+    if not isinstance(value, dict):
+        return value
+    out = {key: without_credit_names(v) for key, v in value.items()}
+    if isinstance(out.get("author"), dict):
+        out["author"] = {key: v for key, v in out["author"].items() if key != "name"}
+    return out
+
+
 def check_courses(courses_doc, docs, books, published_doc):
     """Problems with courses.json. `docs` holds the loaded `verbs`, `words`, `grammar` and `counters`
     documents and `books` is grammar.json's `books`; `published_doc` is the published courses.json (None
@@ -2399,8 +2411,10 @@ def run(data_dir, check=False, verbs_version=None, grammar_version=None, furigan
                 return 1, capped(f"{name}.json does not match schema/{name}.schema.json:", problems)
     if kanji_bytes is not None:
         covered = json.loads(kanji_bytes)["kanji"]
-        used = build_kanji.kanji_in(content.decode("utf-8") for name, content in written.items()
-                                    if name != "kanji" and content is not None)
+        texts = {name: content.decode("utf-8") for name, content in written.items()
+                 if name != "kanji" and content is not None}
+        texts["courses"] = json.dumps(without_credit_names(courses_doc), ensure_ascii=False)
+        used = build_kanji.kanji_in(texts.values())
         missing = sorted(used - set(covered))
         if missing:
             return 1, capped("kanji.json lacks kanji the data uses (run make kanji):", missing)

@@ -14,6 +14,7 @@
 		saveCourse,
 		submitCourse,
 		unsubmitCourse,
+		withdrawCourse,
 		withdrawSuggestion,
 		type Book,
 		type Course,
@@ -29,6 +30,8 @@
 		editApprovedConfirm,
 		goAfterSave,
 		LEAVE_REFUSED,
+		mayWithdraw,
+		withdrawAfterSave,
 		proposeHref,
 		sinceApprovalNote,
 		MAX_TEXT,
@@ -51,8 +54,12 @@
 	import LessonEditor from '#lib/LessonEditor.svelte';
 	import LessonOutline from '#lib/LessonOutline.svelte';
 	import SendForReview from '#lib/SendForReview.svelte';
+	import WithdrawCourse from '#lib/WithdrawCourse.svelte';
+	import { getSession } from '#lib/session.ts';
 	import { loadReference } from '#lib/reference.ts';
 	import { replies } from '#lib/replies.svelte.ts';
+
+	const { me } = getSession();
 
 	let course = $state<Course | null>(null);
 	let failure = $state<string | null>(null);
@@ -87,8 +94,13 @@
 	const builder = createBuilder({
 		save: saveCourse,
 		read: () => ({ id: course?.id ?? '', title, summary, lessons }),
-		apply: (next) => (lessons = next),
-		onState: (state) => (saveState = state)
+		// A late save result must not touch the page once the course is withdrawn (read-only).
+		apply: (next) => {
+			if (course?.status !== 'withdrawn') lessons = next;
+		},
+		onState: (state) => {
+			if (course?.status !== 'withdrawn') saveState = state;
+		}
 	});
 	const changed = () => {
 		notice = null;
@@ -223,6 +235,19 @@
 		}
 	}
 
+	/** Saves what is on screen, then withdraws; the editor is inert (busy) from the first moment, and stays so
+	 * until the withdrawn course is adopted. A failed save or withdrawal frees it again. */
+	async function withdraw(): Promise<Course> {
+		if (!course) throw new Error('This course is not loaded.');
+		busy = true;
+		try {
+			return await withdrawAfterSave({ flush: () => builder.flush(), withdraw: () => withdrawCourse(course!.id) });
+		} catch (error) {
+			busy = false;
+			throw error instanceof ApiError ? new Error(error.message) : error;
+		}
+	}
+
 	/** Only the comments come from the answer: the outline on screen may be ahead of the server. */
 	async function comment(body: string, lesson?: string) {
 		if (!course) return;
@@ -352,7 +377,7 @@
 		{/if}
 	</header>
 
-	{#if saveState.kind === 'error'}
+	{#if editable && saveState.kind === 'error'}
 		<ErrorLine message={saveState.message} />
 		{#if saveState.retryable !== false}<button type="button" class="small retry" onclick={() => builder.retry()}>Try again</button>{/if}
 	{/if}
@@ -379,11 +404,16 @@
 			</div>
 		</section>
 	{/if}
+	{#if mayWithdraw(course, me().role)}
+		<WithdrawCourse {course} disabled={busy} call={withdraw} ondone={(done: Course) => ((sending = null), (confirmingEdit = false), adopt(done), (busy = false))} />
+	{/if}
 	{#if droppedLine}<p class="dropped" role="status">{droppedLine}</p>{/if}
 
 	{#if !editable}
 		<p class="readonly">
-			{#if course.mine && course.status === 'in_review'}
+			{#if course.status === 'withdrawn'}
+				This course was withdrawn. It can't be edited, sent or copied.
+			{:else if course.mine && course.status === 'in_review'}
 				This course is in review. A teacher or Martin approves it, and can ask you for changes. Take it back to edit it yourself.
 			{:else if course.mine && course.status === 'approved'}
 				This course is approved. Press Edit to change it.

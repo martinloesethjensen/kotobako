@@ -513,3 +513,37 @@ async fn course_events_count_in_unread() {
     let r = post_at(&s, "/api/replies/read", json!({"ids": [sid]}), AIKO, &at(5)).await;
     assert_eq!(r.body["unread"], 2);
 }
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_withdrawn_course_stops_its_reply_events() {
+    let s = seeded().await;
+    let id = course_in_review(&s, AIKO).await;
+    course_comment(&s, &id, BEN, 1).await;
+    course_comment(&s, &id, KEIKO, 2).await;
+    let r = post_at(
+        &s,
+        "/api/course/approve",
+        json!({"id": id, "version": course_version(&s, &id)}),
+        KEIKO,
+        &at(3),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(
+        course_events(&replies(&s, AIKO).await.1).len(),
+        3,
+        "author hears three"
+    );
+    assert_eq!(
+        course_events(&replies(&s, BEN).await.1).len(),
+        1,
+        "commenter hears one"
+    );
+    let r = post_at(&s, "/api/course/withdraw", json!({"id": id}), AIKO, &at(4)).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    for who in [AIKO, BEN] {
+        let (unread, list) = replies(&s, who).await;
+        assert_eq!(course_events(&list), vec![], "{who}");
+        assert_eq!(unread, 0, "{who}");
+    }
+}

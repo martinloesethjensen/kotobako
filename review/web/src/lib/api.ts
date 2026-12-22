@@ -435,16 +435,28 @@ export type ExportSuggestion = {
 	decided_at: string | null;
 };
 
+/** An approved course as export carries it: the approved snapshot, its credit read at export time, and when it was
+ * last marked exported (null until then). Never an email. */
+export type ExportCourse = {
+	course: { id: string; title: string; summary: string; levels: string[]; lessons: { id: string; title: string }[] } & Record<string, unknown>;
+	credit: { role: PublicRole; name?: string | null };
+	approved_at: string;
+	exported_at: string | null;
+};
+
 export type ExportBatch = {
 	files: Record<string, string>;
 	suggestions: ExportSuggestion[];
 	stamps: Stamp[];
+	courses: ExportCourse[];
+	/** Every withdrawn course that was ever approved; the pull drops any that are in the app. Never empties. */
+	withdrawn_courses: string[];
 };
 
 export const getExport = () => request<ExportBatch>('/api/admin/export');
 
-export const markExported = (suggestions: number[], stamps: number[]) =>
-	request<{ suggestions: number; stamps: number }>('/api/admin/exported', { suggestions, stamps });
+export const markExported = (suggestions: number[], stamps: number[], courses: string[] = []) =>
+	request<{ suggestions: number; stamps: number; courses: number }>('/api/admin/exported', { suggestions, stamps, courses });
 
 export const getReview = (dataset: string, id: string) =>
 	request<Review>(`/api/review?${new URLSearchParams({ dataset, id })}`);
@@ -693,6 +705,8 @@ export type CourseSummary = {
 	/** The approved snapshot's levels, N5 first; empty until approved. */
 	levels: string[];
 	approved: boolean;
+	/** When the course was last marked exported; null until then. */
+	exported_at: string | null;
 	updated_at: string;
 };
 
@@ -725,6 +739,9 @@ export const getCourse = (id: string) => request<Course>(`/api/course?${new URLS
 /** A new draft. A copy's answer also says how many items were left out because they are no longer loaded. */
 export const createCourse = (start: CourseStart) =>
 	request<Course & { dropped?: number }>('/api/course/create', start);
+
+/** Withdraws a course (its author or the owner, from any status but withdrawn). The answer is the course. */
+export const withdrawCourse = (id: string) => request<Course>('/api/course/withdraw', { id });
 
 export const saveCourse = (course: CourseSave) => request<Course>('/api/course/save', course);
 
@@ -764,6 +781,8 @@ export type CourseCheck = {
 	lessons: string[];
 	/** Only a failing check with this stops "Send for review"; the others stop only Approve. */
 	blocks_send: boolean;
+	/** Only on a failing check that has more to say (the readings check names the kanji). */
+	detail?: string;
 };
 
 /** The answer of `GET /api/course/checks`: `info` lines never block. */

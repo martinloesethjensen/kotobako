@@ -420,7 +420,7 @@ pub(crate) fn is_kanji(c: char) -> bool {
         | '\u{20000}'..='\u{2FA1F}')
 }
 
-fn is_hiragana(c: char) -> bool {
+pub(crate) fn is_hiragana(c: char) -> bool {
     matches!(c, '\u{3041}'..='\u{309F}' | 'ー')
 }
 

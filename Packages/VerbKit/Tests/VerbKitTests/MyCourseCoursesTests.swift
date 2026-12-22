@@ -241,4 +241,54 @@ final class MyCourseCoursesTests: XCTestCase {
         let data = try JSONEncoder().encode(mine)
         XCTAssertEqual(try JSONDecoder().decode(MyCourse.self, from: data), mine)
     }
+
+    // MARK: Edited
+
+    func testAnUntouchedOrDoneLessonIsNotEdited() {
+        let context = ctx([course(lessons: [lessonA, lessonB])])
+        var mine = MyCourse.starting(course: course(lessons: [lessonA, lessonB]))
+        mine.setDone(true, lesson: mine.lessons[0].id, in: context)
+        XCTAssertEqual(mine.resolved(in: context).map(\.isEdited), [false, false])
+    }
+
+    func testAddingRemovingMovingOrRenamingMakesALinkedLessonEdited() {
+        let context = ctx([course(lessons: [lessonA])])
+        let start = MyCourse.starting(course: course(lessons: [lessonA]))
+        let id = start.lessons[0].id
+        func isEdited(_ change: (inout MyCourse) -> Void) -> Bool {
+            var mine = start
+            change(&mine)
+            return mine.resolved(in: context)[0].isEdited
+        }
+        XCTAssertTrue(isEdited { $0.add(.grammar("kara"), to: id, in: context) })
+        XCTAssertTrue(isEdited { $0.remove(.grammar("node"), from: id, in: context) })
+        XCTAssertTrue(isEdited { $0.setOrder(self.lessonA.items.reversed(), in: id, in: context) })
+        XCTAssertTrue(isEdited { $0.rename(id, to: "Mornings", in: context) })
+        // Undone changes leave nothing edited.
+        XCTAssertFalse(isEdited {
+            $0.remove(.grammar("node"), from: id, in: context)
+            $0.add(.grammar("node"), to: id, in: context)
+            $0.setOrder(self.lessonA.items, in: id, in: context)
+            $0.rename(id, to: "Morning", in: context)
+        })
+    }
+
+    func testAnItemMissingFromTheDataDoesNotCountAsEdited() {
+        let lesson = CatalogueLesson(id: "aaaaaa", title: "Morning", goal: "G",
+                                     items: [.grammar("node"), .grammar("gone"), .grammar("hou")])
+        let context = ctx([course(lessons: [lesson])])
+        var mine = MyCourse.starting(course: course(lessons: [lesson]))
+        XCTAssertFalse(mine.resolved(in: context)[0].isEdited)
+        mine.setOrder([.grammar("node"), .grammar("hou")], in: mine.lessons[0].id, in: context)
+        XCTAssertFalse(mine.resolved(in: context)[0].isEdited)
+    }
+
+    func testACustomLessonIsNeverEdited() {
+        let context = ctx([])
+        var mine = MyCourse()
+        let id = mine.addLesson(named: "Mine")
+        mine.add(.grammar("node"), to: id, in: context)
+        mine.rename(id, to: "Still mine", in: context)
+        XCTAssertFalse(mine.resolved(in: context)[0].isEdited)
+    }
 }

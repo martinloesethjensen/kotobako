@@ -116,9 +116,12 @@ public struct CourseLesson: Equatable, Sendable, Identifiable {
     public var goal: String?
     public var note: String?
     public var isDone: Bool
+    /// True when the learner's edits make a linked lesson differ from its source: another name, or
+    /// items added, taken out or moved. Never true for a custom lesson.
+    public var isEdited: Bool
 
     public init(id: UUID, name: String, source: LessonSource?, items: [ItemRef], unreviewed: Bool,
-                goal: String? = nil, note: String? = nil, isDone: Bool = false) {
+                goal: String? = nil, note: String? = nil, isDone: Bool = false, isEdited: Bool = false) {
         self.id = id
         self.name = name
         self.source = source
@@ -127,6 +130,7 @@ public struct CourseLesson: Equatable, Sendable, Identifiable {
         self.goal = goal
         self.note = note
         self.isDone = isDone
+        self.isEdited = isEdited
     }
 
     /// The lesson's grammar points, in order (what the Grammar tab's My course mode shows).
@@ -358,12 +362,14 @@ public struct MyCourse: Codable, Equatable, Sendable {
 
     private func resolve(_ edit: CourseLessonEdit, in context: CourseContext) -> CourseLesson {
         var items: [ItemRef] = []
+        var sourceItems: [ItemRef] = []
         var unreviewed: Set<String> = []
         var title = ""
         var goal: String?
         var note: String?
         if let source = edit.source {
-            let base = sourceItems(for: source, in: context)
+            let base = self.sourceItems(for: source, in: context)
+            sourceItems = base.items
             let removed = Set(edit.removed)
             items = base.items.filter { !removed.contains($0) }
             unreviewed = base.unreviewed
@@ -376,11 +382,15 @@ public struct MyCourse: Codable, Equatable, Sendable {
         let ordered = edit.order.filter(items.contains).reduce(into: [ItemRef]()) { if !$0.contains($1) { $0.append($1) } }
         items = ordered + items.filter { !ordered.contains($0) }
         items = items.filter(context.known.contains)
+        // Compared with the source rather than read from the edit, so an undone change, a first-format
+        // lesson's stored title and an item missing from the data don't count.
+        let isEdited = edit.source != nil
+            && ((edit.name ?? title) != title || items != sourceItems.filter(context.known.contains))
 
         return CourseLesson(
             id: edit.id, name: edit.name ?? title, source: edit.source, items: items,
             unreviewed: items.contains { $0.kind == .grammar && unreviewed.contains($0.id) },
-            goal: goal, note: note, isDone: done.contains(edit.doneKey)
+            goal: goal, note: note, isDone: done.contains(edit.doneKey), isEdited: isEdited
         )
     }
 

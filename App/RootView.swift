@@ -50,6 +50,9 @@ struct RootView: View {
     @State private var verbPairQuestions: [VerbPairQuestion]?
     @State private var pendingVerbPairs: [VerbPairQuestion]?
     @State private var incomingRoute: Route?
+    /// A course link waiting for whatever it closed, then the sheet it opens.
+    @State private var pendingCourse: CourseLink?
+    @State private var courseLink: CourseLink?
     /// A link that arrived during a quiz, waiting for "Leave the quiz?" to be answered.
     @State private var linkLeavingQuiz: URL?
     /// Counts the links that opened something; sheets elsewhere close on it (`dismissOnLink`).
@@ -57,12 +60,14 @@ struct RootView: View {
     @Environment(WordBankTransferHub.self) private var wordBankTransfer
     @Environment(QuizSessionStore.self) private var quizSessions
 
-    /// What a link opens: a verb or lesson page, or a quiz (from Siri and Shortcuts).
+    /// What a link opens: a verb or lesson page, a course, or a quiz (from Siri and Shortcuts).
     /// During a quiz it asks first, unless `confirmed`; a verb quiz left this way can be resumed.
     private func open(_ url: URL, confirmed: Bool = false) {
         // A .wordbank file from Files, AirDrop or Mail: show what importing it would do.
         if url.isFileURL, url.pathExtension.lowercased() == "wordbank" {
             showingSettings = false
+            pendingCourse = nil
+            courseLink = nil
             wordBankTransfer.pendingImport = WordBankImportRequest(url: url)
             return
         }
@@ -99,6 +104,8 @@ struct RootView: View {
         pendingParticles = nil
         verbPairQuestions = nil
         pendingVerbPairs = nil
+        pendingCourse = nil
+        courseLink = nil
         linkArrivals += 1
         if let quizLink, quizLink.weakSpots {
             // The Review reminder: a Weak spots quiz, or the topic sheet when none are left.
@@ -122,6 +129,8 @@ struct RootView: View {
             let topics = quizLink.topic.map { Set([$0]) } ?? Set(QuizTopic.allCases)
             let questions = buildQuestions(verbs: verbs, topics: topics, count: quizQuestionCount, kinds: QuizQuestionKind.verbKinds)
             if !questions.isEmpty { quiz = QuizLaunch(questions: questions, topic: QuizSessionTopic(topics: topics)) }
+        } else if case let .course(id) = route {
+            pendingCourse = CourseLink(id: id)
         } else {
             incomingRoute = route
         }
@@ -138,7 +147,10 @@ struct RootView: View {
                     incomingRoute = route
                 }
             } else if verbStore.hasLocalData {
-                MainTabView(verbSelection: $selection, incomingRoute: $incomingRoute, onSettings: { showingSettings = true }) {
+                MainTabView(
+                    verbSelection: $selection, incomingRoute: $incomingRoute, onSettings: { showingSettings = true },
+                    onOpenCourse: { courseLink = CourseLink(id: $0) }
+                ) {
                     verbsTab
                 }
             } else {
@@ -187,6 +199,16 @@ struct RootView: View {
                         }
                     }
             }
+        }
+        // A sheet or cover closing in the same update would swallow this one.
+        .task(id: pendingCourse) {
+            guard let pending = pendingCourse, (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
+            courseLink = pending
+            pendingCourse = nil
+        }
+        // Not over the first-run flow: the link waits for it to finish.
+        .sheet(item: onboarding ? .constant(nil) : $courseLink) { link in
+            CourseLinkSheet(courseID: link.id)
         }
         // Rebuilds only when the verb data's or the form catalogue's version changes (FormIndexCache).
         .onChange(of: verbStore.verbs, initial: true) { updateFormLookup() }
@@ -522,6 +544,11 @@ struct RootView: View {
             set: { isPresented in if !isPresented { linkLeavingQuiz = nil } }
         )
     }
+}
+
+/// The course a `kotobako://course/<id>` link names.
+private struct CourseLink: Identifiable, Equatable {
+    let id: String
 }
 
 /// A verb quiz to present: new, or resumed from a saved `QuizSession` with its progress.

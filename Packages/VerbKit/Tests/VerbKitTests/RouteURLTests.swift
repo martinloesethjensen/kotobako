@@ -64,4 +64,21 @@ final class RouteURLTests: XCTestCase {
             XCTAssertNil(Route(url: try XCTUnwrap(URL(string: text))), text)
         }
     }
+
+    func testCourseRouteRoundTrip() {
+        let route = Route.course("c7k2mq")
+        XCTAssertEqual(route.url.absoluteString, "kotobako://course/c7k2mq")
+        XCTAssertEqual(Route(url: route.url), route)
+    }
+
+    /// The course's sheet explains an unknown or withdrawn id itself, so the link always opens.
+    func testCourseRouteResolvesEvenWhenUnknown() {
+        XCTAssertEqual(Route.course("gone00").resolve(verbs: [], grammarPoints: []), .course("gone00"))
+    }
+
+    func testRejectsCourseWithoutId() throws {
+        for text in ["kotobako://course", "kotobako://course/"] {
+            XCTAssertNil(Route(url: try XCTUnwrap(URL(string: text))), text)
+        }
+    }
 }

@@ -38,7 +38,7 @@ struct PaperEmptyState<Actions: View>: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(palette.ink)
             if !message.isEmpty {
-                Text(message)
+                JapaneseText(message)
                     .font(.subheadline)
                     .foregroundStyle(palette.muted)
             }

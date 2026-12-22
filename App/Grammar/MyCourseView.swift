@@ -1,7 +1,7 @@
 import SwiftUI
 import VerbKit
 
-/// Settings › Grammar › My course: pick textbooks to start from, then edit the lessons.
+/// Settings › Grammar › My course: choose where to start (`CoursePickerView`), then edit the lessons.
 struct MyCourseView: View {
     @Environment(\.palette) private var palette
     @Environment(VerbStore.self) private var verbStore
@@ -9,7 +9,6 @@ struct MyCourseView: View {
     @Environment(WordsStore.self) private var wordsStore
     @Environment(CountersStore.self) private var countersStore
     @Environment(CourseCatalogueStore.self) private var catalogue
-    @State private var selectedBooks: Set<String> = []
     @State private var confirmingReset = false
     @State private var addingLesson = false
     @State private var newLessonName = ""
@@ -17,6 +16,9 @@ struct MyCourseView: View {
     @State private var renameText = ""
     @State private var pickingFor: CourseLesson?
     @State private var deleting: CourseLesson?
+    /// The overview the start picker opened.
+    @State private var selection: CoursePickerSelection?
+    @State private var addingFromCourse = false
 
     private var points: [GrammarPoint] { verbStore.grammarPoints }
     private var textbooks: [Textbook] { verbStore.textbooks }
@@ -25,48 +27,35 @@ struct MyCourseView: View {
     }
 
     var body: some View {
-        Group {
+        // A real container, not a Group: a Group would hand the destinations below to whichever
+        // branch is showing, and Start swaps the branch while the overview is open.
+        ZStack {
             if let course = courseStore.course {
                 courseList(course)
             } else {
-                startForm
+                startPicker
             }
         }
         .paperBackground()
-        .navigationTitle("My course")
+        // Here rather than on the picker: Start replaces the picker with the lessons.
+        .navigationDestination(item: $selection) { selection in
+            CourseSelectionView(selection: selection) { self.selection = nil }
+        }
+        // Closing this pops the picker and any overview above it, back to the lessons.
+        .navigationDestination(isPresented: $addingFromCourse) {
+            AddFromCourseView(textbooks: textbooks) { addingFromCourse = false }
+        }
     }
 
     // MARK: - No course
 
-    private var startForm: some View {
-        Form {
-            Section {
-                ForEach(textbooks) { book in
-                    Toggle(book.title, isOn: Binding(
-                        get: { selectedBooks.contains(book.id) },
-                        set: { on in if on { selectedBooks.insert(book.id) } else { selectedBooks.remove(book.id) } }
-                    ))
-                    .paperSwitch()
-                }
-            } header: {
-                Text("Start from")
-            } footer: {
-                Text("Textbook lessons are matched by us and marked unreviewed until checked.")
-            }
-            .paperRow()
-            Section {
-                Button("Create course") {
-                    let ids = textbooks.map(\.id).filter(selectedBooks.contains)
-                    courseStore.start(from: ids, in: context)
-                }
-                .disabled(points.isEmpty || selectedBooks.isEmpty)
-                Button("Start empty") {
-                    courseStore.start(from: [], in: context)
-                }
-                .disabled(points.isEmpty)
-            }
-            .paperRow()
-        }
+    private var startPicker: some View {
+        CoursePickerView(
+            textbooks: textbooks,
+            selection: $selection,
+            isStartEmptyDisabled: points.isEmpty,
+            onStartEmpty: { courseStore.start(from: [], in: context) }
+        )
     }
 
     // MARK: - Course
@@ -105,10 +94,23 @@ struct MyCourseView: View {
                 .paperRow()
             }
             Section {
+                // No start-empty there: it would wipe this course.
+                Button { addingFromCourse = true } label: {
+                    HStack {
+                        Text("Add lessons from a course").foregroundStyle(palette.ink)
+                        Spacer()
+                        RowChevron()
+                    }
+                    .contentShape(Rectangle())
+                }
+            }
+            .paperRow()
+            Section {
                 Button("Reset course", role: .destructive) { confirmingReset = true }
             }
             .paperRow()
         }
+        .navigationTitle("My course")
         .toolbar {
             #if os(iOS)
             ToolbarItem(placement: .topBarTrailing) { EditButton() }
@@ -131,9 +133,7 @@ struct MyCourseView: View {
             }
             Button("Cancel", role: .cancel) { deleting = nil }
         } message: { lesson in
-            Text(lesson.source == nil
-                 ? "Its grammar list will be removed."
-                 : "Its grammar list will be removed. A textbook lesson can only come back with Reset course.")
+            Text(deleteWarning(lesson))
         }
         .alert("Add lesson", isPresented: $addingLesson) {
             TextField("Name", text: $newLessonName)
@@ -164,10 +164,25 @@ struct MyCourseView: View {
         }
     }
 
+    /// What deleting `lesson` loses, and how to get a linked one back.
+    private func deleteWarning(_ lesson: CourseLesson) -> String {
+        let lost = "This lesson and your edits to it will be removed."
+        switch lesson.source {
+        case nil:
+            return "Its grammar list will be removed."
+        case .textbook:
+            return "\(lost) To get it back, add the textbook again once all its lessons are deleted, or use Reset course."
+        case let .course(key) where catalogue.isWithdrawn(key.course):
+            return "\(lost) Its course is no longer offered, so it can't come back."
+        case .course:
+            return "\(lost) To get it back, add the course again once all its lessons are deleted, or use Reset course."
+        }
+    }
+
     private func lessonHeader(_ lesson: CourseLesson) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 0) {
-                Text(lesson.name)
+                JapaneseText(lesson.name).breaksOnlyAfter("・")
                 if lesson.unreviewed {
                     Text("unreviewed").font(.caption).foregroundStyle(palette.muted).textCase(nil)
                 }
@@ -184,5 +199,20 @@ struct MyCourseView: View {
             }
             .textCase(nil)
         }
+    }
+}
+
+/// The picker pushed from the lessons: the same rows and overviews, without "Start empty".
+private struct AddFromCourseView: View {
+    let textbooks: [Textbook]
+    let onFinish: () -> Void
+
+    @State private var selection: CoursePickerSelection?
+
+    var body: some View {
+        CoursePickerView(textbooks: textbooks, selection: $selection)
+            .navigationDestination(item: $selection) { selection in
+                CourseSelectionView(selection: selection, onFinish: onFinish)
+            }
     }
 }

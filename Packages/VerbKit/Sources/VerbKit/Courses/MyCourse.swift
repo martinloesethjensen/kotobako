@@ -193,22 +193,29 @@ public struct MyCourse: Codable, Equatable, Sendable {
 
     // MARK: - Adding sources
 
-    /// "Add after your lessons": the course's lessons come after every current lesson.
+    /// "Add after your lessons": the course's lessons come after every current lesson. Adding it again
+    /// is an explicit ask, so lessons the learner deleted from it come back.
     public mutating func addCourse(_ course: CatalogueCourse, in context: CourseContext) {
-        guard !courseIDs.contains(course.id) else { return }
         lessons.append(contentsOf: pendingLessons(in: context))
+        removedSources.removeAll {
+            if case let .course(key) = $0 { key.course == course.id } else { false }
+        }
         appendCourse(course)
     }
 
-    /// A textbook's mapped lessons appear after the current lessons.
+    /// A textbook's mapped lessons come after every current lesson; adding it again restores deleted ones.
     public mutating func addBook(_ id: String, in context: CourseContext) {
-        guard !baseBookIDs.contains(id) else { return }
         lessons.append(contentsOf: pendingLessons(in: context))
-        baseBookIDs.append(id)
+        removedSources.removeAll {
+            if case let .textbook(key) = $0 { key.book == id } else { false }
+        }
+        if !baseBookIDs.contains(id) { baseBookIDs.append(id) }
+        // Stored now, so a lesson the learner adds later goes below them.
+        lessons.append(contentsOf: pendingLessons(in: context))
     }
 
     private mutating func appendCourse(_ course: CatalogueCourse) {
-        courseIDs.append(course.id)
+        if !courseIDs.contains(course.id) { courseIDs.append(course.id) }
         seen[course.id] = course
         let existing = Set(lessons.compactMap(\.source))
         for lesson in course.lessons {

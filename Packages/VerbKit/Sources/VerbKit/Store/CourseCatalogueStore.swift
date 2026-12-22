@@ -24,6 +24,8 @@ public final class CourseCatalogueStore {
 
     /// The newest `since` among the courses, for the picker's footnote; nil without courses.
     public var latestRelease: String? { courses.map(\.since).max() }
+    /// No connection right now, so newer courses wait for the next update.
+    public var isOffline: Bool { !isOnline() }
 
     private let syncService: CoursesSyncService
     private let persisting: CoursesPersisting

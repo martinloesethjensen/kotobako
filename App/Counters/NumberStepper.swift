@@ -23,7 +23,7 @@ struct NumberStepper: View {
         if !counter.extendedNumbers.isEmpty {
             HStack(spacing: 6) {
                 ForEach(Self.down) { button($0) }
-                Text(selection.isExtended ? selection.key : "11")
+                Text(selection.isExtended ? selection.key : "11+")
                     .font(.title3.weight(.semibold).monospacedDigit())
                     .foregroundStyle(selection.isExtended ? palette.ink : palette.muted)
                     .frame(maxWidth: .infinity, minHeight: 44)

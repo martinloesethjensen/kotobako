@@ -100,6 +100,7 @@ Run `make` for the full list. Common ones:
 | `TitleMotif`, `MotifStroke`, `MotifColor` | The twelve still title motifs as path data in a 64×40 box; colours per theme half live in App |
 | `CounterHome.startHere`, `CounterHighlight.range(in:counter:)` | The Counters home's "Start here" tiles; where a counted number (三本, 3本, さんぼん) sits in an example |
 | `Counter.listUnits(_:separator:)`, `Counter.shortMeaning` | Several counters as one line of ruby units; a meaning's lead before its colon, for tiles |
+| `Counter.units(for:)`, `CountedThing.units`, `CounterNumber.labelUnit`, `Counter.furiganaReadings(_:bare:)`, `TextUnit.ruby(_:reading:)` | Furigana for counted forms and counted words from the counters' own readings, never the dictionary; in App, `countingFurigana(_:bare:)` layers them over text. A *Read it* prompt stays bare |
 | `WordBankTagCounts.top(_:limit:)` | The Word Bank list's tag chips: the most used tags with counts |
 | `AppIconMatching`, `IconChange` | "App icon matches theme": alternate icon names (`AppIcon-<theme>`) and when a tap changes the icon (never the seasonal override) |
 | `FormHighlight.range(of:for:in:)` | Where a kana form sits in an example sentence, spelled with the verb's kanji or in kana |

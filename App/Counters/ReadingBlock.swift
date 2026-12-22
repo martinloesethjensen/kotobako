@@ -16,10 +16,11 @@ struct ReadingBlock: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Text(counter.written(number))
+            JapaneseText(units: counter.units(for: number))
                 .font(.subheadline)
                 .foregroundStyle(palette.muted)
-            if number.isExtended { UnreviewedLabel() }
+            // Kept in the layout on 1 to 10, so the strip and stepper don't move under a finger.
+            if !counter.extendedNumbers.isEmpty { UnreviewedLabel().opacity(number.isExtended ? 1 : 0) }
             Text(preferred)
                 .font(.headword(.largeTitle, scale: 1.3))
                 .foregroundStyle(palette.ink)

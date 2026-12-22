@@ -9,6 +9,7 @@ struct ThingChips: View {
     @Environment(CountersStore.self) private var store
     @Environment(\.openRoute) private var openRoute
     @State private var shown: CountedThing?
+    @AppStorage(FuriganaSetting.defaultsKey, store: .appGroup) private var showFurigana = true
     @Environment(\.palette) private var palette
 
     private var things: [CountedThing] { counter.thingsByFit }
@@ -57,16 +58,9 @@ struct ThingChips: View {
             Image(systemName: thing.symbol ?? counter.symbol)
                 .foregroundStyle(palette.ink)
                 .accessibilityHidden(true)
-            VStack(spacing: 0) {
-                if thing.kana != thing.word {
-                    Text(thing.kana)
-                        .font(.caption2)
-                        .foregroundStyle(palette.muted)
-                }
-                Text(thing.word)
-                    .font(.body)
-                    .foregroundStyle(palette.ink)
-            }
+            JapaneseText(units: thing.units)
+                .font(.body)
+                .foregroundStyle(palette.ink)
             Text(thing.meaning)
                 .font(.caption)
                 .foregroundStyle(palette.muted)
@@ -101,7 +95,7 @@ struct ThingChips: View {
         let match = searchCounters(store.counters, groups: [], query: thing.word).things
             .first { $0.thing.word == thing.word }
         return VStack(alignment: .leading, spacing: 4) {
-            Text("\(thing.word): \(thing.meaning)")
+            JapaneseText(units: thing.units + [TextUnit(text: ": \(thing.meaning)", glueToPrevious: true)])
                 .font(.headline)
             ForEach(match?.counters ?? [counter]) { other in
                 Button {
@@ -110,7 +104,8 @@ struct ThingChips: View {
                 } label: {
                     HStack {
                         JapaneseText(units: other.headwordUnits).font(.headword(.title3))
-                        Text(other.reading)
+                        // With furigana on, the reading is already over the counter.
+                        if !showFurigana || other.reading == other.counter { Text(other.reading) }
                         Text(other.meaning).font(.caption).foregroundStyle(palette.muted)
                     }
                     .padding(.vertical, 4)

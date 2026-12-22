@@ -42,7 +42,64 @@ extension Counter {
     /// furigana dictionary's, which reads counters as words (ひと, あたま). Kana the counter shares
     /// with its reading at either end stays plain: か月 is か + 月 (げつ); つ has no ruby.
     public var headwordUnits: [TextUnit] {
-        let text = Array(counter), kana = Array(reading)
+        TextUnit.ruby(counter, reading: reading)
+    }
+
+    /// A counted form (三本) as ruby units with the counter's preferred reading. A counter that
+    /// starts with kana (つ, か月) keeps it apart from the number when the reading ends the usual
+    /// way: 三つ is 三 (みっ) + つ.
+    public func units(for number: CounterNumber) -> [TextUnit] {
+        let form = written(number)
+        guard let preferred = readings(for: number).first else { return [TextUnit(text: form)] }
+        let head = headwordUnits
+        if head.first?.reading == nil, form.hasSuffix(counter), preferred.hasSuffix(reading),
+           preferred.count > reading.count {
+            var tail = head
+            tail[0].glueToPrevious = true
+            return TextUnit.ruby(String(form.dropLast(counter.count)), reading: String(preferred.dropLast(reading.count))) + tail
+        }
+        return TextUnit.ruby(form, reading: preferred)
+    }
+
+    /// Dictionary entries for text that mentions these counters' forms and things (quiz choices and
+    /// explanations): 何本 reads なんぼん, not なに + ほん. A counter on its own is added only for
+    /// `bare` ones (quiz choices), since 人 alone is otherwise the word ひと.
+    public static func furiganaReadings(_ counters: [Counter], bare: [Counter] = []) -> [String: String] {
+        var result = ["何": "なん"]
+        func add(_ units: [TextUnit]) {
+            for (index, unit) in units.enumerated() {
+                guard let reading = unit.reading else { continue }
+                // The dictionary keys a kanji with the kana after it (三つ, 三か).
+                let next = index + 1 < units.count && units[index + 1].reading == nil ? units[index + 1].text : ""
+                result[unit.text + next] = reading
+            }
+        }
+        for counter in counters {
+            for thing in counter.things { add(thing.units) }
+            for number in CounterNumber.allCases + counter.extendedNumbers { add(counter.units(for: number)) }
+        }
+        for counter in bare { add(counter.headwordUnits) }
+        return result
+    }
+}
+
+public extension CounterNumber {
+    /// The number as a table heading or strip label: digits, or 何 with its reading.
+    var labelUnit: TextUnit {
+        self == .what ? TextUnit(text: "何", reading: "なん") : TextUnit(text: key)
+    }
+}
+
+public extension CountedThing {
+    /// The word as ruby units with its own kana; no ruby on a kana word.
+    var units: [TextUnit] { TextUnit.ruby(word, reading: kana) }
+}
+
+extension TextUnit {
+    /// `text` with `reading` over its kanji. Kana shared by both at either end stays plain: か月 is
+    /// か + 月 (げつ); つ has no ruby.
+    public static func ruby(_ text: String, reading: String) -> [TextUnit] {
+        let text = Array(text), kana = Array(reading)
         func isKana(_ c: Character) -> Bool {
             c.unicodeScalars.allSatisfy { (0x3040...0x30FF).contains($0.value) }
         }

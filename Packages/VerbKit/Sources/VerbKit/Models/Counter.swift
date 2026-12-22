@@ -297,9 +297,9 @@ public struct Counter: Codable, Hashable, Identifiable, Sendable {
         return .n(found)
     }
 
-    /// 三本, 何本.
+    /// 三本, 何本. Ten with つ is とお, written 十 alone.
     public func written(_ number: CounterNumber) -> String {
-        number.kanji + counter
+        counter == "つ" && number == .n(10) ? number.kanji : number.kanji + counter
     }
 
     /// Things in display order: primary, then acceptable, then casual, file order within each.

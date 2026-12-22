@@ -106,7 +106,7 @@ struct CounterDetailView: View {
                     HStack {
                         ForEach(sections) { section in
                             NavigationLink(value: CounterDestination.section(section)) {
-                                Text(section.title)
+                                Text("Compare: \(section.title)")
                             }
                             .buttonStyle(.paperSecondaryInline)
                         }

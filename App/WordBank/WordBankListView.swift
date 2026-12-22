@@ -644,7 +644,7 @@ struct WordBankListView: View {
                         }
                     }
                     Button("Settings", systemImage: "gearshape", action: onSettings)
-                    ReportProblemButton(item: "Word Bank")
+                    ReportProblemButton(item: "Word Bank", kind: .bug)
                 }
             }
         }

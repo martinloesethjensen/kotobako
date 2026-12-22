@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import VerbKit
 import WidgetKit
@@ -26,6 +27,9 @@ struct SettingsView: View {
     @AppStorage(ReminderScheduler.streakMinutesKey, store: .appGroup) private var streakMinutes = StudyReminderSettings.streakDefaultMinutes
     @State private var reminderDenied = false
     @State private var showingBackups = false
+    /// Nil until listed in the background; the voice picker appears once there are voices.
+    @State private var voices: [AVSpeechSynthesisVoice]?
+    @Environment(\.scenePhase) private var scenePhase
 
     /// A reminder switch: turning it on asks for notification permission first and stays off
     /// when it is denied (the footer then says how to allow it).
@@ -84,7 +88,7 @@ struct SettingsView: View {
         if Speaker.hasRecordedAudio {
             return "Automatic plays recorded audio where there is some and the best installed voice for anything else. Pick a voice to use it for everything. \(download)."
         }
-        if Speaker.shared.hasJapaneseVoice {
+        if voices?.isEmpty != true {
             return "Enhanced and Premium voices sound much more natural. \(download), then pick one here."
         }
         return "No Japanese voice is installed, so audio is unavailable. \(download)."
@@ -204,8 +208,7 @@ struct SettingsView: View {
                         Text(speed.label).tag(speed.rawValue)
                     }
                 }
-                let voices = Speaker.japaneseVoices()
-                if !voices.isEmpty {
+                if let voices, !voices.isEmpty {
                     Picker("Voice", selection: $speechVoiceID) {
                         Text(Speaker.hasRecordedAudio ? "Automatic (recorded audio)" : "Automatic (best installed)").tag("")
                         ForEach(voices, id: \.identifier) { voice in
@@ -231,6 +234,8 @@ struct SettingsView: View {
         // The Settings sheet (and the macOS Settings window) presents its own feedback sheet.
         .feedbackHost()
         .navigationTitle("Settings")
+        // Again on return to the app, so a voice downloaded meanwhile shows up.
+        .task(id: scenePhase) { voices = await Speaker.japaneseVoices() }
         .frame(minWidth: 320, minHeight: 240)
         .sheet(isPresented: $showingBackups) {
             NavigationStack {

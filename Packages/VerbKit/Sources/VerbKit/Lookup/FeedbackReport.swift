@@ -12,6 +12,17 @@ public enum FeedbackKind: String, CaseIterable, Codable, Sendable, Identifiable 
     case other
 
     public var id: String { rawValue }
+
+    /// This kind's option in the "What is it about?" dropdown of
+    /// `.github/ISSUE_TEMPLATE/report-issue.yml`; a test keeps the two in step.
+    public var issueFormOption: String {
+        switch self {
+        case .wrongData: "Wrong content (a conjugation, reading, translation, example or lesson)"
+        case .bug: "A problem with the app (a crash, a layout problem, something that does not work)"
+        case .idea: "An idea or a wish"
+        case .other: "Something else"
+        }
+    }
 }
 
 /// One report from the in-app feedback sheet: what the person wrote, plus the context the
@@ -83,11 +94,16 @@ extension IssueReportURL {
         let report = report.normalized()
         let versions = report.device.isEmpty ? report.versions : "\(report.versions) · \(report.device)"
         let base = Self.report(item: report.item, versions: versions)
-        guard !report.message.isEmpty,
-              var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return base }
-        // GitHub reads the query back as form fields; `what` is the description textarea.
-        let what = report.message.addingPercentEncoding(withAllowedCharacters: queryValueAllowed) ?? ""
-        components.percentEncodedQuery = (components.percentEncodedQuery ?? "") + "&what=" + what
+        guard var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return base }
+        // GitHub reads the query back as form fields: `kind` is the dropdown, `what` the
+        // description textarea. The form requires `item`, so general feedback says "app".
+        var fields = [("kind", report.kind.issueFormOption)]
+        if report.item.isEmpty { fields.append(("item", "app")) }
+        if !report.message.isEmpty { fields.append(("what", report.message)) }
+        let added = fields.map { name, value in
+            name + "=" + (value.addingPercentEncoding(withAllowedCharacters: queryValueAllowed) ?? "")
+        }
+        components.percentEncodedQuery = ([components.percentEncodedQuery].compactMap { $0 } + added).joined(separator: "&")
         return components.url ?? base
     }
 

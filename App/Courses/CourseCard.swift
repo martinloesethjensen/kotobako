@@ -18,7 +18,7 @@ struct CourseCard: View {
                         .foregroundStyle(palette.ink)
                     if isNew { newPill }
                 }
-                Text(CourseWording.credit(course.author))
+                JapaneseText(CourseWording.credit(course.author))
                     .font(.subheadline)
                     .foregroundStyle(palette.muted)
                 WrappingFlowLayout(spacing: 6) {

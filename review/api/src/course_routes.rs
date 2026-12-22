@@ -38,9 +38,10 @@ fn course_error(e: CourseError) -> ApiResponse {
     }
 }
 
-/// Drafts are for their author and the owner; every other status is for everyone.
+/// Drafts and withdrawn courses are for their author and the owner (a course can be withdrawn before anyone
+/// else ever saw it); every other status is for everyone.
 pub(crate) fn can_see(status: &str, author: &str, by: &Principal) -> bool {
-    status != "draft" || author == by.email || by.role == Role::Admin
+    !matches!(status, "draft" | "withdrawn") || author == by.email || by.role == Role::Admin
 }
 
 async fn visible_course<S: CourseStore>(

@@ -405,7 +405,7 @@
 		</section>
 	{/if}
 	{#if mayWithdraw(course, me().role)}
-		<WithdrawCourse {course} call={withdraw} ondone={(done: Course) => ((sending = null), (confirmingEdit = false), adopt(done), (busy = false))} />
+		<WithdrawCourse {course} disabled={busy} call={withdraw} ondone={(done: Course) => ((sending = null), (confirmingEdit = false), adopt(done), (busy = false))} />
 	{/if}
 	{#if droppedLine}<p class="dropped" role="status">{droppedLine}</p>{/if}
 

@@ -97,8 +97,8 @@ test('the list seeds a draft of mine and others in other states, never an email'
 	expect(states).toEqual(['approved', 'approved', 'approved', 'approved', 'draft', 'draft', 'in_review', 'in_review', 'withdrawn']);
 	expect(body.courses.find((c: any) => c.status === 'draft').mine).toBe(true);
 	expect(JSON.stringify(body)).not.toContain('@');
-	// Another reviewer doesn't see Aiko's two drafts; the owner does.
-	expect(m.as(KEIKO, '/courses')[1].courses).toHaveLength(7);
+	// Another reviewer doesn't see Aiko's two drafts, or their withdrawn course; the owner sees all.
+	expect(m.as(KEIKO, '/courses')[1].courses).toHaveLength(6);
 	expect(m.as('owner@example.com', '/courses')[1].courses).toHaveLength(9);
 });
 

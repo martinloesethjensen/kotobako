@@ -81,7 +81,7 @@ assumptions (no App Group paths, SwiftData, `UserDefaults` or Swift `Codable` qu
 | `version` | semver string | The file's version, compared like every data file's (`DataVersion`). |
 | `courses[].id` | string, `[a-z0-9]{6}` | Stable course id, made by the site. |
 | `courses[].revision` | integer ≥ 1 | Raised by export whenever anything in the course changes. A client compares it with the copy it last saw to decide whether to show the "updated" notice. |
-| `courses[].since` | `yyyy-MM-dd` | The release date the course first shipped in. |
+| `courses[].since` | `yyyy-MM-dd` | The date of the `make review-pull` that first added the course. |
 | `title`, `summary` | string | The author's words. `summary` is one or two sentences. |
 | `levels` | array of `N5`…`N1` | JLPT levels the course covers, easiest first; may be empty. |
 | `author.name` | string or absent | Public name. Absent when the author chose to be credited by role only. |

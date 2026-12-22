@@ -796,7 +796,8 @@ async fn a_withdrawn_course_cannot_be_copied_saved_sent_edited_or_approved() {
     let r = post(&s, "/api/course/unsubmit", json!({"id": id}), AIKO).await;
     assert_eq!(r.status, 409, "{}", r.body);
     let version = course_version(&s, &id);
-    for who in [KEIKO, MARTIN] {
+    // A teacher can't open someone else's withdrawn course at all.
+    for (who, expected) in [(KEIKO, 404), (MARTIN, 409)] {
         let r = post(
             &s,
             "/api/course/approve",
@@ -804,7 +805,7 @@ async fn a_withdrawn_course_cannot_be_copied_saved_sent_edited_or_approved() {
             who,
         )
         .await;
-        assert_eq!(r.status, 409, "{}", r.body);
+        assert_eq!(r.status, expected, "{}", r.body);
     }
     let r = post(&s, "/api/course/delete", json!({"id": id}), AIKO).await;
     assert_eq!(
@@ -822,4 +823,19 @@ fn status_of(s: &SqliteStore, id: &str) -> String {
             r.get(0)
         })
         .unwrap()
+}
+
+/// Withdrawing must not open a private outline to everyone: a withdrawn course is read like a draft.
+#[tokio::test(flavor = "current_thread")]
+async fn a_withdrawn_course_is_hidden_from_others_except_the_owner() {
+    let s = seeded().await;
+    let id = create(&s, AIKO).await;
+    assert_eq!(withdraw(&s, &id, AIKO).await.status, 200);
+    assert_eq!(course(&s, &id, AIKO).await.status, 200);
+    assert_eq!(course(&s, &id, MARTIN).await.status, 200);
+    for who in [BEN, KEIKO] {
+        assert_eq!(course(&s, &id, who).await.status, 404);
+        let list = get(&s, "/api/courses", who).await;
+        assert!(!list.body.to_string().contains(&id), "{}", list.body);
+    }
 }

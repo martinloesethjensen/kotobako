@@ -1,4 +1,5 @@
 import copy
+import json
 import unittest
 
 import mark_reviewed as mr
@@ -342,6 +343,13 @@ class CourseTests(unittest.TestCase):
         self.assertEqual(doc["courses"], published["courses"])
         self.assertTrue(any(l.section == "Skipped" for l in lines))
         self.assertEqual([l.mark for l in lines if l.mark], [])
+
+    def test_a_credit_name_needs_no_stroke_data(self):
+        origin = {"title": "Food", "author": {"role": "teacher", "name": "翔"}}
+        c = course_course(copied_from=origin)
+        kanji = rx.build_kanji.kanji_in([json.dumps(course_course(), ensure_ascii=False)])
+        doc, _ = apply_courses(courses_batch(exported(c, name="伊藤")), course_doc(), kanji=kanji)
+        self.assertEqual("伊藤", doc["courses"][0]["author"]["name"])
 
     def test_a_kanji_outside_kanji_json_is_skipped(self):
         c = course_course(title="傘の話")

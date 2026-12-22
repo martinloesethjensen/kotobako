@@ -324,8 +324,8 @@ review again when it is ready.
 The checks, approving, asking for changes and commenting are in the Worker (`/api/course/submit`, `/unsubmit`, `/edit`, `/checks`, `/approve`, `/changes`, `/comment`); the review page for them is `/courses/review`.
 
 **Withdrawing and exporting (step 7, PR 7E).** The author or Martin can withdraw a course from any status
-(`POST /api/course/withdraw {id}`); a withdrawn course can't be copied, edited, sent or approved, and its approved
-version stays on record. `GET /api/export` also lists every course with an approved version that isn't withdrawn
+(`POST /api/course/withdraw {id}`); a withdrawn course can't be copied, edited, sent or approved, only its author and
+Martin can still open it, and its approved version stays on record. `GET /api/export` also lists every course with an approved version that isn't withdrawn
 (`courses`: `{course, credit: {role, name?}, approved_at, exported_at}`, the approved snapshot even while the course is
 being edited again, the credit read at that moment, never an email) and `withdrawn_courses`: the ids of
 every withdrawn course that ever had an approved version, marked exported or not (the pull acts only on the ones

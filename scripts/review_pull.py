@@ -187,7 +187,8 @@ def pull(repo, batch, today, base, commit):
         print(rx.summary_markdown(report))
         print(f"error: a published course no longer fits the data this batch leaves (branch {branch} left as it "
               "is):\n  " + "\n  ".join(conflicts) + "\nWays out: on the site, approve the course without that "
-              "item or withdraw the course; or decline the deletion; then pull again.", file=sys.stderr)
+              "item or withdraw the course; or decline the deletion; then pull again. A course listed as skipped above "
+              "needs its reason fixed first.", file=sys.stderr)
         return 2
     result = subprocess.run([sys.executable, str(repo / "scripts" / "update_data.py")], cwd=repo,
                             capture_output=True, text=True)

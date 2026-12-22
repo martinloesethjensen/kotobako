@@ -7,11 +7,14 @@
 	let {
 		course,
 		call,
-		ondone
+		ondone,
+		disabled = false
 	}: {
 		course: { id: string; exported_at: string | null; approved: unknown };
 		call: () => Promise<unknown>;
 		ondone: (answer: any) => void;
+		/** Another request is running: its answer would undo what this one does. */
+		disabled?: boolean;
 	} = $props();
 
 	let state = $state<WithdrawState>({ kind: 'idle' });
@@ -21,13 +24,13 @@
 
 <div class="withdraw">
 	{#if !open}
-		<button type="button" class="quiet" onclick={flow.ask}>Withdraw this course</button>
+		<button type="button" class="quiet" {disabled} onclick={flow.ask}>Withdraw this course</button>
 	{:else}
 		<section class="confirm" aria-label="Withdraw this course">
 			<p>{withdrawConfirm(course.exported_at, course.approved !== null)}</p>
 			{#if state.kind === 'error'}<ErrorLine message={state.message} />{/if}
 			<div class="buttons">
-				<button type="button" class="primary" disabled={state.kind === 'working'} onclick={flow.confirm}>Withdraw course</button>
+				<button type="button" class="primary" disabled={disabled || state.kind === 'working'} onclick={flow.confirm}>Withdraw course</button>
 				<button type="button" disabled={state.kind === 'working'} onclick={flow.cancel}>Cancel</button>
 			</div>
 		</section>

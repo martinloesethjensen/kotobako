@@ -235,7 +235,7 @@ export function courseMock(ctx: CourseContext) {
 	let nextComment = 4;
 	const isOwner = () => ctx.me.role === 'admin';
 	const nameOf = (email: string | null) => (email ? (ctx.users.find((u) => u.email === email)?.display_name ?? '') : null);
-	const visible = (c: Course) => c.status !== 'draft' || c.author === ctx.me.email || isOwner();
+	const visible = (c: Course) => (c.status !== 'draft' && c.status !== 'withdrawn') || c.author === ctx.me.email || isOwner();
 	const find = (id: string | null) => courses.find((c) => c.id === id);
 
 	const entryOf = (r: Ref) => (ctx.isLoaded(r.dataset) ? lookup(r) : undefined);

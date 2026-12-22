@@ -426,7 +426,7 @@ def _course_problems(course, docs, kanji):
     problems = ud.check_courses(document, docs, docs["grammar"].get("books"), None)
     if problems:
         return problems
-    missing = sorted(build_kanji.kanji_in([json.dumps(course, ensure_ascii=False)]) - set(kanji))
+    missing = sorted(build_kanji.kanji_in([json.dumps(ud.without_credit_names(course), ensure_ascii=False)]) - set(kanji))
     if missing:
         return [f"kanji.json lacks {', '.join(missing)}"]
     return []

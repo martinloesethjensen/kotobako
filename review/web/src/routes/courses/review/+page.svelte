@@ -150,7 +150,7 @@
 	{/if}
 
 	{#if mayWithdraw(course, me().role)}
-		<WithdrawCourse {course} call={() => withdrawCourse(course!.id)} ondone={(done: Course) => ((course = done), (checks = null), (outcome = null))} />
+		<WithdrawCourse {course} disabled={busy} call={() => withdrawCourse(course!.id)} ondone={(done: Course) => ((course = done), (checks = null), (outcome = null))} />
 	{/if}
 
 	<div class="stack">

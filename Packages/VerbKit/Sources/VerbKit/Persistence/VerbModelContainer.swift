@@ -6,7 +6,7 @@ public enum VerbModelContainerError: Error {
 }
 
 public enum VerbModelContainer {
-    public static let appGroupIdentifier = "group.dev.martinloeseth.jpverbconjugation"
+    public static let appGroupIdentifier = "group.dev.martinloeseth.kotobako"
 
     /// The synced data and quiz history: VerbKit.sqlite. `WordsEntity` (the synced word
     /// list), `CountersEntity` (the synced counters), `TextbookEntity` (the textbooks

@@ -17,7 +17,7 @@
 			<string>Owner</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>dev.martinloeseth.jpverbconjugation.wordbank</string>
+				<string>dev.martinloeseth.kotobako.wordbank</string>
 			</array>
 		</dict>
 	</array>
@@ -37,10 +37,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>dev.martinloeseth.jpverbconjugation</string>
+			<string>dev.martinloeseth.kotobako</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>verbtable</string>
+				<string>kotobako</string>
 			</array>
 		</dict>
 	</array>
@@ -78,7 +78,7 @@
 			<key>UTTypeDescription</key>
 			<string>Word Bank</string>
 			<key>UTTypeIdentifier</key>
-			<string>dev.martinloeseth.jpverbconjugation.wordbank</string>
+			<string>dev.martinloeseth.kotobako.wordbank</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>

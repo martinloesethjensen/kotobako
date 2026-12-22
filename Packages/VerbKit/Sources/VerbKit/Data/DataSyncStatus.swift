@@ -103,7 +103,7 @@ public final class DataSyncStatus {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: () -> Date
-    @ObservationIgnored private let logger = Logger(subsystem: "dev.martinloeseth.jpverbconjugation", category: "sync")
+    @ObservationIgnored private let logger = Logger(subsystem: "dev.martinloeseth.kotobako", category: "sync")
 
     public init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
         self.defaults = defaults

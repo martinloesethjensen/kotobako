@@ -2,7 +2,7 @@ import CoreSpotlight
 import UniformTypeIdentifiers
 import VerbKit
 
-/// Puts every verb and lesson in Spotlight. A result opens through its `verbtable://` link, which
+/// Puts every verb and lesson in Spotlight. A result opens through its `kotobako://` link, which
 /// the item's identifier carries, so tapping one takes the same path as a widget link.
 enum SpotlightIndexer {
     private static let verbDomain = "verbs"

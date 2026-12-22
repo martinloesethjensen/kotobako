@@ -1,7 +1,7 @@
 import Foundation
 
-/// `verbtable://quiz` starts a quiz on everything, `verbtable://quiz/<topic>` on one topic
-/// (a `QuizTopic` raw value such as `basic` or `nDesu`), and `verbtable://quiz/weak` a Weak spots
+/// `kotobako://quiz` starts a quiz on everything, `kotobako://quiz/<topic>` on one topic
+/// (a `QuizTopic` raw value such as `basic` or `nDesu`), and `kotobako://quiz/weak` a Weak spots
 /// quiz (the Review reminder). Used by Siri, Shortcuts and notifications.
 public struct QuizLink: Equatable, Sendable {
     /// `nil` means every topic. Always nil for a weak-spots link.
@@ -19,7 +19,7 @@ public struct QuizLink: Equatable, Sendable {
         self.weakSpots = weakSpots
     }
 
-    /// `verbtable://quiz/weak`.
+    /// `kotobako://quiz/weak`.
     public static let weakSpots = QuizLink(weakSpots: true)
     static let weakPath = "weak"
 

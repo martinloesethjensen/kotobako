@@ -134,3 +134,20 @@ test('the page lists accepted notes in their own section after Declined, and gre
 	expect(page).toContain('countTiles(');
 	expect(page).not.toMatch(/good: data\.counts\.accepted/);
 });
+
+test("a row's red pen has furigana from the site, the item before and the change", () => {
+	const { body } = render(ContributionRow, {
+		props: {
+			change: change({
+				before: { jp: '何だ', readings: { 何: 'なん' } },
+				proposed: { jp: '会社だ' },
+				furigana: { 会社: 'かいしゃ' }
+			}),
+			group: 'waiting',
+			readings: {}
+		}
+	});
+	const html = body.replace(/<!--.*?-->/g, '');
+	expect(html).toContain('<rt>なん</rt>');
+	expect(html).toContain('<rt>かいしゃ</rt>');
+});

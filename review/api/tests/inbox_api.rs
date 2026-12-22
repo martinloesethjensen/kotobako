@@ -954,3 +954,80 @@ async fn own_course_not_in_my_waiting_list() {
     assert_eq!(list.len(), 2, "the owner did not write either: {list:?}");
     assert!(list.iter().any(|c| c["id"] == json!(mine)));
 }
+
+/// Writing this one comment fails as a transient D1 error would: not a constraint, which the store calls a
+/// conflict (so no `RAISE`).
+fn refuse_comment(s: &SqliteStore, body: &str) {
+    s.execute(&format!(
+        "CREATE TRIGGER stuck BEFORE INSERT ON comments WHEN NEW.body = '{body}' \
+         BEGIN SELECT json('not json'); END"
+    ));
+}
+
+/// How many rows the audit log and the comments hold.
+fn written(s: &SqliteStore) -> (i64, i64) {
+    s.conn
+        .borrow()
+        .query_row(
+            "SELECT (SELECT COUNT(*) FROM audit_log), (SELECT COUNT(*) FROM comments)",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap()
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_decline_whose_reason_cannot_be_saved_does_not_stand() {
+    let s = seeded().await;
+    let id = suggest_en(&s, AIKO, "One.").await;
+    let before = written(&s);
+    refuse_comment(&s, "Too stiff.");
+    let body = json!({"id": id, "decision": "decline", "reply": "Too stiff."});
+    let r = decide(&s, body.clone()).await;
+    assert_eq!(
+        (r.status, r.body),
+        (500, json!({"error": "the database is unavailable"}))
+    );
+    assert_eq!(status_of(&s, &id), ("open".into(), None));
+    assert_eq!(written(&s), before, "no comment and no audit row");
+    // So the same click works once the database does.
+    s.execute("DROP TRIGGER stuck");
+    let r = decide(&s, body).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["status"], "declined");
+    assert_eq!(r.body["comments"].as_array().unwrap().len(), 1);
+    assert_eq!(r.body["comments"][0]["body"], "Too stiff.");
+    // The decision's audit row and the comment's.
+    assert_eq!(written(&s), (before.0 + 2, before.1 + 1));
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn an_accept_its_reply_and_the_declines_it_causes_are_saved_together() {
+    let s = seeded().await;
+    let aiko = suggest_en(&s, AIKO, "Aiko's.").await;
+    let ben = suggest_en(&s, BEN, "Ben's.").await;
+    let before = written(&s);
+    let reason = "Declined: Aiko's suggestion was accepted instead.";
+    let body = json!({"id": aiko, "decision": "accept", "reply": "Thanks!"});
+    // Whichever of the two comments fails, nothing is decided.
+    for refused in ["Thanks!", &reason.replace('\'', "''")] {
+        refuse_comment(&s, refused);
+        let r = decide(&s, body.clone()).await;
+        assert_eq!(r.status, 500, "{refused}: {}", r.body);
+        assert_eq!(status_of(&s, &aiko), ("open".into(), None), "{refused}");
+        assert_eq!(status_of(&s, &ben), ("open".into(), None), "{refused}");
+        assert_eq!(written(&s), before, "{refused}");
+        s.execute("DROP TRIGGER stuck");
+    }
+    let r = decide(&s, body).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["declined"], json!([ben]));
+    // The reply is on the accepted one only; the other has its own reason.
+    assert_eq!(r.body["comments"].as_array().unwrap().len(), 1);
+    assert_eq!(r.body["comments"][0]["body"], "Thanks!");
+    let declined = inbox(&s, "declined").await;
+    assert_eq!(declined[0]["id"], ben);
+    let comments = declined[0]["comments"].as_array().unwrap();
+    assert_eq!(comments.len(), 1);
+    assert_eq!(comments[0]["body"], reason);
+}

@@ -586,6 +586,50 @@ async fn a_decision_that_loses_a_race_writes_no_audit_row() {
 }
 
 #[tokio::test(flavor = "current_thread")]
+async fn a_reply_that_lost_the_race_is_not_written() {
+    use review_api::course_store::AUDIT_AFTER_WRITE;
+    use review_api::review_store::{DECIDE, INSERT_REPLY_AFTER_DECIDE};
+    let s = setup().await;
+    let t = target("words", "entry", II);
+    let h = hash(&s, &t).await;
+    let id = s
+        .add_suggestion(&change(&t, &h, "{}"), AIKO, T0)
+        .await
+        .unwrap()
+        .0;
+    let before = audit_actions(&s).len();
+    // The batch's statements in order; run twice, as two tabs would, by the same person at the same time.
+    let batch = || {
+        let conn = s.conn.borrow();
+        let none = None::<String>;
+        let decided = conn
+            .execute(
+                DECIDE,
+                rusqlite::params![id, "declined", none, MARTIN, T0, none, none, none],
+            )
+            .unwrap();
+        let replied = conn
+            .execute(
+                INSERT_REPLY_AFTER_DECIDE,
+                rusqlite::params![id, MARTIN, "Why.", T0],
+            )
+            .unwrap();
+        let logged = conn
+            .execute(
+                AUDIT_AFTER_WRITE,
+                rusqlite::params![T0, MARTIN, "comment.add", format!("suggestion/{id}"), ""],
+            )
+            .unwrap();
+        (decided, replied, logged)
+    };
+    assert_eq!(batch(), (1, 1, 1));
+    assert_eq!(batch(), (0, 0, 0));
+    assert_eq!(audit_actions(&s).len(), before + 1);
+    let got = s.suggestion(id, MARTIN).await.unwrap().unwrap();
+    assert_eq!(got.comments.len(), 1);
+}
+
+#[tokio::test(flavor = "current_thread")]
 async fn the_extra_declines_write_nothing_when_the_accept_lost() {
     use review_api::review_store::{
         DECLINE_SUPERSEDED, INSERT_SUPERSEDED_AUDIT, INSERT_SUPERSEDED_COMMENT,

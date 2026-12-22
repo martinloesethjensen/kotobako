@@ -263,6 +263,7 @@
 			suggestion={s}
 			current={value}
 			{names}
+			{readings}
 			onwithdraw={() => review.withdraw(s.id)}
 			oncomment={(text) => review.comment(s.id, text)}
 		/>

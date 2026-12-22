@@ -66,6 +66,8 @@
 	const adding = $derived(s.action === 'add');
 	const extra = (item: Json): Record<string, string> => ({ ...(item.readings ?? {}), ...(s.furigana ?? {}) });
 	const fieldNames = $derived(names.length ? names : Object.keys(s.proposed ?? {}));
+	// The red pen's readings: the target's own for what was, plus the reviewer's for what replaces it.
+	const was = $derived((current?.readings ?? {}) as Record<string, string>);
 	const status = $derived(s.status === 'accepted' ? 'Accepted' : s.status === 'declined' ? 'Declined' : null);
 
 	async function run(action: () => Promise<void>) {
@@ -116,16 +118,16 @@
 			<PartView dataset={s.dataset} kind={s.kind} value={s.proposed} readings={{ ...readings, ...extra(s.proposed) }} {forms} />
 		</div>
 	{:else if s.action === 'change' && s.proposed}
-		<RedPen before={current ?? {}} after={s.proposed} names={fieldNames} />
+		<RedPen before={current ?? {}} after={s.proposed} names={fieldNames} {readings} beforeExtra={was} afterExtra={{ ...was, ...extra(s.proposed) }} />
 	{:else if s.action === 'delete'}
 		<p class="remove">Remove this {KINDS[s.kind] ?? s.kind}</p>
 	{/if}
 	{#if s.admin_edit}
 		<p class="quiet">Edited when accepted:</p>
 		{#if adding}
-			<RedPen before={s.proposed ?? {}} after={s.admin_edit} names={Object.keys(s.admin_edit).filter((k) => typeof s.admin_edit?.[k] === 'string')} />
+			<RedPen before={s.proposed ?? {}} after={s.admin_edit} names={Object.keys(s.admin_edit).filter((k) => typeof s.admin_edit?.[k] === 'string')} {readings} beforeExtra={extra(s.proposed ?? {})} afterExtra={extra(s.admin_edit)} />
 		{:else}
-			<RedPen before={current ?? {}} after={s.admin_edit} names={fieldNames} />
+			<RedPen before={current ?? {}} after={s.admin_edit} names={fieldNames} {readings} beforeExtra={was} afterExtra={{ ...was, ...extra(s.admin_edit) }} />
 		{/if}
 	{/if}
 	{#if s.furigana && Object.keys(s.furigana).length}

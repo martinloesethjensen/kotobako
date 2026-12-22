@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { diffFields, diffText } from './diff.ts';
+import { diffFields, diffRuby, diffText, type Unit } from './diff.ts';
+import { segments } from './ruby.ts';
 
 describe('diffText', () => {
 	test('a changed particle', () =>
@@ -39,4 +40,60 @@ describe('word diffs for English', () => {
 		expect(
 			diffFields({ en: 'big dog' }, { en: 'big cat' }, ['en'], (name) => (name === 'en' ? 'word' : 'char'))
 		).toEqual([{ name: 'en', pieces: [{ same: 'big ' }, { removed: 'dog' }, { added: 'cat' }] }]));
+});
+
+describe('diffRuby: a reading is never split', () => {
+	const R = {
+		毎日: 'まいにち', 学校: 'がっこう', 行: 'い', 日本: 'にほん', 日本語: 'にほんご', 日本人: 'にほんじん',
+		来: 'く', 来た: 'き', 食: 'た'
+	};
+	const pen = (before: string, after: string, unit: Unit = 'char', extra: Record<string, string> = {}) =>
+		diffRuby(segments(before, R), segments(after, R, extra), unit);
+	const ruby = (text: string, reading: string) => ({ text, reading });
+	const plain = (text: string) => ({ text });
+
+	test('kept and changed text both carry readings', () =>
+		expect(pen('毎日学校に行く', '毎日学校へ行く')).toEqual([
+			{ same: [ruby('毎日', 'まいにち'), ruby('学校', 'がっこう')] },
+			{ removed: [plain('に')] },
+			{ added: [plain('へ')] },
+			{ same: [ruby('行', 'い'), plain('く')] }
+		]));
+	test('a compound changed in part is replaced whole', () =>
+		expect(pen('日本語です', '日本人です')).toEqual([
+			{ removed: [ruby('日本語', 'にほんご')] },
+			{ added: [ruby('日本人', 'にほんじん')] },
+			{ same: [plain('です')] }
+		]));
+	test('a kept compound that grows is replaced whole', () =>
+		expect(pen('日本の', '日本語の')).toEqual([
+			{ removed: [ruby('日本', 'にほん')] },
+			{ added: [ruby('日本語', 'にほんご')] },
+			{ same: [plain('の')] }
+		]));
+	test('a kept kanji whose reading changes is part of the change', () =>
+		expect(pen('来る', '来た')).toEqual([
+			{ removed: [ruby('来', 'く'), plain('る')] },
+			{ added: [ruby('来', 'き'), plain('た')] }
+		]));
+	test('a change in the okurigana leaves the kanji alone', () =>
+		expect(pen('食べる', '食べた')).toEqual([
+			{ same: [ruby('食', 'た'), plain('べ')] },
+			{ removed: [plain('る')] },
+			{ added: [plain('た')] }
+		]));
+	test('a reading only one side knows is shown, not marked as a change', () =>
+		expect(pen('猫だ', '猫よ', 'char', { 猫: 'ねこ' })).toEqual([
+			{ same: [ruby('猫', 'ねこ')] },
+			{ removed: [plain('だ')] },
+			{ added: [plain('よ')] }
+		]));
+	test('an unknown kanji stays plain', () =>
+		expect(pen('猫だ', '猫よ')).toEqual([{ same: [plain('猫')] }, { removed: [plain('だ')] }, { added: [plain('よ')] }]));
+	test('English words with Japanese in them', () =>
+		expect(pen('Use 食べる here.', 'Use 食べる there.', 'word')).toEqual([
+			{ same: [plain('Use '), ruby('食', 'た'), plain('べる ')] },
+			{ removed: [plain('here.')] },
+			{ added: [plain('there.')] }
+		]));
 });

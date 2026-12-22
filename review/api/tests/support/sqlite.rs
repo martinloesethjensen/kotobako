@@ -810,6 +810,7 @@ impl ReviewStore for SqliteStore {
             furigana_json,
             base_hash,
             before_json,
+            reply,
         } = edit;
         let mut conn = self.conn.borrow_mut();
         let status: Vec<StatusRow> = query(&conn, SELECT_STATUS, params![id])?;
@@ -849,6 +850,16 @@ impl ReviewStore for SqliteStore {
             == 0
         {
             return Err(StoreError::Conflict); // dropping tx rolls the audit row back
+        }
+        if let Some(reply) = reply {
+            tx.execute(INSERT_REPLY_AFTER_DECIDE, params![id, by, reply, now])
+                .map_err(backend)?;
+            let target = format!("suggestion/{id}");
+            tx.execute(
+                AUDIT_AFTER_WRITE,
+                params![now, by, "comment.add", target, ""],
+            )
+            .map_err(backend)?;
         }
         if accept {
             for other in also_decline {

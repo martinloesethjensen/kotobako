@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Ruby from './Ruby.svelte';
 	import { segments } from './ruby.ts';
 
 	let {
@@ -17,7 +18,4 @@
 	const parts = $derived(segments(text, readings, extra));
 </script>
 
-<span lang={prose ? undefined : 'ja'}
-	>{#each parts as part, i (i)}{#if part.reading}<ruby lang="ja">{part.text}<rt>{part.reading}</rt></ruby
-			>{:else}{part.text}{/if}{/each}</span
->
+<span lang={prose ? undefined : 'ja'}><Ruby {parts} /></span>

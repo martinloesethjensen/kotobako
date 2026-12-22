@@ -942,6 +942,7 @@ pub async fn decide<S: Store + ReviewStore>(
                 furigana_json: furigana.as_deref(),
                 base_hash: base.as_deref(),
                 before_json: before.as_deref(),
+                reply: (!reply.is_empty()).then_some(reply.as_str()),
             },
             &by.email,
             now,
@@ -954,12 +955,6 @@ pub async fn decide<S: Store + ReviewStore>(
         Err(StoreError::Conflict) => return error(409, DECIDED),
         Err(StoreError::NotFound) => return error(404, "no such suggestion"),
         Err(e) => return unavailable(e),
-    }
-    if !reply.is_empty() {
-        tri!(store
-            .add_comment(s.id, &reply, &by.email, now)
-            .await
-            .map_err(unavailable));
     }
     let _ = store.mark_read(&by.email, &[s.id], now).await;
     let mut response = suggestion_response(store, s.id, &by.email, 200).await;

@@ -615,6 +615,8 @@ pub struct OwnerEdit<'a> {
     /// The target's JSON at the decision (what "Your contributions" strikes through once an accept
     /// ships, and what a decline was declined against). Not an edit, but it travels with the decision.
     pub before_json: Option<&'a str>,
+    /// The decider's reply (a decline's reason), saved as a comment with the decision: both or neither.
+    pub reply: Option<&'a str>,
 }
 
 /// ?8 the target's JSON when decided (NULL when it isn't in the data).
@@ -622,6 +624,12 @@ pub const DECIDE: &str =
     "UPDATE suggestions SET status = ?2, admin_edit_json = ?3, decided_by = ?4, \
      decided_at = ?5, furigana_json = IFNULL(?6, furigana_json), base_hash = IFNULL(?7, base_hash), \
      before_json = ?8 WHERE id = ?1 AND status = 'open'";
+/// The decider's reply, straight after `DECIDE` in the same batch: `changes()` is that update's count, so a
+/// decision that lost a race leaves no comment. Its audit row (`AUDIT_AFTER_WRITE`) follows it at once.
+/// ?1 suggestion, ?2 author, ?3 body, ?4 now.
+pub const INSERT_REPLY_AFTER_DECIDE: &str =
+    "INSERT INTO comments (suggestion_id, author, body, created_at) \
+     SELECT ?1, ?2, ?3, ?4 WHERE changes() > 0";
 /// A decision's audit row, written before `DECIDE` in the same batch and only while the suggestion is
 /// still open, so a decision that loses a race to another tab logs nothing. ?1 now, ?2 by, ?3 action,
 /// ?4 detail, ?5 id.
@@ -1553,7 +1561,8 @@ pub trait ReviewStore {
     async fn withdraw(&self, id: i64, author: &str, now: &str) -> Result<(), StoreError>;
     /// `NotFound` for an unknown id; `Conflict` unless it is open. `furigana_json`, when given, replaces
     /// the readings the reviewer proposed. An accept also declines each of `also_decline` that is still
-    /// open, as `by` at `now`, each with `reason` as a comment: all or none.
+    /// open, as `by` at `now`, each with `reason` as a comment. The decision, its `edit.reply` and those
+    /// declines are saved together: all or none.
     #[allow(clippy::too_many_arguments)]
     async fn decide(
         &self,

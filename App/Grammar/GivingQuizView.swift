@@ -76,11 +76,13 @@ struct GivingQuizView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label(right ? "Correct!" : "Not quite", systemImage: right ? "checkmark.circle.fill" : "xmark.circle.fill")
                     .font(.headline)
-                JapaneseText(Self.direction(question.scene))
+                roles(question.scene)
                     .font(.headline)
-                    .accessibilityLabel("\(question.scene.giver) gives, \(question.scene.receiver) receives")
                 if question.scene.omitsPerson {
                     JapaneseText("\(question.scene.person.name)\(question.scene.personParticle) is left out: くれる only comes to me or my family.")
+                        .font(.subheadline)
+                } else {
+                    JapaneseText(Self.clue(question.scene))
                         .font(.subheadline)
                 }
                 Text(question.scene.english)
@@ -99,11 +101,26 @@ struct GivingQuizView: View {
         }
     }
 
-    /// "田中さん（が） → 私（に）": the giver on the left, each with the particle it takes.
-    static func direction(_ scene: GivingScene) -> String {
+    /// Who gave and who received, labelled, each with the particle they take. Lines rather than
+    /// an arrow, whose order can run against the sentence's.
+    private func roles(_ scene: GivingScene) -> some View {
         let person = "\(scene.person.name)（\(scene.personParticle)）"
         let partner = "\(GivingScene.partner)（\(scene.partnerParticle)）"
-        return scene.personGives ? "\(person) → \(partner)" : "\(partner) → \(person)"
+        let labels = scene.kind == .gift ? ("Gave", "Received") : ("Taught", "Was taught")
+        return VStack(alignment: .leading, spacing: 4) {
+            JapaneseText("\(labels.0): \(scene.personGives ? person : partner)")
+            JapaneseText("\(labels.1): \(scene.personGives ? partner : person)")
+        }
+    }
+
+    /// The rule that answers the question, from the verb.
+    static func clue(_ scene: GivingScene) -> String {
+        let favour = scene.kind == .favour ? "て" : ""
+        return switch scene.verb {
+        case .ageru: "With \(favour)あげる, the subject (は) gives, and に marks who receives."
+        case .kureru: "With \(favour)くれる, the subject (が) gives, and に marks me or my family."
+        case .morau: "With \(favour)もらう, the subject (は) receives, and に marks who it comes from."
+        }
     }
 
     private var results: some View {
@@ -120,9 +137,11 @@ struct GivingQuizView: View {
                 QuizMissedCard {
                     VStack(alignment: .leading, spacing: 4) {
                         JapaneseText(question.sentence, emphasizing: question.scene.emphasis).font(.headline)
-                        JapaneseText(Self.direction(question.scene))
+                        Text(Self.ask(question))
                             .font(.subheadline)
                             .foregroundStyle(palette.muted)
+                        JapaneseText(question.answer)
+                            .font(.subheadline.weight(.semibold))
                     }
                     .accessibilityElement(children: .combine)
                 }

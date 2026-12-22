@@ -18,6 +18,7 @@ struct GrammarDetailView: View {
     @AppStorage("quizQuestionCount", store: .appGroup) private var quizQuestionCount = 10
     @State private var connectionQuestions: [ConnectionQuestion]?
     @State private var particleQuestions: [ParticleQuestion]?
+    @State private var givingQuestions: [GivingQuestion]?
 
     @Environment(CourseStore.self) private var courseStore
     @Environment(CountersStore.self) private var countersStore
@@ -74,7 +75,16 @@ struct GrammarDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 LessonHeader(point: point, lesson: lessonTag, ending: $ending, onPractise: practiseAction)
-                if let kind = GivingScene.Kind(lessonID: point.id) { GivingDiagram(kind: kind, ending: $ending) }
+                if let kind = GivingScene.Kind(lessonID: point.id) {
+                    VStack(spacing: 12) {
+                        GivingDiagram(kind: kind, ending: $ending)
+                        Button("Practise giving and receiving", systemImage: "arrow.right") {
+                            givingQuestions = buildGivingQuestions(kind: kind, count: quizQuestionCount)
+                        }
+                        .buttonStyle(.paperSecondary)
+                        .controlSize(.large)
+                    }
+                }
                 if !point.attachment.isEmpty && !point.formulaRepeatsAttachment {
                     AttachmentSection(rules: point.attachment, patterns: GrammarHighlight.patterns(of: point))
                 }
@@ -88,35 +98,18 @@ struct GrammarDetailView: View {
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        #if os(iOS)
-        .fullScreenCover(isPresented: connectionBinding) {
-            if let connectionQuestions {
-                ConnectionQuizView(questions: connectionQuestions, recorder: { quizHistory.record($0) },
-                                   onDone: { self.connectionQuestions = nil })
-            }
+        .quizCover($connectionQuestions) { questions in
+            ConnectionQuizView(questions: questions, recorder: { quizHistory.record($0) },
+                               onDone: { self.connectionQuestions = nil })
         }
-        .fullScreenCover(isPresented: particleBinding) {
-            if let particleQuestions {
-                ParticleQuizView(questions: particleQuestions, recorder: { quizHistory.record($0) },
-                                 onDone: { self.particleQuestions = nil })
-            }
+        .quizCover($particleQuestions) { questions in
+            ParticleQuizView(questions: questions, recorder: { quizHistory.record($0) },
+                             onDone: { self.particleQuestions = nil })
         }
-        #else
-        .sheet(isPresented: connectionBinding) {
-            if let connectionQuestions {
-                ConnectionQuizView(questions: connectionQuestions, recorder: { quizHistory.record($0) },
-                                   onDone: { self.connectionQuestions = nil })
-                    .frame(minWidth: 560, minHeight: 640)
-            }
+        .quizCover($givingQuestions) { questions in
+            GivingQuizView(questions: questions, lessonID: point.id, recorder: { quizHistory.record($0) },
+                           onDone: { self.givingQuestions = nil })
         }
-        .sheet(isPresented: particleBinding) {
-            if let particleQuestions {
-                ParticleQuizView(questions: particleQuestions, recorder: { quizHistory.record($0) },
-                                 onDone: { self.particleQuestions = nil })
-                    .frame(minWidth: 560, minHeight: 640)
-            }
-        }
-        #endif
         .paperBackground()
         .navigationTitle(point.title)
         .toolbar {
@@ -174,25 +167,11 @@ struct GrammarDetailView: View {
         if !questions.isEmpty { particleQuestions = questions }
     }
 
-    private var particleBinding: Binding<Bool> {
-        Binding(
-            get: { particleQuestions != nil },
-            set: { if !$0 { particleQuestions = nil } }
-        )
-    }
-
     private func practise() {
         let levels = LevelSettings.load()
         let verbs = verbStore.verbs.visible(in: levels)
         let questions = buildConnectionQuestions(points: [point], verbs: verbs, words: wordsStore.words.visible(in: levels), count: quizQuestionCount)
         if !questions.isEmpty { connectionQuestions = questions }
-    }
-
-    private var connectionBinding: Binding<Bool> {
-        Binding(
-            get: { connectionQuestions != nil },
-            set: { if !$0 { connectionQuestions = nil } }
-        )
     }
 
     // MARK: Common mistakes
@@ -251,5 +230,29 @@ struct GrammarDetailView: View {
             }
             .paperCard(cornerRadius: 14)
         }
+    }
+}
+
+private extension View {
+    /// A lesson's quiz over the page while there are questions: full screen on iOS, a sheet on macOS.
+    @ViewBuilder
+    func quizCover<Question, Quiz: View>(
+        _ questions: Binding<[Question]?>, @ViewBuilder quiz: @escaping ([Question]) -> Quiz
+    ) -> some View {
+        let isPresented = Binding(
+            get: { questions.wrappedValue != nil },
+            set: { if !$0 { questions.wrappedValue = nil } }
+        )
+        #if os(iOS)
+        fullScreenCover(isPresented: isPresented) {
+            if let asked = questions.wrappedValue { quiz(asked) }
+        }
+        #else
+        sheet(isPresented: isPresented) {
+            if let asked = questions.wrappedValue {
+                quiz(asked).frame(minWidth: 560, minHeight: 640)
+            }
+        }
+        #endif
     }
 }

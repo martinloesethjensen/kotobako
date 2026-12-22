@@ -14,6 +14,8 @@ struct QuizChoiceButton: View {
     var lineLimit: Int? = 3
     /// The verb `choice` is a form of, to write it in the quiz's script; nil for any other text.
     var verb: Verb? = nil
+    /// Draws readings over kanji in a choice that isn't a verb form (names in the giving quiz).
+    var showsFurigana = false
     let action: () -> Void
 
     @Environment(\.palette) private var palette
@@ -92,6 +94,8 @@ struct QuizChoiceButton: View {
     @ViewBuilder private var label: some View {
         if let verb {
             QuizVerbText(kana: choice, verb: verb, revealed: mark == .correct)
+        } else if showsFurigana {
+            JapaneseText(choice)
         } else {
             Text(choice)
         }

@@ -67,7 +67,7 @@ struct GivingDiagram: View {
                     JapaneseText(sentence, emphasizing: scene.emphasis)
                         .font(.sentence(.title3))
                         .foregroundStyle(palette.ink)
-                    Text(english(scene))
+                    Text(scene.english)
                         .font(.subheadline)
                         .foregroundStyle(palette.muted)
                 }
@@ -196,23 +196,6 @@ struct GivingDiagram: View {
             ? (scene.person.name + scene.personParticle, GivingScene.partner + scene.partnerParticle)
             : (GivingScene.partner + scene.partnerParticle, scene.person.name + scene.personParticle)
         return "\(title(of: scene.verb)): \(giver) \(role(gives: true)), \(receiver) \(role(gives: false))"
-    }
-
-    private func english(_ scene: GivingScene) -> String {
-        let subject = switch scene.person {
-        case .me, .boku, .ore: "I"
-        case .family: "My little sister"
-        case .other: "Maria"
-        }
-        let object = scene.person.isMe ? "me" : "my little sister"
-        return switch (scene.kind, scene.verb) {
-        case (.gift, .ageru): "\(subject) gave Tanaka flowers."
-        case (.gift, .kureru): "Tanaka gave \(object) flowers."
-        case (.gift, .morau): "\(subject) got flowers from Tanaka."
-        case (.favour, .ageru): "\(subject) taught Tanaka Japanese."
-        case (.favour, .kureru): "Tanaka taught \(object) Japanese."
-        case (.favour, .morau): "\(subject) got Tanaka to teach \(scene.person.isMe ? "me" : "her") Japanese."
-        }
     }
 }
 

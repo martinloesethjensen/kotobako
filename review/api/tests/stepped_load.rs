@@ -9,7 +9,7 @@ use support::*;
 
 const T0: &str = "2026-11-05T12:00:00Z";
 const OWNER: &str = "owner@example.com";
-const SITE: &str = "https://review.martinloeseth.dev";
+const SITE: &str = "https://review.kotobako.app";
 
 async fn seeded() -> SqliteStore {
     let s = SqliteStore::new();

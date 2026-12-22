@@ -9,7 +9,7 @@ use support::*;
 
 const T0: &str = "2026-10-29T12:00:00Z";
 const OWNER: &str = "owner@example.com";
-const SITE: &str = "https://review.martinloeseth.dev";
+const SITE: &str = "https://review.kotobako.app";
 const ADMIN_ROUTES: [(&str, &str); 3] = [
     ("GET", "/api/admin/users"),
     ("POST", "/api/admin/users"),
@@ -257,7 +257,7 @@ async fn posts_need_the_site_origin() {
     for origin in [
         None,
         Some("https://evil.example"),
-        Some("https://review.martinloeseth.dev.evil.example"),
+        Some("https://review.kotobako.app.evil.example"),
     ] {
         let response = call(
             &s,

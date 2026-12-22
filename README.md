@@ -11,6 +11,7 @@ widgets, grammar lessons and a quiz.
 | `Widgets/` | The widget extension |
 | `Packages/VerbKit/` | The shared Swift package: models, data sync, quiz, persistence, search. Its tests run with `swift test` |
 | `data/` | The published data (`verbs.json`, `grammar.json`, `furigana.json`, `words.json`, `counters.json`, `forms.json`, `kanji.json`) and the signed `manifest.json` the app syncs from |
+| `site/` | The kotobako.app landing page ([`site/README.md`](site/README.md)) |
 | `scripts/` | Python and shell tools for the data, signing, audio and the Xcode project |
 | `docs/` | Specs, plans and the data-signing guide |
 
@@ -36,6 +37,7 @@ Run `make` to list them. Needs Python 3; `make test-swift` and `make project` ne
 | `make test-swift` | Run VerbKit's Swift tests |
 | `make check-project` | Check `project.yml` is consistent |
 | `make check` | Run the checks CI runs, except the Swift tests |
+| `make site-test` | Check the landing page against the app's colours, data and fonts |
 | `make project` | Generate the Xcode project |
 | `make audio-dry` | List the audio clips that would be generated, with no API calls |
 | `make clean` | Remove Python caches |

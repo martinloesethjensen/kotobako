@@ -113,6 +113,16 @@ struct GrammarDetailView: View {
         .paperBackground()
         .navigationTitle(point.title)
         .toolbar {
+            #if os(iOS)
+            // Shrinks a long lesson title to fit the bar instead of cutting it off.
+            ToolbarItem(placement: .principal) {
+                Text(point.title)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            #endif
             ToolbarItem(placement: .secondaryAction) {
                 ReportProblemButton(item: "Lesson: \(point.title) (\(point.id))")
             }

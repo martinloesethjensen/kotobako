@@ -83,14 +83,16 @@ private struct FeedbackHost: ViewModifier {
 }
 
 /// "Report a problem" in a page's menu: opens the feedback sheet about `item`.
-/// Leave `item` empty for a general report.
+/// Leave `item` empty for a general report. The sheet opens on `kind`; without one that is
+/// wrong content for an item and a bug otherwise.
 struct ReportProblemButton: View {
     let item: String
+    var kind: FeedbackKind?
     @Environment(\.reportProblem) private var reportProblem
 
     var body: some View {
         Button("Report a problem", systemImage: "exclamationmark.bubble") {
-            reportProblem(item: item, kind: item.isEmpty ? .bug : .wrongData)
+            reportProblem(item: item, kind: kind ?? (item.isEmpty ? .bug : .wrongData))
         }
     }
 }
@@ -105,6 +107,10 @@ struct FeedbackSheet: View {
     @Environment(\.palette) private var palette
     @State private var kind: FeedbackKind
     @State private var message = ""
+    /// The form has been opened, so closing the sheet no longer loses anything unsent.
+    @State private var opened = false
+    @State private var openFailed = false
+    @State private var confirmingDiscard = false
 
     private let versions = ReportContext.versions()
     private let device = ReportContext.device()
@@ -118,13 +124,25 @@ struct FeedbackSheet: View {
         FeedbackReport(kind: kind, message: message, item: request.item, versions: versions, device: device)
     }
 
+    private var hasDraft: Bool {
+        !opened && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     kindChips
-                    PaperFieldSection(request.item.isEmpty ? nil : request.item) {
-                        PaperField(FeedbackWording.messageLabel(kind), placeholder: FeedbackWording.placeholder(kind),
+                    PaperFieldSection(request.item.isEmpty ? nil : "You're reporting") {
+                        if !request.item.isEmpty {
+                            Text(request.item)
+                                .foregroundStyle(palette.ink)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 9)
+                            PaperDivider()
+                        }
+                        PaperField(FeedbackWording.messageLabel(kind),
+                                   placeholder: FeedbackWording.placeholder(kind, item: request.item),
                                    text: $message, axis: .vertical)
                             .lineLimit(5...12)
                     }
@@ -141,12 +159,21 @@ struct FeedbackSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(opened ? "Done" : "Cancel") {
+                        if hasDraft { confirmingDiscard = true } else { dismiss() }
+                    }
+                    .confirmationDialog("Discard your feedback?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+                        Button("Discard", role: .destructive) { dismiss() }
+                        Button("Keep writing", role: .cancel) {}
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Continue", action: send).disabled(!report.isSendable)
                 }
             }
         }
+        .interactiveDismissDisabled(hasDraft)
     }
 
     private var kindChips: some View {
@@ -170,7 +197,13 @@ struct FeedbackSheet: View {
     private var contextNote: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Sent with: \(versions) · \(device)")
-            Text("Continue opens a GitHub form with this filled in. Check it there and submit.")
+            if FeedbackWording.isWordBank(request.item) {
+                Text("Your entry's text isn't included. Add it above if it matters.")
+            }
+            Text("Continue opens a GitHub form with this filled in. You need a GitHub account to submit it, and reports there are public.")
+            if openFailed {
+                Text("GitHub didn't open. Your text is still here.").foregroundStyle(palette.ink)
+            }
         }
         .font(.footnote)
         .foregroundStyle(palette.muted)
@@ -178,8 +211,11 @@ struct FeedbackSheet: View {
     }
 
     private func send() {
-        openURL(IssueReportURL.report(report))
-        dismiss()
+        // The sheet stays up with the text, in case the form needs filling in again.
+        openURL(IssueReportURL.report(report)) { accepted in
+            opened = accepted
+            openFailed = !accepted
+        }
     }
 }
 
@@ -203,12 +239,29 @@ enum FeedbackWording {
         }
     }
 
-    static func placeholder(_ kind: FeedbackKind) -> String {
+    static func isWordBank(_ item: String) -> Bool {
+        item.hasPrefix("Word Bank")
+    }
+
+    /// `item` is what the page passed to `ReportProblemButton`, so the example matches it.
+    static func placeholder(_ kind: FeedbackKind, item: String) -> String {
         switch kind {
-        case .wrongData: "e.g. The polite past of 行く shows いきした. It should be いきました."
+        case .wrongData: wrongDataPlaceholder(item)
         case .bug: "e.g. The quiz closed when I turned my phone."
         case .idea: "e.g. A quiz on just the te-form."
         case .other: "Anything you'd like to tell us"
+        }
+    }
+
+    private static func wrongDataPlaceholder(_ item: String) -> String {
+        if item.hasPrefix("Verb:") {
+            "e.g. The polite past of 行く shows いきした. It should be いきました."
+        } else if item.hasPrefix("Lesson:") {
+            "e.g. The second example's translation says “was”, but it should be “will be”."
+        } else if item.hasPrefix("Counter:") {
+            "e.g. 三本 shows さんほん. It should be さんぼん."
+        } else {
+            "e.g. What you see, where you saw it, and what it should say."
         }
     }
 }

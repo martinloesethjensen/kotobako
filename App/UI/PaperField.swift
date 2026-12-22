@@ -24,6 +24,9 @@ struct PaperField: View {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(palette.muted)
+                // A caller's `lineLimit` range is for the field; without this the label
+                // would reserve the same number of lines.
+                .lineLimit(1...)
                 .accessibilityHidden(true)
             TextField(label, text: $text, prompt: Text(placeholder).foregroundStyle(palette.muted), axis: axis)
                 .font(font)

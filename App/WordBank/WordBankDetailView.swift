@@ -62,7 +62,7 @@ struct WordBankDetailView: View {
                 Button("Delete", systemImage: "trash", role: .destructive) { deleting = true }
             }
             ToolbarItem(placement: .secondaryAction) {
-                ReportProblemButton(item: "Word Bank entry")
+                ReportProblemButton(item: "Word Bank entry", kind: .bug)
             }
         }
         .sheet(isPresented: $editing) {

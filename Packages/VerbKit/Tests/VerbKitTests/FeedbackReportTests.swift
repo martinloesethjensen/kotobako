@@ -63,8 +63,25 @@ final class FeedbackReportTests: XCTestCase {
         let plain = FeedbackReport(kind: .idea, message: "More quizzes", item: "", versions: "v", device: "")
         let q = try items(IssueReportURL.report(plain))
         XCTAssertEqual(q["versions"], "v")
-        XCTAssertNil(q["item"])
+        // The form requires a screen name, and its description says to write "app".
+        XCTAssertEqual(q["item"], "app")
         XCTAssertEqual(q["title"], "[REPORT]")
         XCTAssertEqual(q["what"], "More quizzes")
+    }
+
+    func testGitHubFallbackPrefillsTheChosenKind() throws {
+        for kind in FeedbackKind.allCases {
+            let report = FeedbackReport(kind: kind, message: "m", item: "", versions: "v", device: "")
+            XCTAssertEqual(try items(IssueReportURL.report(report))["kind"], kind.issueFormOption)
+        }
+    }
+
+    /// The prefill only works while the form's dropdown lists exactly these options.
+    func testIssueFormOffersEveryKind() throws {
+        let root = (0..<5).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+        let form = try String(contentsOf: root.appendingPathComponent(".github/ISSUE_TEMPLATE/report-issue.yml"), encoding: .utf8)
+        for kind in FeedbackKind.allCases {
+            XCTAssertTrue(form.contains("- \"\(kind.issueFormOption)\""), kind.rawValue)
+        }
     }
 }

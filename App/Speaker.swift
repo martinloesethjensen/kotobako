@@ -29,10 +29,12 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     @ObservationIgnored private var currentUtterance: AVSpeechUtterance?
     @ObservationIgnored private var player: AVAudioPlayer?
     @ObservationIgnored private var playingText: String?
+    /// Text waiting for the voice list before the system voice can speak it.
+    @ObservationIgnored private var waitingText: String?
+    /// Changes whenever speech is cut off, so a late voice list doesn't speak old text.
+    @ObservationIgnored private var request = 0
 
     static let voiceDefaultsKey = "speechVoiceID"
-
-    var hasJapaneseVoice: Bool { !Self.japaneseVoices().isEmpty }
 
     /// True when recorded clips ship with the app, so audio works without a system voice.
     static let hasRecordedAudio: Bool = {
@@ -43,12 +45,20 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         Bundle.main.url(forResource: SpeechText.clipName(for: spoken), withExtension: "mp3")
     }
 
+    /// Listing voices waits on the system's speech service, which can stall for a long time,
+    /// so it never runs on the main thread. Serial, so a stalled call holds one thread only.
+    private static let voiceQueue = DispatchQueue(label: "Speaker.voices", qos: .userInitiated)
+
     /// Installed Japanese voices, best quality first. Read fresh each time so voices
     /// downloaded while the app is running show up.
-    static func japaneseVoices() -> [AVSpeechSynthesisVoice] {
-        AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language == "ja-JP" }
-            .sorted { ($0.quality.rawValue, $1.name) > ($1.quality.rawValue, $0.name) }
+    static func japaneseVoices() async -> [AVSpeechSynthesisVoice] {
+        await withCheckedContinuation { continuation in
+            voiceQueue.async {
+                continuation.resume(returning: AVSpeechSynthesisVoice.speechVoices()
+                    .filter { $0.language == "ja-JP" }
+                    .sorted { ($0.quality.rawValue, $1.name) > ($1.quality.rawValue, $0.name) })
+            }
+        }
     }
 
     static func qualityLabel(_ voice: AVSpeechSynthesisVoice) -> String {
@@ -61,8 +71,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
 
     /// The voice chosen in Settings, or the best installed one when none is chosen
     /// (or the chosen one has since been removed).
-    private func resolvedVoice() -> AVSpeechSynthesisVoice? {
-        let voices = Self.japaneseVoices()
+    private func resolvedVoice() async -> AVSpeechSynthesisVoice? {
+        let voices = await Self.japaneseVoices()
         return voices.first { $0.identifier == Self.chosenVoiceID } ?? voices.first
     }
 
@@ -82,8 +92,6 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         guard let spoken = SpeechText.spoken(text) else { return }
         // "Automatic" prefers a recorded clip; a voice picked in Settings is always used.
         let clip = Self.chosenVoiceID.isEmpty ? Self.clipURL(for: spoken) : nil
-        let voice = clip == nil ? resolvedVoice() : nil
-        guard clip != nil || voice != nil else { return }
         if !restart, isSpeaking(spoken) {
             stop()
             return
@@ -99,7 +107,18 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
             self.player = player
             playingText = spoken
             player.play()
-        } else if let voice = voice ?? resolvedVoice() {
+            return
+        }
+        waitingText = spoken
+        let current = request
+        Task {
+            let voice = await resolvedVoice()
+            guard current == request else { return }
+            waitingText = nil
+            guard let voice else {
+                deactivateSessionIfIdle()
+                return
+            }
             let utterance = AVSpeechUtterance(string: spoken)
             utterance.voice = voice
             utterance.rate = speed.rate
@@ -109,6 +128,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     }
 
     private func isSpeaking(_ spoken: String) -> Bool {
+        if waitingText == spoken { return true }
         if player?.isPlaying == true, playingText == spoken { return true }
         return synthesizer.isSpeaking && currentUtterance?.speechString == spoken
     }
@@ -120,6 +140,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
 
     /// Cuts off the previous utterance without releasing the audio session.
     private func cancelCurrent() {
+        request += 1
+        waitingText = nil
         player?.stop()
         player = nil
         playingText = nil
@@ -148,7 +170,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
 
     private func deactivateSessionIfIdle() {
         #if os(iOS)
-        guard currentUtterance == nil, player == nil, !synthesizer.isSpeaking else { return }
+        guard currentUtterance == nil, player == nil, waitingText == nil, !synthesizer.isSpeaking else { return }
         Self.sessionQueue.async {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }

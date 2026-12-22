@@ -5,8 +5,8 @@ A small site where a Japanese teacher and native-speaker friends review the app'
 
 | Path | What |
 |---|---|
-| `api/` | The API: a Rust Cloudflare Worker on `review.martinloeseth.dev/api/*`, with a D1 database |
-| `web/` | The pages: SvelteKit, prerendered to static files for Cloudflare Pages on `review.martinloeseth.dev` |
+| `api/` | The API: a Rust Cloudflare Worker on `review.kotobako.app/api/*`, with a D1 database |
+| `web/` | The pages: SvelteKit, prerendered to static files for Cloudflare Pages on `review.kotobako.app` |
 
 Everyone signs in through Cloudflare Access before reaching either. The Worker checks the Access token on every
 request and looks the person up in D1. Nothing here can change `data/`: accepted work reaches the app only
@@ -36,6 +36,13 @@ Both halves deploy themselves when main changes; CI never holds Cloudflare crede
   didn't, so every one of these builds failed and only deploys by hand reached the site.
 - **Check that a merge went live:** the merge commit's "Workers Builds: kotobatable-review-api" check is green on
   GitHub, and `npx wrangler deployments list` in `review/api` shows a new deployment.
+- **The site moved to `review.kotobako.app` (December 2026)** from `review.martinloeseth.dev`. The Worker accepts
+  changes from one address only (`SITE_ORIGIN` in `api/wrangler.toml`), so saving works on the new address and not
+  on the old one. The old address keeps its Worker route and its hostnames in the three Access applications until
+  it is retired; a redirect rule in the martinloeseth.dev zone then sends old links on. Before the Worker deploys
+  with the new route, `review.kotobako.app` must be a custom domain on the Pages project **first** (Pages can't add
+  a domain that already has an Access policy) and then a hostname on each existing Access application. Edit those
+  applications, don't recreate them: the AUD tags in the Worker's secrets stay valid only that way.
 - **Database migrations** are manual, and merging deploys the Worker within minutes. When a PR adds a file under
   `review/api/migrations/`, check its note below for the order. If the migration only adds tables or columns, run
   `npm run migrate` in `review/api` from the PR's branch before merging.
@@ -117,12 +124,12 @@ Each step says what to do and what you should see.
 2. **Sign-in methods.** Zero Trust → Settings → Authentication → Login methods:
    - **One-time PIN**: add it if it isn't there. Reviewers use it.
    - **GitHub**: add it. On GitHub, github.com/settings/developers → **OAuth Apps** → New OAuth App (not a
-     GitHub App): homepage `https://review.martinloeseth.dev`, authorization callback URL the one Cloudflare
+     GitHub App): homepage `https://review.kotobako.app`, authorization callback URL the one Cloudflare
      shows (`https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`). Generate a client secret and put
      the client ID and secret into Cloudflare only. **Test** should show your GitHub profile.
    - Make sure your GitHub account signs in with a passkey: that's what protects the admin pages.
 3. **Access application "Kotoba Table review"**: Zero Trust → Access → Applications → Add → Self-hosted.
-   Domain `review.martinloeseth.dev`, no path. Session 24 hours. Login methods: One-time PIN and GitHub.
+   Domain `review.kotobako.app`, no path. Session 24 hours. Login methods: One-time PIN and GitHub.
    Policy "Reviewers": Allow, Include → Emails → your email and each reviewer's. Copy the application's
    **AUD tag** into your password manager as `ACCESS_AUD`.
 4. **Access application "Kotoba Table review admin"**: another self-hosted application on the same domain
@@ -139,11 +146,11 @@ Each step says what to do and what you should see.
    npm run deploy
    ```
    In the dashboard, Workers → `kotobatable-review-api` → Settings → Domains & Routes: the route
-   `review.martinloeseth.dev/api/*` is there, and `workers.dev` and preview URLs are off.
+   `review.kotobako.app/api/*` is there, and `workers.dev` and preview URLs are off.
 6. **Pages** (first deploy; later ones are automatic once the project is connected to the repo), in `review/web`: `npm run build`, then
    `npx wrangler pages project create kotobatable-review --production-branch main` (once) and
    `npx wrangler pages deploy build --project-name kotobatable-review`. In the dashboard, add the custom
-   domain `review.martinloeseth.dev` to the project, and turn preview deployments off (or put
+   domain `review.kotobako.app` to the project, and turn preview deployments off (or put
    `*.kotobatable-review.pages.dev` behind an Access application that allows only you).
 7. **Make yourself the admin** (your email is typed here, never committed):
    ```bash
@@ -151,9 +158,9 @@ Each step says what to do and what you should see.
      "INSERT INTO users (email, display_name, role, active, created_at) VALUES ('<your email, lowercase>', 'Martin', 'admin', 1, datetime('now'))"
    ```
 8. **Smoke test**, in a private window:
-   - `https://review.martinloeseth.dev`: sign in with the email PIN, see "Nothing is waiting for you yet."
+   - `https://review.kotobako.app`: sign in with the email PIN, see "Nothing is waiting for you yet."
    - Click **Reviewers**: GitHub sign-in (passkey), then the reviewers list with you in it.
-   - `curl -i https://review.martinloeseth.dev/api/me` without a session: a redirect to Access, or 401/403,
+   - `curl -i https://review.kotobako.app/api/me` without a session: a redirect to Access, or 401/403,
      never 200.
 
 ## Adding and removing reviewers
@@ -411,7 +418,7 @@ stamp names the most senior reviewer who approved (owner, then teacher, then nat
 **Setting it up (once):**
 
 1. In Zero Trust, create a service token (Access → Service credentials). Keep its client id and secret.
-2. Add a third Access application for the path `review.martinloeseth.dev/api/export` with one policy: action
+2. Add a third Access application for the path `review.kotobako.app/api/export` with one policy: action
    Service Auth, include that service token. Copy its AUD tag.
 3. Give the Worker two secrets, `ACCESS_EXPORT_AUD` (that AUD tag) and `ACCESS_EXPORT_CLIENT_ID` (the token's
    client id), with `npx wrangler secret put` in `review/api`. Without them, `/api/export` answers 403. After

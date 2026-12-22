@@ -29,7 +29,7 @@ import json_preserve
 import review_export as rx
 import update_data as ud
 
-EXPORT_URL = "https://review.martinloeseth.dev/api/export"
+EXPORT_URL = "https://review.kotobako.app/api/export"
 KEYCHAIN_SERVICE = "kotobatable-review-export"
 # Written with their update_data dump function; the others keep their hand formatting.
 DUMPED = {"verbs": ud.dump_verbs, "words": ud.dump_words, "counters": ud.dump_counters}

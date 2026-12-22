@@ -11,7 +11,7 @@ use review_api::store::{NewUser, Role, SnapshotFile, Store};
 use serde_json::Value;
 
 pub const T0: &str = "2026-11-05T12:00:00Z";
-pub const SITE: &str = "https://review.martinloeseth.dev";
+pub const SITE: &str = "https://review.kotobako.app";
 pub const AIKO: &str = "aiko@example.com";
 pub const BEN: &str = "ben@example.com";
 pub const MARTIN: &str = "martin@example.com";

@@ -27,11 +27,13 @@ struct TagManagerView: View {
         NavigationStack {
             List {
                 ForEach(dialectsByRegion, id: \.region) { group in
-                    Section(group.region.name) {
+                    Section {
                         ForEach(group.tags) { tag in
                             tagRow(TagPill(tag), count: count(dialect: tag.id)) { editingDialect = tag }
                                 .swipeActions { Button("Delete", systemImage: "trash", role: .destructive) { deletingDialect = tag } }
                         }
+                    } header: {
+                        JapaneseText(group.region.name)
                     }
                     .paperRow()
                 }
@@ -109,10 +111,20 @@ struct TagManagerView: View {
     }
 }
 
+/// A tag sheet's text field with its name beside it.
+private func field(_ title: String, text: Binding<String>) -> some View {
+    LabeledContent(title) {
+        TextField(title, text: text)
+            .autocorrectionDisabled()
+            .multilineTextAlignment(.trailing)
+    }
+}
+
 /// Rename a dialect tag and change where it's spoken.
 private struct DialectTagEditSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(WordBankStore.self) private var store
+    @Environment(\.furiganaEnabled) private var furigana
     let tag: DialectTagValue
     @State private var draft: DialectTagValue
     @State private var prefecture: Prefecture?
@@ -128,20 +140,23 @@ private struct DialectTagEditSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $draft.name).autocorrectionDisabled()
-                    TextField("Romaji", text: Binding(get: { draft.romaji ?? "" }, set: { draft.romaji = $0.isEmpty ? nil : $0 }))
-                        .autocorrectionDisabled()
+                    field("Name", text: $draft.name)
+                    field("Romaji", text: Binding(get: { draft.romaji ?? "" }, set: { draft.romaji = $0.isEmpty ? nil : $0 }))
                 }
                 .paperRow()
                 Section {
                     if draft.prefectures.count > 1 {
-                        LabeledContent("Prefectures", value: draft.prefectures.map(\.name).joined(separator: "・"))
+                        LabeledContent("Prefectures") {
+                            JapaneseText(draft.prefectures.map(\.name).joined(separator: "・"))
+                        }
                     } else {
                         Picker("Prefecture", selection: $prefecture) {
                             Text("None (region only)").tag(Prefecture?.none)
                             ForEach(Region.allCases, id: \.self) { region in
-                                Section(region.name) {
-                                    ForEach(region.prefectures, id: \.self) { Text($0.name).tag(Prefecture?.some($0)) }
+                                Section(placeMenuTitle(region.name, region.kana, furigana: furigana)) {
+                                    ForEach(region.prefectures, id: \.self) {
+                                    Text(placeMenuTitle($0.name, $0.kana, furigana: furigana)).tag(Prefecture?.some($0))
+                                }
                                 }
                                 .paperRow()
                             }
@@ -149,7 +164,7 @@ private struct DialectTagEditSheet: View {
                     }
                     if prefecture == nil, draft.prefectures.count <= 1 {
                         Picker("Region", selection: $draft.region) {
-                            ForEach(Region.allCases, id: \.self) { Text($0.name).tag($0) }
+                            ForEach(Region.allCases, id: \.self) { Text(placeMenuTitle($0.name, $0.kana, furigana: furigana)).tag($0) }
                         }
                     }
                 } footer: {
@@ -159,6 +174,7 @@ private struct DialectTagEditSheet: View {
                 }
                 .paperRow()
             }
+            .paperBackground()
             .navigationTitle("Edit Tag")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -205,7 +221,7 @@ private struct CustomTagEditSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $draft.name).autocorrectionDisabled()
+                    field("Name", text: $draft.name)
                 } footer: {
                     if let error {
                         Label(FolderNameSheet.message(error), systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
@@ -223,6 +239,7 @@ private struct CustomTagEditSheet: View {
                 }
                 .paperRow()
             }
+            .paperBackground()
             .navigationTitle("Edit Tag")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

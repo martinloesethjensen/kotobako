@@ -46,7 +46,9 @@ struct VerbWidgetView: View {
         } else if isRectangular {
             VStack(alignment: .leading, spacing: 1) {
                 Text(verb.kanji ?? verb.dict).font(.headline).bold()
-                Text(verb.meaning).font(.caption).lineLimit(1)
+                // A reading over the headline would be too small here: it leads the meaning instead.
+                Text(verb.kanji != nil && FuriganaSetting.isOn() ? "\(verb.dict) · \(verb.meaning)" : verb.meaning)
+                    .font(.caption).lineLimit(1)
                 Text(verb.forms.masuPos).font(.caption)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,12 +63,13 @@ struct VerbWidgetView: View {
     /// meaning, then the type dot with its name and level.
     private func small(_ verb: Verb) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            WidgetCaption(text: "Verb of the day", color: palette.muted)
+            WidgetCaption(text: entry.caption, color: palette.muted)
             Spacer(minLength: 0)
-            WidgetRuby(text: verb.kanji ?? verb.dict, reading: verb.kanji == nil ? nil : verb.dict, size: 34,
+            WidgetRuby(text: verb.kanji ?? verb.dict, reading: verb.kanji != nil && FuriganaSetting.isOn() ? verb.dict : nil, size: 34,
                        color: palette.ink, readingColor: palette.muted)
             Spacer(minLength: 0)
-            Text(verb.meaning).font(.subheadline.weight(.semibold)).foregroundStyle(palette.ink).lineLimit(1)
+            Text(verb.meaning).font(.subheadline.weight(.semibold)).foregroundStyle(palette.ink)
+                .lineLimit(2).minimumScaleFactor(0.8)
             HStack(spacing: 5) {
                 Circle().fill(verb.type.accentColor).frame(width: 7, height: 7).accessibilityHidden(true)
                 Text(typeLine(verb)).font(.caption).foregroundStyle(palette.muted).lineLimit(1)

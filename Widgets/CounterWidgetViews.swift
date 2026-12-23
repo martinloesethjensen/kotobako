@@ -11,7 +11,10 @@ struct CounterWidgetView: View {
 
     /// The board's counter widget is ink with paper text in a light half. A dark half's ink is
     /// light, so there it stays paper like the other widgets; Clear and Tinted keep only the type.
-    private var inverted: Bool { renderingMode == .fullColor && scheme == .light }
+    private var inverted: Bool {
+        // The stored appearance too, not only the scheme: a pinned Dark doesn't reach a widget's scheme.
+        renderingMode == .fullColor && !ThemeChoice.load(from: .verbKitAppGroup).isDark(systemIsDark: scheme == .dark)
+    }
     private var face: Color { inverted ? palette.paper : palette.ink }
     private var faint: Color { inverted ? palette.paper.opacity(0.7) : palette.muted }
 
@@ -38,7 +41,8 @@ struct CounterWidgetView: View {
             VStack(alignment: .leading, spacing: 4) {
                 header(counter)
                 Spacer(minLength: 0)
-                Text(changeLine(counter)).font(.caption2).foregroundStyle(faint).lineLimit(2)
+                WidgetRubyText(units: nanUnits(changeLine(counter)), maxLines: 2)
+                    .font(.caption2).foregroundStyle(faint)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -47,8 +51,9 @@ struct CounterWidgetView: View {
     private func header(_ counter: Counter) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             WidgetCaption(text: "Counter", color: faint)
-            WidgetRuby(text: counter.counter, reading: counter.reading, size: 38, color: face, readingColor: faint)
-            Text(counter.meaning).font(.subheadline.weight(.semibold)).foregroundStyle(face).lineLimit(2)
+            WidgetRuby(text: counter.counter, reading: FuriganaSetting.isOn() ? counter.reading : nil, size: 38, color: face, readingColor: faint)
+            Text(counter.meaning).font(.subheadline.weight(.semibold)).foregroundStyle(face)
+                .lineLimit(3).minimumScaleFactor(0.8)
         }
     }
 
@@ -57,6 +62,11 @@ struct CounterWidgetView: View {
         let changed = CounterNumber.allCases.filter(counter.isChanged).map { $0 == .what ? "何" : $0.key }
         if !changed.isEmpty { return "Changes at " + changed.joined(separator: " · ") }
         return counter.sound == "irregular" ? "Irregular: learn each reading" : "No sound changes"
+    }
+
+    /// The line with なん over its 何.
+    private func nanUnits(_ line: String) -> [TextUnit] {
+        FuriganaDictionary(readings: FuriganaSetting.isOn() ? ["何": "なん"] : [:]).units(for: line)
     }
 
     private func grid(_ counter: Counter) -> some View {

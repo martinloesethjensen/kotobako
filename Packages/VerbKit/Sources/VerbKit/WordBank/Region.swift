@@ -16,6 +16,19 @@ public enum Region: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    public var kana: String {
+        switch self {
+        case .hokkaido: return "ほっかいどう"
+        case .tohoku: return "とうほく"
+        case .kanto: return "かんとう"
+        case .chubu: return "ちゅうぶ"
+        case .kansai: return "かんさい"
+        case .chugoku: return "ちゅうごく"
+        case .shikoku: return "しこく"
+        case .kyushuOkinawa: return "きゅうしゅう・おきなわ"
+        }
+    }
+
     public var romaji: String {
         switch self {
         case .hokkaido: return "Hokkaido"

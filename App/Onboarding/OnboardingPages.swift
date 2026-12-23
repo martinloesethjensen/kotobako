@@ -42,7 +42,14 @@ struct OnboardingHeading: View {
 /// Page 2: the levels studied. The last picked level cannot be unpicked.
 struct LevelsPage: View {
     @Binding var choices: OnboardingChoices
+    let datasets: [Set<JLPTLevel>]
     @Environment(\.palette) private var palette
+
+    /// The levels with verbs or grammar, as Settings lists them; all of them before any data is in.
+    private var levels: [JLPTLevel] {
+        let present = datasets.reduce(into: Set<JLPTLevel>()) { $0.formUnion($1) }
+        return present.isEmpty ? JLPTLevel.allCases : present.sorted()
+    }
 
     private func hint(_ level: JLPTLevel) -> String {
         switch level {
@@ -59,7 +66,7 @@ struct LevelsPage: View {
             OnboardingHeading(title: "Which levels are you studying?",
                               detail: "Lists, quizzes and widgets show only these. Search still finds everything.")
             VStack(spacing: 10) {
-                ForEach(JLPTLevel.allCases, id: \.self) { level in
+                ForEach(levels, id: \.self) { level in
                     let picked = choices.levels.contains(level)
                     OnboardingOption(isSelected: picked, action: { choices.toggle(level) }) {
                         HStack(spacing: 12) {

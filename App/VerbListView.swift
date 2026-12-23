@@ -198,7 +198,7 @@ struct VerbListView: View {
             #endif
         }
         .paperBackground()
-        .motifTitle("早見表")
+        .motifTitle("早見表", units: [TextUnit(text: "早見表", reading: "はやみひょう")])
         .navigationSubtitle(filterSummary)
         .sheet(isPresented: $showGuide) { VerbGuideSheet() }
         .formLookupSheet($formLookupRequest)

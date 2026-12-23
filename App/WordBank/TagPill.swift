@@ -52,7 +52,7 @@ struct TagPill: View {
             if !isDialect {
                 Circle().fill(color).frame(width: 6, height: 6).accessibilityHidden(true)
             }
-            Text(text).font(.caption.weight(.medium)).foregroundStyle(palette.ink).lineLimit(1)
+            JapaneseText(text).font(.caption.weight(.medium)).foregroundStyle(palette.ink).lineLimit(1)
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 3)

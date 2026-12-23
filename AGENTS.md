@@ -29,7 +29,7 @@ committed**. Never edit it; edit `project.yml` and run `make project`.
 3. **Platform code:** one shared source tree for iOS and macOS. Use `#if os(iOS)` / `#if os(macOS)`
    only where APIs genuinely differ; do not fork whole screens.
 4. **Widget sources are explicit.** The widget target compiles `Widgets/**` plus only
-   `App/VerbColors.swift`, `App/Theme/ThemePalette.swift` and `App/Theme/ThemePalettes.swift`
+   `App/VerbColors.swift`, `App/RubyFlowLayout.swift`, `App/Theme/ThemePalette.swift` and `App/Theme/ThemePalettes.swift`
    (listed in `project.yml`). If a widget needs another App file, add it to
    the widget target's `sources` and run `make check-project`.
 5. **Stores are injected, not global.** `KotobakoApp` creates the `@MainActor @Observable`
@@ -114,7 +114,9 @@ Run `make` for the full list. Common ones:
 | `LevelSettings` + `Leveled` | Hidden-JLPT-level filtering, summaries and visibility checks; `LevelSettings.studying(_:amongEach:)` for "levels I study" without emptying a dataset |
 | `OnboardingProgress` | Show-once gate for the first-run flow, with an existing-install skip (`begin` before the stores install data, `finish`) |
 | `OnboardingChoices` | The first-run flow's picks (levels, furigana, theme) and how they are written |
-| `FuriganaSetting.defaultsKey` | The "Show furigana" App Group key |
+| `FuriganaSetting.defaultsKey`, `isOn(in:)` | The "Show furigana" App Group key and its stored value |
+| `FuriganaDictionary.filling(_:)` | Readings for keys the dictionary lacks (`merging(_:)` overrides instead); a key of digits plus kanji (4人) is read as one word |
+| `DialectCatalogue.furiganaReadings`, `DialectRecord.placeLine` | Readings for dialect, prefecture and region names (`RootView` fills them in); a dialect's "romaji · prefecture · region" line |
 | `SpeechText.spoken/clipName` | Clean text for TTS and the recorded-clip filename contract |
 | `DataVersion.isOlder(_:than:)` | Reject replayed/older manifests |
 | `Route`, `Route+URL`, `QuizLink` | Navigation and deep links (`kotobako://`); `QuizLink.weakSpots` is `kotobako://quiz/weak` |
@@ -154,7 +156,7 @@ Run `make` for the full list. Common ones:
 | `ThemeStamp` | A theme half's results stamp (quiz score card) |
 | `CoverView`, `BookCover` (VerbKit) | The 122 pt Kotobako cover for a theme half, drawn like the launch image and icons; `BookCover` holds its layout and per-theme colours |
 | `\.themeHalf` / `ThemeHalf` | The theme half showing (seasonal override included), set by `themedRoot()` |
-| `ThemeMotif`, `TitleMotifView`, `motifTitle(_:showsMotif:)` | The half's title motif beside a tab root's large title (iOS); use instead of `.navigationTitle` on a large-title tab root |
+| `ThemeMotif`, `TitleMotifView`, `motifTitle(_:units:showsMotif:)` | The half's title motif beside a tab root's large title (iOS); use instead of `.navigationTitle` on a large-title tab root |
 | `AppIconSwitcher` | Applies an `IconChange` (iOS); `QuizScoreCard` draws the half's stamp around the score |
 | `LaunchHandoff` | iOS first frame: copies the launch screen, fades in the theme's paper and cover, then fades to content (skipped with Reduce Motion) |
 | `VerbSubPageHeader`, `verbSubPage(title:)` | A verb sub-page's header (verb, title, optional headline form) and its paper/title chrome |
@@ -182,6 +184,7 @@ Run `make` for the full list. Common ones:
 | `SectionHeader(_:systemImage:trailing:)` | Detail-page section heading, with an optional trailing hint or button |
 | `TagPill` | Paper tag capsule: ink text on `card`, map-pin glyph and ink outline for a dialect tag, number sign, `rule` outline and a colour dot for a custom one |
 | `PaperField`, `PaperFieldSection`, `PaperDivider` | Labelled fields in a paper card, for editors |
+| `placeMenuTitle(_:_:furigana:)` | A prefecture or region in a system menu, which can't draw furigana: the reading in brackets |
 | `RecentTags` | The Word Bank's recently used tag ids (this device, `wordBank.recentTags`), shared by the tag picker and the editor |
 | `EntrySuggestionCard` | The Word Bank editor's on-device suggestion: one dashed card with Use all and Dismiss (`EntrySuggestionModel.dismiss()`) |
 | `QuizChoiceButton` | Shared answer button (colors, shapes, correct/wrong states) |
@@ -260,7 +263,7 @@ formatter, App Group defaults helper, date formatter or widget theme.
   `userDefaults.verbKitAppGroup` (not a new `UserDefaults(suiteName:)`) inside VerbKit.
 - VerbKit deliberately has no SwiftUI dependency. Shared SwiftUI components live in `App/UI/` and
   are visible to the app only; the widget target still gets just `Widgets/**` plus
-  `App/VerbColors.swift` and the two palette files.
+  `App/VerbColors.swift`, `App/RubyFlowLayout.swift` and the two palette files.
 - A colour a widget needs must live in `App/Theme/ThemePalette*.swift` (or `VerbColors.swift`);
   widgets get the palette through `widgetThemed(date:)`, not `themedRoot()`.
 - The app and widgets rely on the App Group container at runtime; a signing/team misconfiguration

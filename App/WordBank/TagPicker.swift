@@ -113,7 +113,7 @@ struct TagPicker: View {
         }
         if used.isEmpty, ideas.isEmpty, !applying || (appliedDialects.isEmpty && appliedCustom.isEmpty) {
             Section {
-                Text("Type a dialect (kuma, osaka, 大阪弁) or any tag you like.")
+                JapaneseText("Type a dialect (kuma, osaka, 大阪弁) or any tag you like.")
                     .font(.footnote).foregroundStyle(palette.muted)
             }
             .paperRow()
@@ -174,11 +174,11 @@ struct TagPicker: View {
                     case .existingDialect(let tag): TagPill(tag)
                     case .existingCustom(let tag): TagPill(tag)
                     case .dialect(let record):
-                        Text(record.name).font(.body.weight(.semibold))
-                        Text(subtitle(record)).font(.caption).foregroundStyle(palette.muted)
+                        JapaneseText(record.name).font(.body.weight(.semibold))
+                        JapaneseText(record.placeLine).font(.caption).foregroundStyle(palette.muted)
                     case .prefecture(let prefecture):
-                        Text(prefecture.name).font(.body.weight(.semibold))
-                        Text("Prefecture tag · \(prefecture.region.name)").font(.caption).foregroundStyle(palette.muted)
+                        JapaneseText(prefecture.name).font(.body.weight(.semibold))
+                        JapaneseText("Prefecture tag · \(prefecture.region.name)").font(.caption).foregroundStyle(palette.muted)
                     case .customIdea(let name, let color): TagPill(name, color: color.color, systemImage: "number")
                     case .createCustom(let name): Text("Tag “\(name)”").font(.body)
                     case .createDialect(let name, _): Text("Dialect tag “\(name)”…").font(.body)
@@ -198,11 +198,6 @@ struct TagPicker: View {
         case .existingDialect, .existingCustom: true
         default: false
         }
-    }
-
-    private func subtitle(_ record: DialectRecord) -> String {
-        let places = record.prefectures.count > 2 ? record.region.name : record.prefectures.map(\.name).joined(separator: "・")
-        return "\(record.romaji) · \(places) · \(record.region.name)"
     }
 
     // MARK: - Actions

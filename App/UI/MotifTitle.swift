@@ -1,17 +1,21 @@
 import SwiftUI
+import VerbKit
 
 extension View {
     /// A tab root's navigation title with the theme's motif beside the large title (iOS, where the
     /// screen has a large title). The bar still draws the screen's `navigationSubtitle` under it,
     /// and the inline title once the large title collapses. `showsMotif` false gives a plain title
     /// (a Word Bank folder below the root). Mac: title only.
-    func motifTitle(_ title: String, showsMotif: Bool = true) -> some View {
-        modifier(MotifTitle(title: title, showsMotif: showsMotif))
+    /// `units` give a Japanese title its own readings: the bar doesn't redraw it when the furigana
+    /// dictionary arrives.
+    func motifTitle(_ title: String, units: [TextUnit]? = nil, showsMotif: Bool = true) -> some View {
+        modifier(MotifTitle(title: title, units: units, showsMotif: showsMotif))
     }
 }
 
 private struct MotifTitle: ViewModifier {
     let title: String
+    let units: [TextUnit]?
     let showsMotif: Bool
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -27,7 +31,7 @@ private struct MotifTitle: ViewModifier {
                         // toolbar's buttons cover it once a subtitle lifts the large title.
                         HStack(alignment: .lastTextBaseline, spacing: 10) {
                             // 早見表 is Japanese: furigana when it is on.
-                            JapaneseText(title)
+                            JapaneseText(units: units ?? [TextUnit(text: title)])
                                 .font(.largeTitle.bold())
                                 .foregroundStyle(palette.ink)
                                 .lineLimit(1)

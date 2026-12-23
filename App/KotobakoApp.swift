@@ -22,6 +22,7 @@ struct KotobakoApp: App {
     @State private var wordBankTransfer: WordBankTransferHub
     @State private var courseStore = CourseStore(defaults: .appGroup)
     @AppStorage(LevelSettings.defaultsKey, store: .appGroup) private var hiddenLevelsRaw = ""
+    @AppStorage(FuriganaSetting.defaultsKey, store: .appGroup) private var showFurigana = true
 
     /// Whether this launch shows the first-run flow (a new install that has not finished it).
     private let firstRun: Bool
@@ -102,6 +103,8 @@ struct KotobakoApp: App {
         catalogue.installBundled()
         // Courses show in the picker at once; their sync waits its turn in the enhancement chain.
         catalogue.loadCached()
+        // Counter links that launch the app open at once, too.
+        counters.loadCached()
         // Settings' Refresh data: same order as launch, verbs (and grammar) first.
         status.refreshHandler = {
             await verbs.refresh()
@@ -156,7 +159,10 @@ struct KotobakoApp: App {
                 .onChange(of: verbStore.grammarPoints) {
                     WidgetCenter.shared.reloadAllTimelines()
                 }
-                .onChange(of: countersStore.counters) {
+                .onChange(of: countersStore.counters, initial: true) {
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
+                .onChange(of: showFurigana) {
                     WidgetCenter.shared.reloadAllTimelines()
                 }
                 .onChange(of: hiddenLevelsRaw) {

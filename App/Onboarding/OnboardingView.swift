@@ -65,7 +65,7 @@ struct OnboardingView: View {
     private var page: some View {
         switch step {
         case .welcome: WelcomePage()
-        case .levels: LevelsPage(choices: $choices)
+        case .levels: LevelsPage(choices: $choices, datasets: datasets)
         case .furigana: FuriganaPage(choices: $choices)
         case .theme: ThemePage(choices: $choices)
         case .firstVerb:

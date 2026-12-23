@@ -27,7 +27,7 @@ struct GrammarWidgetView: View {
     }
 
     @ViewBuilder private var empty: some View {
-        WidgetEmptyState(message: "Open Kotobako to load verbs", isHome: isHome, isInline: isInline)
+        WidgetEmptyState(message: "Open Kotobako to load lessons", isHome: isHome, isInline: isInline)
     }
 
     private var isHome: Bool { family == .systemSmall || family == .systemMedium }
@@ -60,27 +60,31 @@ struct GrammarWidgetView: View {
         if family == .systemMedium {
             VStack(alignment: .leading, spacing: 3) {
                 header(point)
-                Text(point.title).font(.widgetHeadword(24)).foregroundStyle(palette.ink).lineLimit(1).minimumScaleFactor(0.6)
+                WidgetRubyTitle(units: entry.titleUnits, sizes: [24, 20, 17]) { .widgetHeadword($0) }
+                    .foregroundStyle(palette.ink)
                 if let first = point.usages.first?.examples.first {
                     // The example with furigana, the pattern underlined, as the lesson's example card.
                     WidgetRubyLine(units: entry.exampleUnits.isEmpty ? [TextUnit(text: first.jp)] : entry.exampleUnits,
                                    sizes: [17, 15, 13], color: palette.ink, readingColor: palette.muted)
                     Text(first.en).font(.caption).foregroundStyle(palette.muted).lineLimit(1).minimumScaleFactor(0.8)
-                    Text(point.shortSummary).font(.caption2).foregroundStyle(palette.muted).lineLimit(2).minimumScaleFactor(0.85)
+                    WidgetRubyText(units: entry.summaryUnits, maxLines: 2)
+                        .font(.caption2).foregroundStyle(palette.muted)
                         .frame(maxHeight: .infinity, alignment: .bottomLeading)
                 } else {
-                    Text(point.shortSummary).font(.caption).foregroundStyle(palette.ink).lineLimit(3)
+                    WidgetRubyText(units: entry.summaryUnits, maxLines: 3)
+                        .font(.caption).foregroundStyle(palette.ink)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else if isRectangular {
             VStack(alignment: .leading, spacing: 1) {
-                Text(point.title).font(.headline).bold().lineLimit(1)
-                Text(point.shortSummary).font(.caption).lineLimit(1)
+                WidgetRubyTitle(units: entry.titleUnits, sizes: [17, 15, 13]) { .system(size: $0, weight: .bold) }
+                WidgetRubyText(units: entry.summaryUnits, maxLines: 3).font(.caption2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } else if isInline {
-            Text(point.title)
+            Text(entry.titleUnits.contains { $0.reading != nil }
+                ? "\(point.title)（\(entry.titleUnits.map { $0.reading ?? $0.text }.joined())）" : point.title)
         } else {
             small(point)
         }
@@ -89,12 +93,10 @@ struct GrammarWidgetView: View {
     private func small(_ point: GrammarPoint) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             header(point)
-            Text(point.title)
-                .font(.widgetHeadword(22))
-                .minimumScaleFactor(0.5)
-                .lineLimit(1)
+            WidgetRubyTitle(units: entry.titleUnits, sizes: [22, 18, 15]) { .widgetHeadword($0) }
                 .foregroundStyle(palette.ink)
-            Text(point.shortSummary).font(.caption).foregroundStyle(palette.ink).lineLimit(4)
+            WidgetRubyText(units: entry.summaryUnits, maxLines: 4)
+                .font(.caption).foregroundStyle(palette.ink)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -111,7 +113,8 @@ extension GrammarPoint {
 }
 
 #if DEBUG
-private let sampleEntry = GrammarEntry(date: .now, point: .sample, exampleUnits: [TextUnit(text: "どうしたんですか。")])
+private let sampleEntry = GrammarEntry(date: .now, point: .sample, exampleUnits: [TextUnit(text: "どうしたんですか。")],
+                                       titleUnits: [TextUnit(text: "〜んです")])
 
 #Preview("Small", as: .systemSmall) {
     GrammarRuleWidget()

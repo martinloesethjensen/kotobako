@@ -17,6 +17,7 @@ struct VerbEntry: TimelineEntry {
     let date: Date
     /// nil while the app has not downloaded any verbs yet.
     let verb: Verb?
+    var caption = "Verb of the day"
 }
 
 struct VerbProvider: AppIntentTimelineProvider {
@@ -25,12 +26,12 @@ struct VerbProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: VerbWidgetIntent, in context: Context) async -> VerbEntry {
-        VerbEntry(date: .now, verb: await choose(for: configuration, at: .now))
+        VerbEntry(date: .now, verb: await choose(for: configuration, at: .now), caption: caption(for: configuration))
     }
 
     func timeline(for configuration: VerbWidgetIntent, in context: Context) async -> Timeline<VerbEntry> {
         let now = Date()
-        let entry = VerbEntry(date: now, verb: await choose(for: configuration, at: now))
+        let entry = VerbEntry(date: now, verb: await choose(for: configuration, at: now), caption: caption(for: configuration))
         let calendar = Calendar.current
         switch configuration.mode {
         case .verbOfTheDay:
@@ -43,6 +44,15 @@ struct VerbProvider: AppIntentTimelineProvider {
             return Timeline(entries: [entry], policy: .after(now.addingTimeInterval(3 * 3600)))
         case .pick:
             return Timeline(entries: [entry], policy: .never)
+        }
+    }
+
+    private func caption(for configuration: VerbWidgetIntent) -> String {
+        switch configuration.mode {
+        case .verbOfTheDay: "Verb of the day"
+        case .random: "Random verb"
+        // Nothing picked yet shows the verb of the day.
+        case .pick: configuration.verb == nil ? "Verb of the day" : "Verb"
         }
     }
 

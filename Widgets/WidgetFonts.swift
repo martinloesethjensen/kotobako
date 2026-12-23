@@ -84,6 +84,53 @@ struct WidgetRubyLine: View {
     }
 }
 
+/// Text that wraps, with furigana: the app's `RubyFlowLayout` without its emphasis styles. Style
+/// it like a `Text`; without readings it is one.
+struct WidgetRubyText: View {
+    let units: [TextUnit]
+    /// nil for no limit (measuring a title's one-line width).
+    let maxLines: Int?
+
+    var body: some View {
+        if units.contains(where: { $0.reading != nil }) {
+            RubyFlowLayout(glue: units.map(\.glueToPrevious), alignment: .leading, maxLines: maxLines) {
+                ForEach(units.indices, id: \.self) { index in
+                    if let reading = units[index].reading {
+                        RubyPairLayout {
+                            Text(reading).lineLimit(1).fixedSize().scaleEffect(RubyPairLayout.scale)
+                            Text(units[index].text).lineLimit(1).fixedSize()
+                        }
+                    } else {
+                        Text(units[index].text).lineLimit(1).fixedSize()
+                    }
+                }
+            }
+            .clipped()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(units.map(\.text).joined())
+        } else {
+            Text(units.map(\.text).joined()).lineLimit(maxLines).minimumScaleFactor(0.6)
+        }
+    }
+}
+
+/// A title that is never silently cut: the first of `sizes` at which it fits on one line, else
+/// wrapped over up to three lines at the last.
+struct WidgetRubyTitle: View {
+    let units: [TextUnit]
+    let sizes: [CGFloat]
+    let font: (CGFloat) -> Font
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach(sizes, id: \.self) { size in
+                WidgetRubyText(units: units, maxLines: nil).font(font(size)).fixedSize()
+            }
+            WidgetRubyText(units: units, maxLines: 3).font(font(sizes.last ?? 13))
+        }
+    }
+}
+
 /// A widget caption: VERB OF THE DAY, COUNTER, GRAMMAR.
 struct WidgetCaption: View {
     let text: String

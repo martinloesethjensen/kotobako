@@ -66,6 +66,15 @@ final class CountersStoreTests: XCTestCase {
         XCTAssertEqual(try persisting.loadCounters()?.counters.count, 1)
     }
 
+    /// A widget's counter link can launch the app: the counters must be there before any sync.
+    func testLoadCachedPublishesTheCacheWithoutStarting() throws {
+        let persisting = try persisting()
+        try persisting.replaceCounters(with: SwiftDataCountersPersistingTests.file(ids: ["cached"]))
+        let store = makeStore(fetcher: offline(), persisting: persisting)
+        store.loadCached()
+        XCTAssertEqual(store.counters.map(\.id), ["cached"])
+    }
+
     func testTheCachedCopyLoadsBeforeSyncAndWithoutNetwork() async throws {
         let persisting = try persisting()
         try persisting.replaceCounters(with: SwiftDataCountersPersistingTests.file(ids: ["cached"]))

@@ -1,6 +1,11 @@
 import SwiftUI
 import VerbKit
 
+/// A place name in a system menu, which can't draw furigana: the reading follows in brackets.
+func placeMenuTitle(_ name: String, _ kana: String, furigana: Bool) -> String {
+    furigana ? "\(name)（\(kana)）" : name
+}
+
 /// What the new-dialect-tag sheet starts from: the text typed in the tag field, and a
 /// prefecture when that text named one.
 struct NewDialectRequest: Identifiable {
@@ -14,6 +19,7 @@ struct NewDialectRequest: Identifiable {
 struct NewDialectTagSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(WordBankStore.self) private var store
+    @Environment(\.furiganaEnabled) private var furigana
     let request: NewDialectRequest
     let onCreated: (DialectTagValue) -> Void
     @State private var name = ""
@@ -26,7 +32,7 @@ struct NewDialectTagSheet: View {
         NavigationStack {
             Form {
                 Section("Name") {
-                    TextField("Name (熊本弁)", text: $name)
+                    TextField("Name (くまもとべん)", text: $name)
                         .autocorrectionDisabled()
                     TextField("Romaji (Kumamoto-ben)", text: $romaji)
                         .autocorrectionDisabled()
@@ -39,15 +45,17 @@ struct NewDialectTagSheet: View {
                     Picker("Prefecture", selection: $prefecture) {
                         Text("None (region only)").tag(Prefecture?.none)
                         ForEach(Region.allCases, id: \.self) { region in
-                            Section(region.name) {
-                                ForEach(region.prefectures, id: \.self) { Text($0.name).tag(Prefecture?.some($0)) }
+                            Section(placeMenuTitle(region.name, region.kana, furigana: furigana)) {
+                                ForEach(region.prefectures, id: \.self) {
+                                    Text(placeMenuTitle($0.name, $0.kana, furigana: furigana)).tag(Prefecture?.some($0))
+                                }
                             }
                             .paperRow()
                         }
                     }
                     if prefecture == nil {
                         Picker("Region", selection: $region) {
-                            ForEach(Region.allCases, id: \.self) { Text($0.name).tag($0) }
+                            ForEach(Region.allCases, id: \.self) { Text(placeMenuTitle($0.name, $0.kana, furigana: furigana)).tag($0) }
                         }
                     }
                 } footer: {

@@ -30,6 +30,11 @@ public struct FuriganaDictionary: Equatable, Sendable {
         extra.isEmpty ? self : FuriganaDictionary(readings: readings.merging(extra) { _, new in new })
     }
 
+    /// This dictionary with the keys it lacks taken from `extra`: the entry here wins.
+    public func filling(_ extra: [String: String]) -> FuriganaDictionary {
+        FuriganaDictionary(readings: readings.merging(extra) { current, _ in current })
+    }
+
     // MARK: character classes
 
     /// CJK ideographs plus the iteration mark 々.
@@ -97,6 +102,9 @@ public struct FuriganaDictionary: Equatable, Sendable {
                     units.append(TextUnit(text: String(c)))
                     i += 1
                 }
+            } else if let match = countedMatch(in: chars, at: i) {
+                units.append(TextUnit(text: String(chars[i..<(i + match.length)]), reading: match.reading))
+                i += match.length
             } else if Self.isClosing(c) && !units.isEmpty {
                 units.append(TextUnit(text: String(c), glueToPrevious: true))
                 i += 1
@@ -141,6 +149,21 @@ public struct FuriganaDictionary: Equatable, Sendable {
             }
         }
         return result
+    }
+
+    /// Digits and the kanji after them as one word, when the dictionary has that key: 4人 is よにん,
+    /// not 4 + ひと. Only counter pages add such keys.
+    private func countedMatch(in chars: [Character], at start: Int) -> (length: Int, reading: String)? {
+        func isDigit(_ c: Character) -> Bool { c.isASCII && c.isNumber }
+        guard isDigit(chars[start]), start == 0 || !isDigit(chars[start - 1]) else { return nil }
+        var digitsEnd = start
+        while digitsEnd < chars.count, isDigit(chars[digitsEnd]) { digitsEnd += 1 }
+        var end = digitsEnd
+        while end < chars.count, Self.isKanji(chars[end]) { end += 1 }
+        for candidate in stride(from: end, to: digitsEnd, by: -1) {
+            if let reading = readings[String(chars[start..<candidate])] { return (candidate - start, reading) }
+        }
+        return nil
     }
 
     private func longestMatch(in chars: [Character], at start: Int) -> (kanjiLength: Int, reading: String)? {

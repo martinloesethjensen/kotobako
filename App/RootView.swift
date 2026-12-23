@@ -31,6 +31,8 @@ struct RootView: View {
     }
     /// "What form is this?" (#110): its index is built here once the verbs are in, not per lookup.
     @State private var formLookup = FormLookupStore()
+    /// The furigana dictionary with dialect and place names filled in.
+    @State private var furigana: FuriganaDictionary?
     @State private var selection: Verb?
     /// The verb the Examples sheet shows. Its own state, not `selection`, so a link that selects
     /// another verb can't swap the sheet's content while it closes (#12).
@@ -244,7 +246,10 @@ struct RootView: View {
         // Outside the sheets above, so the pages in them can close them.
         .environment(\.openFromSheet, OpenRouteAction { open($0.url) })
         .environment(\.furiganaEnabled, showFurigana)
-        .environment(\.furiganaDictionary, furiganaStore.dictionary)
+        .onChange(of: furiganaStore.dictionary, initial: true) {
+            furigana = furiganaStore.dictionary?.filling(DialectCatalogue.furiganaReadings)
+        }
+        .environment(\.furiganaDictionary, furigana)
         #if os(iOS)
         .overlay {
             if showsLaunchHandoff {

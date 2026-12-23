@@ -341,10 +341,18 @@ struct WordBankListView: View {
             }
         } else {
             ForEach(groups(of: found.map(\.entry))) { group in
-                Section(group.title ?? "") {
-                    ForEach(group.entries) { entryRow($0) }
-                }
+                entrySection(group.title, group.entries)
             }
+        }
+    }
+
+    /// A group of entries; a dialect's name as its title gets furigana.
+    @ViewBuilder
+    private func entrySection(_ title: String?, _ entries: [WordBankEntryValue]) -> some View {
+        Section {
+            ForEach(entries) { entryRow($0) }
+        } header: {
+            if let title { JapaneseText(title) }
         }
     }
 
@@ -372,9 +380,7 @@ struct WordBankListView: View {
             let top = topTags
             if place != nil { tagChips(top) }
             ForEach(groups(of: shownEntries(top))) { group in
-                Section(group.title ?? (subfolders.isEmpty && place != nil ? "" : "Entries")) {
-                    ForEach(group.entries) { entryRow($0) }
-                }
+                entrySection(group.title ?? (subfolders.isEmpty && place != nil ? nil : "Entries"), group.entries)
             }
         }
     }

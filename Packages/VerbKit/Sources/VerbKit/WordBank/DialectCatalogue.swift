@@ -15,6 +15,12 @@ public struct DialectRecord: Codable, Hashable, Identifiable, Sendable {
     /// Every prefecture it is spoken in; several for 関西弁 or 東北弁.
     public var prefectures: [Prefecture]
     public var region: Region
+
+    /// Kumamoto-ben · 熊本県 · 九州・沖縄, without naming the region twice.
+    public var placeLine: String {
+        let places = prefectures.count > 2 ? region.name : prefectures.map(\.name).joined(separator: "・")
+        return ([romaji, places] + (places == region.name ? [] : [region.name])).joined(separator: " · ")
+    }
 }
 
 /// The bundled `dialects.json`: at least one dialect per prefecture, plus the
@@ -45,6 +51,20 @@ public struct DialectCatalogue: Sendable {
             fatalError("VerbKit's bundled dialects.json is missing or malformed")
         }
         return catalogue
+    }()
+
+    /// Readings for every dialect, prefecture and region name, which the furigana dictionary
+    /// mostly lacks.
+    public static let furiganaReadings: [String: String] = {
+        let names = bundled.dialects.map { ($0.name, $0.kana) }
+            + Prefecture.allCases.map { ($0.name, $0.kana) }
+            + Region.allCases.flatMap { region in
+                zip(region.name.split(separator: "・"), region.kana.split(separator: "・"))
+                    .map { (String($0), String($1)) }
+            }
+        var result: [String: String] = [:]
+        for (name, kana) in names { result[name] = kana }
+        return result
     }()
 
     /// Dialects spoken in `prefecture`, in catalogue order.

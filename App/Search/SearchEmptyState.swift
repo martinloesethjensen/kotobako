@@ -24,13 +24,17 @@ struct SearchScopeChips: View {
     }
 }
 
-/// Before typing: the title, the scope chips, recent searches and how a query can be typed.
+/// Before typing: the title, the scope chips, the way to the kanji list, recent searches and how a query can be typed.
 struct SearchEmptyState: View {
     @Binding var scope: SearchScope
     let recents: [String]
     let onPick: (String) -> Void
+    let onBrowseKanji: () -> Void
     let onClear: () -> Void
 
+    @Environment(KanjiStore.self) private var kanjiStore: KanjiStore?
+    @Environment(FuriganaStore.self) private var furigana
+    @AppStorage(FavouriteKanji.defaultsKey, store: .appGroup) private var favouritesRaw = ""
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -51,10 +55,57 @@ struct SearchEmptyState: View {
 
                 SearchScopeChips(scope: $scope)
 
+                kanjiSection
                 if !recents.isEmpty { recentSection }
                 anyWaySection
             }
             .padding(.vertical, 12)
+        }
+    }
+
+    /// The way to the kanji list, with six kanji to show what it is: favourites first, then everyday ones.
+    @ViewBuilder
+    private var kanjiSection: some View {
+        if let all = kanjiStore?.searchIndex?.entries, !all.isEmpty {
+            let favourites = FavouriteKanji(rawValue: favouritesRaw).characters.sorted()
+            let shown = Array(KanjiExtraction.kanji(in: [String(favourites), "食飲見出会行"]).prefix(6))
+            VStack(alignment: .leading, spacing: 8) {
+                SectionHeader("Kanji")
+                Button(action: onBrowseKanji) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Browse all kanji")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(palette.ink)
+                                Text(SearchDisplay.kanjiLine(inApp: furigana.dictionary?.kanji.count ?? 0, all: all.count))
+                                    .font(.subheadline)
+                                    .foregroundStyle(palette.muted)
+                            }
+                            Spacer(minLength: 8)
+                            RowChevron()
+                        }
+                        HStack(spacing: 6) {
+                            ForEach(shown, id: \.self) { character in
+                                Text(String(character))
+                                    .font(.headword(.title2))
+                                    .foregroundStyle(palette.ink)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.5)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 6)
+                                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(palette.rule, lineWidth: 1))
+                            }
+                        }
+                        .accessibilityHidden(true)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .paperCard(cornerRadius: 14)
+                    .contentShape(RoundedRectangle(cornerRadius: 14))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 16)
         }
     }
 

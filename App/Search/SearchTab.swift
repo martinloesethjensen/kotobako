@@ -3,7 +3,8 @@ import VerbKit
 
 /// The Search tab: one field over verbs, grammar, kanji, counters and the Word Bank (`GlobalSearch`),
 /// with scope chips, recent searches and, when the level setting hides matches, a row to show them for
-/// this search. Results open in their own tab; a kanji opens its stroke-order sheet here.
+/// this search. Results open in their own tab; a kanji opens its page here. Before
+/// typing it also leads to the kanji list.
 struct SearchTab: View {
     let openWordBankEntry: (UUID) -> Void
 
@@ -23,7 +24,7 @@ struct SearchTab: View {
     @State private var levelScope: LevelScope = .mine
     /// The last finished search. It stays on screen while the next one runs, so typing doesn't flash.
     @State private var shown: ShownResults?
-    @State private var kanjiRequest: KanjiSheetRequest?
+    @State private var path: [KanjiPlace] = []
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var recents: RecentSearches { RecentSearches(rawValue: recentsRaw) }
@@ -44,7 +45,7 @@ struct SearchTab: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .paperBackground()
@@ -54,14 +55,20 @@ struct SearchTab: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar(removing: .title)
                 #endif
+                // On the root, not the stack, so the field stays off the kanji pages.
+                .searchable(text: $query, prompt: "Search everything")
+                .onSubmit(of: .search) { record() }
+                .navigationDestination(for: KanjiPlace.self) { place in
+                    switch place {
+                    case .list: KanjiListView { path.append(.page($0)) }
+                    case let .page(character): KanjiPageView(character: character)
+                    }
+                }
         }
-        .searchable(text: $query, prompt: "Search everything")
-        .onSubmit(of: .search) { record() }
         .onChange(of: GlobalSearch.isSearchable(trimmed)) { _, searchable in
             if !searchable { levelScope = .mine }
         }
         .task(id: request) { await search(request) }
-        .kanjiSheet($kanjiRequest)
     }
 
     /// Runs `request` off the main actor after a short pause, so a burst of typing searches once. A newer
@@ -100,6 +107,7 @@ struct SearchTab: View {
                 scope: $scope,
                 recents: recents.items.map(\.text),
                 onPick: { query = $0 },
+                onBrowseKanji: { path.append(.list) },
                 onClear: { updateRecents { $0.clear() } }
             )
         } else if let shown {
@@ -127,7 +135,7 @@ struct SearchTab: View {
         switch destination {
         case let .route(route): openRoute(route)
         case let .wordBankEntry(id): openWordBankEntry(id)
-        case let .kanji(character): kanjiRequest = KanjiSheetRequest(character: character)
+        case let .kanji(character): path.append(.page(character))
         }
     }
 
@@ -141,6 +149,12 @@ struct SearchTab: View {
         change(&updated)
         recentsRaw = updated.rawValue
     }
+}
+
+/// A kanji page the Search tab pushes.
+enum KanjiPlace: Hashable {
+    case list
+    case page(Character)
 }
 
 /// What the Search tab searches with; see `SearchTab.request`.

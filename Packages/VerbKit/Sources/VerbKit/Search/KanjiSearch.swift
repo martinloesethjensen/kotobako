@@ -44,11 +44,15 @@ public struct KanjiSearchIndex: Sendable {
     private let items: [Item]
     private let positions: [Character: Int]
 
+    /// Every kanji in school order: by grade, those without one last, then by code point.
+    public let entries: [KanjiEntry]
+
     public init(entries: some Sequence<KanjiEntry>) {
         // School order, then code point, so equally good matches always come in the same order.
         let sorted = entries.sorted {
             ($0.grade ?? 99, String($0.character)) < ($1.grade ?? 99, String($1.character))
         }
+        self.entries = sorted
         items = sorted.map { entry in
             let on = entry.on.map { Reading(display: $0, whole: JapaneseNormalizer.key($0), stem: JapaneseNormalizer.key($0)) }
             let kun = entry.kun.map { raw in

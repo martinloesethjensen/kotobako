@@ -31,22 +31,9 @@ enum SearchDisplay {
         "\(count) more kanji"
     }
 
-    /// The readings under a kanji result, the one that matched apart so the row can mark it: (た(べる), ショク・ジキ)
-    /// for "taberu". On readings first, then kun, all of them: the data does not say which are common, so cutting
-    /// the list could drop た(べる) and keep く(う).
-    static func readings(_ match: KanjiMatch) -> (matched: String?, others: String) {
-        var all: [String] = []
-        for reading in match.entry.on + match.entry.kun.map(KanjiReading.display)
-        where reading != match.reading && !all.contains(reading) {
-            all.append(reading)
-        }
-        return (match.reading.map(unbroken), all.map(unbroken).joined(separator: "・"))
-    }
-
-    /// `text` with word joiners between its characters, so a line breaks after the ・ between readings and
-    /// never inside one (た(べ / る)). A `Text` can do this and still cut off with "…", unlike `JapaneseText`.
-    private static func unbroken(_ text: String) -> String {
-        text.map(String.init).joined(separator: "\u{2060}")
+    /// "447 in the app, 2,136 in all".
+    static func kanjiLine(inApp: Int, all: Int) -> String {
+        "\(inApp.formatted()) in the app, \(all.formatted()) in all"
     }
 
     static func noResults(_ query: String) -> String {

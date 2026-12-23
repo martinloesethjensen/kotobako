@@ -7,7 +7,8 @@ struct EditedLesson: Identifiable {
 }
 
 /// "Edit lesson": every item of one lesson of My course, to take out or reorder, plus Add grammar,
-/// Rename and Delete. Each change is saved as it is made.
+/// Rename and Delete. A course or textbook lesson's taken-out items are listed to put back. Each
+/// change is saved as it is made.
 struct LessonEditorSheet: View {
     let lessonID: UUID
 
@@ -61,6 +62,10 @@ struct LessonEditorSheet: View {
             lesson.items, verbs: verbStore.verbs, words: wordsStore.words, grammar: verbStore.grammarPoints,
             counters: countersStore.counters
         )
+        let removed = LessonItem.resolve(
+            courseStore.course?.removedItems(from: lessonID, in: context) ?? [], verbs: verbStore.verbs,
+            words: wordsStore.words, grammar: verbStore.grammarPoints, counters: countersStore.counters
+        )
         return List {
             Section {
                 Button { dialogs.rename(lesson) } label: {
@@ -96,6 +101,24 @@ struct LessonEditorSheet: View {
                 Text("In teaching order")
             }
             .paperRow()
+            if !removed.isEmpty {
+                Section {
+                    ForEach(removed) { item in
+                        HStack(spacing: 12) {
+                            LessonEditorRow(item: item)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Button("Put back") {
+                                courseStore.edit { $0.add(item.ref, to: lessonID, in: context) }
+                            }
+                            // Only the button acts, not the whole row.
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                } header: {
+                    Text("Removed")
+                }
+                .paperRow()
+            }
             Section {
                 Button("Delete lesson", role: .destructive) { dialogs.delete(lesson) }
             }

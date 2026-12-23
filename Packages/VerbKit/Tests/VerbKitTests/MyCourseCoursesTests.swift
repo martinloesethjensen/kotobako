@@ -97,6 +97,43 @@ final class MyCourseCoursesTests: XCTestCase {
         XCTAssertEqual(mine.resolved(in: ctx([course(revision: 2, lessons: [lessonA, lessonB])])).map(\.name), ["Evening"])
     }
 
+    // MARK: Removed items
+
+    func testRemovedItemsAreListedInSourceOrderAndCanBePutBack() {
+        var mine = MyCourse.starting(course: course(lessons: [lessonA]))
+        let context = ctx([course(lessons: [lessonA])])
+        let id = mine.resolved(in: context)[0].id
+        XCTAssertEqual(mine.removedItems(from: id, in: context), [])
+        let verbRef = ItemRef(kind: .verb, id: "おきる")
+        mine.remove(verbRef, from: id, in: context)
+        mine.remove(.grammar("node"), from: id, in: context)
+        XCTAssertEqual(mine.removedItems(from: id, in: context), [.grammar("node"), verbRef])
+        mine.add(verbRef, to: id, in: context)
+        XCTAssertEqual(mine.removedItems(from: id, in: context), [.grammar("node")])
+        XCTAssertEqual(mine.resolved(in: context)[0].items, [verbRef])
+        XCTAssertEqual(mine.lessons[0].added, [])
+    }
+
+    func testRemovedItemsLeaveOutWhatTheSourceNoLongerHas() {
+        var mine = MyCourse.starting(course: course(lessons: [lessonA]))
+        let context = ctx([course(lessons: [lessonA])])
+        let id = mine.resolved(in: context)[0].id
+        mine.remove(.grammar("node"), from: id, in: context)
+        var updated = lessonA
+        updated.items = [ItemRef(kind: .verb, id: "おきる")]
+        XCTAssertEqual(mine.removedItems(from: id, in: ctx([course(revision: 2, lessons: [updated])])), [])
+    }
+
+    func testCustomAndUnknownLessonsHaveNoRemovedItems() {
+        var mine = MyCourse()
+        let context = ctx([])
+        let id = mine.addLesson(named: "Mine")
+        mine.add(.grammar("node"), to: id, in: context)
+        mine.remove(.grammar("node"), from: id, in: context)
+        XCTAssertEqual(mine.removedItems(from: id, in: context), [])
+        XCTAssertEqual(mine.removedItems(from: UUID(), in: context), [])
+    }
+
     func testMissingItemsAreSkipped() {
         var lesson = lessonA
         lesson.items.append(ItemRef(kind: .verb, id: "gone"))

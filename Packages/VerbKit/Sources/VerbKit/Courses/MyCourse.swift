@@ -301,6 +301,15 @@ public struct MyCourse: Codable, Equatable, Sendable {
         lessons[i].order = items
     }
 
+    /// The source items the learner took out of the lesson, in source order: what `add` can put back.
+    /// Empty for a custom lesson. One the source or the data no longer has is left out.
+    public func removedItems(from lesson: UUID, in context: CourseContext) -> [ItemRef] {
+        guard let edit = lessons.first(where: { $0.id == lesson }), let source = edit.source else { return [] }
+        let removed = Set(edit.removed)
+        return sourceItems(for: source, in: context).items
+            .filter { removed.contains($0) && context.known.contains($0) }
+    }
+
     // MARK: - Resolution
 
     /// Source lessons with no edit and not deleted: textbook lessons of `baseBookIDs` with mapped points

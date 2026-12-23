@@ -85,7 +85,9 @@ struct RootView: View {
             courseLink = nil
             // The Grammar tab's My course sheet closes on this, so it doesn't hide the import.
             if closingSheet { linkArrivals += 1 }
-            wordBankTransfer.pendingImport = WordBankImportRequest(url: url)
+            present(afterClosing: closingSheet) {
+                wordBankTransfer.pendingImport = WordBankImportRequest(url: url)
+            }
             return
         }
         let quizLink = QuizLink(url: url)

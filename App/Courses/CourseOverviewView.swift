@@ -102,7 +102,7 @@ struct CourseOverviewView: View {
                         .buttonStyle(.plain)
                     }
                     footnote(isInMyCourse
-                        ? "Open a lesson to look before you start."
+                        ? "Open a lesson to look at it."
                         : "Open a lesson to look before you start. Nothing is added to My course until you tap Start.")
                 }
                 VStack(alignment: .leading, spacing: 4) {

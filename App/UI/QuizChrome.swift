@@ -192,8 +192,10 @@ extension View {
             get: { link.wrappedValue != nil }, set: { if !$0 { link.wrappedValue = nil } }
         ), presenting: link.wrappedValue) { url in
             Button("Leave") {
+                // A link that arrived while the alert was up replaces the one it was shown for.
+                let latest = link.wrappedValue ?? url
                 link.wrappedValue = nil
-                onLeave(url)
+                onLeave(latest)
             }
             Button("Keep Practising", role: .cancel) {}
         } message: { _ in

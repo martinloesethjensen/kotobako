@@ -60,7 +60,7 @@ public struct KanjiSearchIndex: Sendable {
             }
             return Item(entry: entry, readings: on + kun, meanings: entry.meanings.map(Self.words))
         }
-        positions = Dictionary(uniqueKeysWithValues: items.indices.map { (items[$0].entry.character, $0) })
+        positions = Dictionary(uniqueKeysWithValues: items.enumerated().map { ($1.entry.character, $0) })
     }
 
     /// The matches, best first: exact ones before those that only start with the query, and in each the

@@ -184,6 +184,25 @@ extension View {
 // MARK: - Presentation
 
 extension View {
+    /// "Leave the quiz?" while `link` holds a link that arrived during the quiz. Put it on the quiz
+    /// itself: a cover can't show an alert presented from beneath it. `canResume` for the verb quiz,
+    /// which keeps the learner's place.
+    func leaveQuizAlert(link: Binding<URL?>, canResume: Bool = false, onLeave: @escaping (URL) -> Void) -> some View {
+        alert("Leave the quiz?", isPresented: Binding(
+            get: { link.wrappedValue != nil }, set: { if !$0 { link.wrappedValue = nil } }
+        ), presenting: link.wrappedValue) { url in
+            Button("Leave") {
+                link.wrappedValue = nil
+                onLeave(url)
+            }
+            Button("Keep Practising", role: .cancel) {}
+        } message: { _ in
+            Text(canResume
+                ? "Your place is saved. Pick it up again with Resume from the quiz button."
+                : "This quiz ends here. The answers you have given are kept in your progress.")
+        }
+    }
+
     /// A quiz over the page while `quiz` is set: full screen on iOS, a sheet on macOS. It works from
     /// inside a sheet too, where `RootView`'s own quiz covers can't present.
     @ViewBuilder

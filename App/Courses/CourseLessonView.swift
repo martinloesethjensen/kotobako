@@ -37,11 +37,17 @@ struct CourseLessonView: View {
         case particles([ParticleQuestion])
         case connections([ConnectionQuestion])
         case counters([CounterQuestion])
+
+        /// Only the verb quiz keeps the learner's place.
+        var canResume: Bool {
+            if case .verbForms = self { true } else { false }
+        }
     }
 
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openFromSheet) private var openFromSheet
+    @Environment(SheetQuiz.self) private var sheetQuiz: SheetQuiz?
     @Environment(VerbStore.self) private var verbStore
     @Environment(WordsStore.self) private var wordsStore
     @Environment(CountersStore.self) private var countersStore
@@ -58,8 +64,8 @@ struct CourseLessonView: View {
     @State private var filter: ItemKind?
     @State private var choosingQuiz = false
     @State private var quiz: Quiz?
-    /// The page a quiz asked to open, once its cover has closed.
-    @State private var routeAfterQuiz: Route?
+    /// What to open once the quiz's cover has closed: a page it links to, or a link that arrived.
+    @State private var linkAfterQuiz: URL?
     @State private var editing: EditedLesson?
     @State private var dialogs = LessonDialogs()
 
@@ -97,11 +103,20 @@ struct CourseLessonView: View {
         .onChange(of: arrived) { lookUp() }
         .sheet(item: $editing, onDismiss: lookUpAfterEdit) { LessonEditorSheet(lessonID: $0.id) }
         .lessonDialogs($dialogs, onRename: lookUpAfterEdit, onDelete: lookUpAfterEdit)
-        .quizCover($quiz, onDismiss: openRouteAfterQuiz) { quiz in
+        .quizCover($quiz, onDismiss: openLinkAfterQuiz) { quiz in
             quizScreen(quiz)
+                .leaveQuizAlert(link: waitingLink, canResume: quiz.canResume, onLeave: leaveQuiz)
                 // A quiz's link to a page closes the quiz first, then the sheet this lesson is in.
-                .environment(\.openRoute, OpenRouteAction { routeAfterQuiz = $0 })
+                .environment(\.openRoute, OpenRouteAction { leaveQuiz(for: $0.url) })
+                .onDisappear { sheetQuiz?.isRunning = false }
         }
+        .onChange(of: quiz != nil) { _, isRunning in sheetQuiz?.isRunning = isRunning }
+        // The lookup and stroke-order sheets of the text menus link to pages too.
+        .environment(\.openRoute, openFromSheet)
+    }
+
+    private var waitingLink: Binding<URL?> {
+        Binding(get: { sheetQuiz?.waitingLink }, set: { sheetQuiz?.waitingLink = $0 })
     }
 
     @ToolbarContentBuilder
@@ -405,10 +420,15 @@ struct CourseLessonView: View {
         }
     }
 
-    private func openRouteAfterQuiz() {
-        guard let route = routeAfterQuiz else { return }
-        routeAfterQuiz = nil
-        openFromSheet(route)
+    private func leaveQuiz(for url: URL) {
+        linkAfterQuiz = url
+        quiz = nil
+    }
+
+    private func openLinkAfterQuiz() {
+        guard let link = linkAfterQuiz else { return }
+        linkAfterQuiz = nil
+        sheetQuiz?.linkToOpen = link
     }
 }
 

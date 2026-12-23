@@ -61,7 +61,6 @@ struct MyCourseView: View {
     // MARK: - Course
 
     private func courseList(_ course: MyCourse) -> some View {
-        let context = context
         let lessons = course.resolved(in: context)
         return List {
             if lessons.isEmpty {
@@ -69,9 +68,7 @@ struct MyCourseView: View {
                     .paperRow()
             } else {
                 Section {
-                    CourseProgressBar(
-                        lessons: lessons, done: course.progress(in: context).done, next: course.nextLesson(in: context)
-                    )
+                    CourseProgressBar(lessons: lessons)
                 }
                 .paperRow()
                 Section { ForEach(lessons) { lessonRow($0) } }

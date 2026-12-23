@@ -5,12 +5,13 @@ import VerbKit
 /// per lesson.
 struct CourseProgressBar: View {
     let lessons: [CourseLesson]
-    let done: Int
-    let next: CourseLesson?
 
     @Environment(\.palette) private var palette
 
-    private var text: String { CourseWording.progress(done: done, of: lessons.count, next: next?.name) }
+    private var text: String {
+        CourseWording.progress(done: lessons.filter(\.isDone).count, of: lessons.count,
+                               next: lessons.first { !$0.isDone }?.name)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

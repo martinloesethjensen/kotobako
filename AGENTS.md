@@ -198,6 +198,7 @@ Run `make` for the full list. Common ones:
 | `QuizChoiceButton` | Shared answer button (colors, shapes, correct/wrong states) |
 | `QuizHeader`, `QuizChoiceGrid` | Quiz progress/score header and two-column answer grid |
 | `QuizPromptCard`, `QuizFeedbackCard`, `QuizMissedCard` | Question, feedback and missed-question card surfaces |
+| `SheetQuiz`, `leaveQuizAlert(link:canResume:onLeave:)` | Tells `RootView` a quiz runs over a sheet, so a link waits for "Leave the quiz?" (set `isRunning` from the page that shows it); the alert, put on every quiz screen that a link can close |
 | `quizCover(_:onDismiss:screen:)` | A quiz over the page that starts it: full screen on iOS, a sheet on macOS; works from inside a sheet |
 | `quizAdvanceBar`, `quizQuitDialog` | Pinned Next/See Results button and the quit confirmation |
 | `QuizVerbText` | A verb form in the verb quiz, written in the picked `QuizScript` |

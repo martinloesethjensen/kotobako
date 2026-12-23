@@ -72,7 +72,8 @@ enum CourseWording {
             let count = items.filter { $0.kind == kind }.count
             return count == 0 ? nil : Self.count(count, of: kind)
         }
-        return parts.isEmpty ? "No items" : parts.joined(separator: " · ")
+        // A no-break space before the dot, so a line that wraps never starts with it.
+        return parts.isEmpty ? "No items" : parts.joined(separator: "\u{00A0}· ")
     }
 
     /// "Kenji's note", or "A teacher's note" for a nameless author.

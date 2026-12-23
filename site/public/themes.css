@@ -1,0 +1,53 @@
+/* The app's ten themes, day halves. --icon-*, --thread, --slip, --sink and the page colours are copied
+   from VerbKit's BookCover and App's ThemePalettes; scripts/test_site.py fails if they drift.
+   --cloth is the cover colour, darkened where needed so slip-coloured text on it reaches 4.5:1. */
+[data-theme="light"] {
+  --icon-cloth: #2B3A5C; --thread: #C9B98F; --slip: #F2EDE2; --sink: #1E2633; --icon-mark: #C2372B;
+  --cloth: #2B3A5C; --crease: #222D48; --grid: #DC9B90;
+  --paper: #F6F7F4; --card: #FFFFFF; --ink: #1E2633; --muted: #5F6673; --rule: #DCE0D8; --mark: #C2372B;
+}
+[data-theme="pastel"] {
+  --icon-cloth: #8C78C9; --thread: #F6C9DA; --slip: #FBF5FA; --sink: #3A2E4A; --icon-mark: #C43A5C;
+  --cloth: #7162A3; --crease: #584C7F; --grid: #E2A1B3;
+  --paper: #FBF5FA; --card: #FFFFFF; --ink: #3A2E4A; --muted: #6E6280; --rule: #EDDFF0; --mark: #C43A5C;
+}
+[data-theme="sand"] {
+  --icon-cloth: #9A7448; --thread: #EFE4CF; --slip: #F2EBDF; --sink: #3B2F22; --icon-mark: #B5432A;
+  --cloth: #81623C; --crease: #654C2F; --grid: #D79F8E;
+  --paper: #F2EBDF; --card: #FBF7F0; --ink: #3B2F22; --muted: #6A5B47; --rule: #E0D3BD; --mark: #B5432A;
+}
+[data-theme="matcha"] {
+  --icon-cloth: #4A6B35; --thread: #DCCF98; --slip: #EEF1E6; --sink: #24361F; --icon-mark: #B23A2E;
+  --cloth: #4A6B35; --crease: #3A5329; --grid: #D39F93;
+  --paper: #EEF1E6; --card: #FBFCF7; --ink: #24361F; --muted: #5A6852; --rule: #D5DCCB; --mark: #B23A2E;
+}
+[data-theme="latte"] {
+  --icon-cloth: #8A5A3C; --thread: #EBD9C3; --slip: #F5EEE6; --sink: #4A3426; --icon-mark: #B5442F;
+  --cloth: #8A5A3C; --crease: #6C462F; --grid: #D8A294;
+  --paper: #F5EEE6; --card: #FFFAF5; --ink: #4A3426; --muted: #735A4B; --rule: #E6D8CA; --mark: #B5442F;
+}
+[data-theme="iceCream"] {
+  --icon-cloth: #E07AA0; --thread: #FFF0F4; --slip: #FFF6F8; --sink: #3D2B3A; --icon-mark: #C7365E;
+  --cloth: #A05772; --crease: #7D4459; --grid: #E6A0B3;
+  --paper: #FFF6F8; --card: #FFFFFF; --ink: #3D2B3A; --muted: #75606F; --rule: #F3DDE4; --mark: #C7365E;
+}
+[data-theme="northernLights"] {
+  --icon-cloth: #12283A; --thread: #5FE3B0; --slip: #EEF5F6; --sink: #12283A; --icon-mark: #C2364A;
+  --cloth: #12283A; --crease: #0E1F2D; --grid: #DA9FA9;
+  --paper: #EEF5F6; --card: #FFFFFF; --ink: #12283A; --muted: #4D6676; --rule: #D3E2E6; --mark: #C2364A;
+}
+[data-theme="nocturnal"] {
+  --icon-cloth: #3D3680; --thread: #B9B3FF; --slip: #F3F2FA; --sink: #24223F; --icon-mark: #BF3F30;
+  --cloth: #3D3680; --crease: #302A64; --grid: #DCA19F;
+  --paper: #F3F2FA; --card: #FFFFFF; --ink: #24223F; --muted: #5F5B80; --rule: #E0DEF0; --mark: #BF3F30;
+}
+[data-theme="halloween"] {
+  --icon-cloth: #D9661A; --thread: #2E2135; --slip: #F6EFE4; --sink: #2E2135; --icon-mark: #4D7A2A;
+  --cloth: #AA4F12; --crease: #853E0E; --grid: #AABA90;
+  --paper: #F6EFE4; --card: #FFFAF2; --ink: #2E2135; --muted: #66586C; --rule: #E6D9C6; --mark: #B3361F;
+}
+[data-theme="christmas"] {
+  --icon-cloth: #1F6B45; --thread: #D9B45A; --slip: #F4F0E8; --sink: #163A2A; --icon-mark: #B3202C;
+  --cloth: #1F6B45; --crease: #185336; --grid: #D79293;
+  --paper: #F4F0E8; --card: #FFFFFF; --ink: #163A2A; --muted: #56675C; --rule: #DDD7C9; --mark: #B3202C;
+}

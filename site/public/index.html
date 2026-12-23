@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotobako: a Japanese study book for iPhone</title>
+<meta name="description" content="A Japanese study book for iPhone that has lost its name. Find the four missing kana and open it. Coming soon.">
+<link rel="canonical" href="https://kotobako.app/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kotobako.app/">
+<meta property="og:title" content="This book has lost its name">
+<meta property="og:description" content="A Japanese study book for iPhone that has lost its name. Find the four missing kana and open it. Coming soon.">
+<meta property="og:image" content="https://kotobako.app/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="/themes.css">
+<link rel="stylesheet" href="/styles.css">
+<link rel="preload" href="/fonts/shippori-mincho-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/riddle.js" defer></script>
+</head>
+<body data-theme="light">
+
+<!-- Drawings used more than once. #cover repeats VerbKit's BookCover layout (100-unit box). -->
+<svg class="defs" aria-hidden="true">
+  <symbol id="cup" viewBox="0 0 120 100"><path d="M16 38C18 70 30 88 54 88C78 88 90 70 92 38ZM91 46C108 42 112 62 86 68M40 26C34 18 46 14 40 6M60 26C54 18 66 14 60 6"/></symbol>
+  <symbol id="hako" viewBox="0 0 109 109"><path class="guides" d="M54.5 0V109M0 54.5H109"/><path d="M29.5,14.25c0.06,0.88,0,1.71-0.24,2.56C28.02,21.18,22.9,30.97,16.75,37 M27.73,27.54c2.89,0,13.77-1.54,19-2.69c1.66-0.37,3.02-0.35,4.02-0.1 M35.62,29.88c1.44,1.28,5.07,6.6,5.43,8.59 M61.25,12.5c0.1,0.76,0.01,2.25-0.27,2.95C59.72,19.71,57,27,52.75,32.75 M60.98,23.16c8.63-0.42,18.95-2.91,25.4-3.73c1.7-0.21,2.87-0.43,4.25-0.09 M72.77,26c0.05,0.66,0.02,1.31-0.21,1.92c-1.19,3.2-2.57,6.58-5.82,10.2 M16.82,56.12c2.06,0.25,4.07,0.21,5.93-0.02c6.08-0.75,17.09-2.87,23.52-3.94C47.85,51.9,48.75,52,49.75,52 M34.97,42.5c0.95,0.95,1.31,2.38,1.31,3.61c0,2.39-0.14,32.14-0.18,45.27c-0.01,2.72-0.02,4.72-0.02,5.62 M35.5,55c0,1.12-0.25,1.85-0.53,2.53C30.87,67.56,22.57,79.6,14.54,86.47 M39.14,63.75c3.61,1.75,6.42,4.68,9.03,8.58 M58.19,47c1.03,1.03,1.66,2.77,1.66,4.18c0,1.17,0,29.72,0,41.07c0,2.3,0,3.9,0,4.41 M60.39,49.07c2.45-0.31,19.64-3.24,24.35-4c3.12-0.51,4.45,0.62,4.43,3.81c-0.03,5.99-0.28,27.9-0.28,42.51c0,1.36,0.09,2.61,0.09,3.85 M61.09,63.42c6.53-1.17,22.66-3.61,26.95-3.87 M60.81,77.34c7.08-1.02,20.38-3.09,27.25-3.51 M61.16,91.81c6.22-0.56,18.97-2.06,26.33-2.64"/></symbol>
+  <symbol id="cover" viewBox="0 0 100 100">
+    <rect class="c-cloth" width="100" height="100"/><rect class="c-crease" x="26.65" width=".7" height="100"/>
+    <path class="c-thread" d="M0 20H12V80H0M0 40H12M0 60H12"/>
+    <rect class="c-slip" x="49" y="9" width="27" height="82"/><path class="c-grid" d="M53 12H72V88H53ZM53 31H72M53 50H72M53 69H72"/>
+    <g class="c-ink"><text x="62.5" y="27">こ</text><text x="62.5" y="46">と</text><text x="62.5" y="65">ば</text><text x="62.5" y="84">こ</text></g>
+    <circle class="c-mark" cx="69.3" cy="85.3" r="1.6"/>
+  </symbol>
+</svg>
+
+<header class="cloth cover">
+  <div class="binding" aria-hidden="true"><span></span><span></span><span></span></div>
+  <div class="crease" aria-hidden="true"></div>
+  <div class="cover-inner">
+    <p class="wordmark" aria-hidden="true"><span class="syllable" data-slot="0"><span class="kana">Ko</span></span><span class="syllable" data-slot="1"><span class="kana">to</span></span><span class="syllable" data-slot="2"><span class="kana">ba</span></span><span class="syllable" data-slot="3"><span class="kana">ko</span></span></p>
+    <div class="cover-body">
+      <div class="pitch">
+        <h1>This book has lost its name</h1>
+        <p>It’s a Japanese study book for your iPhone, and four kana have slipped off the title. They’re hiding in the pages below.</p>
+        <p class="actions"><a class="button" href="#kuru">Look for the first</a> <a class="quiet" href="#soon">Coming soon to iPhone</a></p>
+      </div>
+      <div class="slip" lang="ja" role="img" aria-label="The book’s title slip: four manuscript squares, waiting for their kana">
+        <span class="cell" data-slot="0"><span class="kana">こ</span><span class="roll" aria-hidden="true"><span>こ</span><span>き</span><span>く</span><span>け</span><span>こ</span><span>と</span><span>た</span><span>て</span></span></span>
+        <span class="cell" data-slot="1"><span class="kana">と</span><span class="roll" aria-hidden="true"><span>け</span><span>こ</span><span>と</span><span>た</span><span>て</span><span>と</span><span>は</span><span>ば</span></span></span>
+        <span class="cell" data-slot="2"><span class="kana">ば</span><span class="roll" aria-hidden="true"><span>た</span><span>て</span><span>と</span><span>は</span><span>ば</span><span>ぱ</span><span>こ</span><span>き</span></span></span>
+        <span class="cell" data-slot="3"><span class="kana">こ</span><span class="roll" aria-hidden="true"><span>は</span><span>ば</span><span>ぱ</span><span>こ</span><span>き</span><span>く</span><span>け</span><span>こ</span></span></span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="pages">
+  <div class="rail-holder">
+    <div class="rail" id="rail" lang="ja" role="img" aria-label="No kana found yet">
+      <span class="cell" data-slot="0"><span class="kana">こ</span></span>
+      <span class="cell" data-slot="1"><span class="kana">と</span></span>
+      <span class="cell" data-slot="2"><span class="kana">ば</span></span>
+      <span class="cell" data-slot="3"><span class="kana">こ</span></span>
+    </div>
+  </div>
+
+  <section class="riddle wrap" id="kuru" data-riddle="0" data-answer="こ">
+    <h2><span lang="ja">来</span> won’t say how it’s read</h2>
+    <div class="readings" lang="ja">
+      <p class="known"><span>く</span>来る</p>
+      <p class="known"><span>き</span>来ます</p>
+      <p class="asked"><span><span class="blank" data-slot="0"><span class="kana">こ</span><svg class="maru" viewBox="0 0 100 100" aria-hidden="true"><path pathLength="1" d="M52 6C24 4 5 26 6 52C7 78 28 95 52 94C78 93 95 74 94 49C93 24 74 7 46 9"/></svg><span class="dot" aria-hidden="true"></span><span class="sr-only gap">blank</span></span></span>来ない</p>
+    </div>
+    <div class="columns">
+      <p>“To come” starts with <span lang="ja">く</span>. Say it politely and it starts with <span lang="ja">き</span>. So how does it start when nobody is coming?</p>
+      <div class="answers">
+        <div class="tiles" lang="ja" role="group" aria-label="How is 来 read in 来ない?">
+          <button type="button" class="tile" aria-pressed="false" data-reply="That one belongs to 来る, the form in the dictionary.">く<svg class="cross" viewBox="0 0 88 88" aria-hidden="true"><path d="M18 20L70 68M69 18L20 70"/></svg></button>
+          <button type="button" class="tile" aria-pressed="false" data-reply="こない. One verb, three readings. Kotobako holds 97 verbs in all their forms, and the part that moves is always in red.">こ<svg class="cross" viewBox="0 0 88 88" aria-hidden="true"><path d="M18 20L70 68M69 18L20 70"/></svg></button>
+          <button type="button" class="tile" aria-pressed="false" data-reply="That one belongs to 来ます, the polite form.">き<svg class="cross" viewBox="0 0 88 88" aria-hidden="true"><path d="M18 20L70 68M69 18L20 70"/></svg></button>
+        </div>
+        <p class="reply" aria-live="polite">Pick a tile.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="riddle card" data-riddle="1" data-answer="と">
+    <div class="wrap order">
+      <div class="manuscript" lang="ja">
+        <p><span>コ</span><span>ー</span><span>ヒ</span><span>ー</span><span><span class="blank" data-slot="1"><span class="kana">と</span><svg class="maru" viewBox="0 0 100 100" aria-hidden="true"><path pathLength="1" d="M52 6C24 4 5 26 6 52C7 78 28 95 52 94C78 93 95 74 94 49C93 24 74 7 46 9"/></svg><span class="dot" aria-hidden="true"></span><span class="sr-only gap">blank</span></span></span><span>ケ</span><span>ー</span><span>キ</span></p>
+        <p><span>を</span><span>く</span><span>だ</span><span>さ</span><span>い</span><span>。</span></p>
+      </div>
+      <div class="stack">
+        <h2>Coffee. Something. Cake.</h2>
+        <p>Read it top to bottom, right to left. It should say “Coffee and cake, please”, but the word holding them together has gone.</p>
+        <div class="answers">
+          <div class="tiles" lang="ja" role="group" aria-label="Which particle joins coffee and cake?">
+            <button type="button" class="tile" aria-pressed="false" data-reply="を is already on the page, right after the cake. It marks what you’re asking for.">を<svg class="cross" viewBox="0 0 88 88" aria-hidden="true"><path d="M18 20L70 68M69 18L20 70"/></svg></button>
+            <button type="button" class="tile" aria-pressed="false" data-reply="で tells you where, or by what means. You’d be getting coffee by cake.">で<svg class="cross" viewBox="0 0 88 88" aria-hidden="true"><path d="M18 20L70 68M69 18L20 70"/></svg></button>
+            <button type="button" class="tile" aria-pressed="false" data-reply="コーヒーとケーキをください。 One kana, and it’s an order. 46 grammar lessons in Kotobako take small words like this apart.">と<svg class="cross" viewBox="0 0 88 88" aria-hidden="true"><path d="M18 20L70 68M69 18L20 70"/></svg></button>
+          </div>
+          <p class="reply" aria-live="polite">Pick a tile.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="riddle cloth" data-riddle="2" data-answer="ば">
+    <div class="wrap">
+      <h2>The third cup sounds different</h2>
+      <ol class="cups">
+        <li><span><svg class="cup" viewBox="0 0 120 100" aria-hidden="true"><use href="#cup"/></svg></span><span lang="ja">いっぱい</span></li>
+        <li><span><svg class="cup" viewBox="0 0 120 100" aria-hidden="true"><use href="#cup"/></svg><svg class="cup" viewBox="0 0 120 100" aria-hidden="true"><use href="#cup"/></svg></span><span lang="ja">にはい</span></li>
+        <li><span><svg class="cup" viewBox="0 0 120 100" aria-hidden="true"><use href="#cup"/></svg><svg class="cup" viewBox="0 0 120 100" aria-hidden="true"><use href="#cup"/></svg><svg class="cup" viewBox="0 0 120 100" aria-hidden="true"><use href="#cup"/></svg></span><span lang="ja">さん<span class="blank" data-slot="2"><span class="kana">ば</span><svg class="maru" viewBox="0 0 100 100" aria-hidden="true"><path pathLength="1" d="M52 6C24 4 5 26 6 52C7 78 28 95 52 94C78 93 95 74 94 49C93 24 74 7 46 9"/></svg><span class="dot" aria-hidden="true"></span><span class="sr-only gap">blank</span></span>い</span></li>
+      </ol>
+      <div class="columns">
+        <p>One cup, two cups, three cups. You’re counting the same thing, yet the sound won’t sit still. Listen to it in your head before you choose.</p>
+        <div class="answers">
+          <div class="tiles" lang="ja" role="group" aria-label="What sound does the third cup make?">
+            <button type="button" class="tile" aria-pressed="false" data-reply="It’s what everyone tries first, and it’s the classic mistake.">は<svg class="cross" viewBox="0 0 88 88" aria-hidden="true"><path d="M18 20L70 68M69 18L20 70"/></svg></button>
+            <button type="button" class="tile" aria-pressed="false" data-reply="So close. ぱ goes with cups one, six, eight and ten.">ぱ<svg class="cross" viewBox="0 0 88 88" aria-hidden="true"><path d="M18 20L70 68M69 18L20 70"/></svg></button>
+            <button type="button" class="tile" aria-pressed="false" data-reply="さんばい. Kotobako lays out 30 counters, number by number, and marks each place the sound jumps.">ば<svg class="cross" viewBox="0 0 88 88" aria-hidden="true"><path d="M18 20L70 68M69 18L20 70"/></svg></button>
+          </div>
+          <p class="reply" aria-live="polite">Pick a tile.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="riddle wrap unfinished" data-riddle="3" data-answer="こ">
+    <div class="drawing">
+      <svg id="strokes" viewBox="0 0 109 109" role="img" aria-label="A kanji with 3 of its 15 strokes drawn">
+        <path class="guides" d="M54.5 0V109M0 54.5H109"/>
+        <g>
+          <path pathLength="1" d="M29.5,14.25c0.06,0.88,0,1.71-0.24,2.56C28.02,21.18,22.9,30.97,16.75,37" class="drawn"/>
+          <path pathLength="1" d="M27.73,27.54c2.89,0,13.77-1.54,19-2.69c1.66-0.37,3.02-0.35,4.02-0.1" class="drawn"/>
+          <path pathLength="1" d="M35.62,29.88c1.44,1.28,5.07,6.6,5.43,8.59" class="drawn"/>
+          <path pathLength="1" d="M61.25,12.5c0.1,0.76,0.01,2.25-0.27,2.95C59.72,19.71,57,27,52.75,32.75"/>
+          <path pathLength="1" d="M60.98,23.16c8.63-0.42,18.95-2.91,25.4-3.73c1.7-0.21,2.87-0.43,4.25-0.09"/>
+          <path pathLength="1" d="M72.77,26c0.05,0.66,0.02,1.31-0.21,1.92c-1.19,3.2-2.57,6.58-5.82,10.2"/>
+          <path pathLength="1" d="M16.82,56.12c2.06,0.25,4.07,0.21,5.93-0.02c6.08-0.75,17.09-2.87,23.52-3.94C47.85,51.9,48.75,52,49.75,52"/>
+          <path pathLength="1" d="M34.97,42.5c0.95,0.95,1.31,2.38,1.31,3.61c0,2.39-0.14,32.14-0.18,45.27c-0.01,2.72-0.02,4.72-0.02,5.62"/>
+          <path pathLength="1" d="M35.5,55c0,1.12-0.25,1.85-0.53,2.53C30.87,67.56,22.57,79.6,14.54,86.47"/>
+          <path pathLength="1" d="M39.14,63.75c3.61,1.75,6.42,4.68,9.03,8.58"/>
+          <path pathLength="1" d="M58.19,47c1.03,1.03,1.66,2.77,1.66,4.18c0,1.17,0,29.72,0,41.07c0,2.3,0,3.9,0,4.41"/>
+          <path pathLength="1" d="M60.39,49.07c2.45-0.31,19.64-3.24,24.35-4c3.12-0.51,4.45,0.62,4.43,3.81c-0.03,5.99-0.28,27.9-0.28,42.51c0,1.36,0.09,2.61,0.09,3.85"/>
+          <path pathLength="1" d="M61.09,63.42c6.53-1.17,22.66-3.61,26.95-3.87"/>
+          <path pathLength="1" d="M60.81,77.34c7.08-1.02,20.38-3.09,27.25-3.51"/>
+          <path pathLength="1" d="M61.16,91.81c6.22-0.56,18.97-2.06,26.33-2.64"/>
+        </g>
+      </svg>
+      <p class="needs-js"><button type="button" class="button outline" id="add-stroke">Add a stroke</button> <span id="stroke-count">3 of 15</span></p>
+    </div>
+    <div class="stack">
+      <h2>Name it before it’s finished</h2>
+      <p class="half-word" lang="ja">は<span class="blank" data-slot="3"><span class="kana">こ</span><svg class="maru" viewBox="0 0 100 100" aria-hidden="true"><path pathLength="1" d="M52 6C24 4 5 26 6 52C7 78 28 95 52 94C78 93 95 74 94 49C93 24 74 7 46 9"/></svg><span class="dot" aria-hidden="true"></span><span class="sr-only gap">blank</span></span></p>
+      <p>You put things in it. That’s the only hint, unless you ask for another stroke.</p>
+      <div class="answers">
+        <div class="tiles" lang="ja" role="group" aria-label="What is the last kana?">
+          <button type="button" class="tile" aria-pressed="false" data-reply="はし is a bridge, or a pair of chopsticks. You can’t put much in either.">し<svg class="cross" viewBox="0 0 88 88" aria-hidden="true"><path d="M18 20L70 68M69 18L20 70"/></svg></button>
+          <button type="button" class="tile" aria-pressed="false" data-reply="はな is a flower, or a nose. Please don’t put things in it.">な<svg class="cross" viewBox="0 0 88 88" aria-hidden="true"><path d="M18 20L70 68M69 18L20 70"/></svg></button>
+          <button type="button" class="tile" aria-pressed="false" data-reply="はこ, a box. All 2,136 everyday kanji are in Kotobako, stroke by stroke, ready to trace with your finger.">こ<svg class="cross" viewBox="0 0 88 88" aria-hidden="true"><path d="M18 20L70 68M69 18L20 70"/></svg></button>
+        </div>
+        <p class="reply" aria-live="polite">Pick a tile.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="cloth opening" id="book">
+    <div class="wrap">
+      <h2 id="book-title">It won’t open without its name</h2>
+      <div class="book">
+        <div class="leaf book-cover" aria-hidden="true">
+          <div class="front">
+            <span class="book-binding"></span>
+            <div class="book-slip" lang="ja">
+              <span class="cell" data-slot="0"><span class="kana">こ</span></span>
+              <span class="cell" data-slot="1"><span class="kana">と</span></span>
+              <span class="cell" data-slot="2"><span class="kana">ば</span></span>
+              <span class="cell" data-slot="3"><span class="kana">こ</span></span>
+            </div>
+          </div>
+          <div class="back page"></div>
+        </div>
+        <article class="leaf">
+          <div class="front page">
+            <p class="name"><span lang="ja">ことば</span>, a word.<br><span lang="ja">はこ</span>, a box.<br><strong>Kotobako.</strong></p>
+            <p>A study book you carry in your pocket. Turn the page to see what’s in it.</p>
+          </div>
+          <div class="back page" lang="ja" aria-hidden="true"><div class="specimen">書く<br>書<em>きます</em><br>書<em>いて</em><br>書<em>ける</em></div></div>
+        </article>
+        <article class="leaf">
+          <div class="front page">
+            <h3>Verbs that show their workings</h3>
+            <p>97 everyday verbs in every form, from plain and polite to potential, passive and causative. What changes is always in red.</p>
+          </div>
+          <div class="back page" lang="ja" aria-hidden="true"><div class="specimen down">頭が痛い<em>んです</em></div></div>
+        </article>
+        <article class="leaf">
+          <div class="front page">
+            <h3>Grammar in small pieces</h3>
+            <p>46 lessons with furigana over the examples and the mistakes learners make. If you study with Genki, lessons show where the books teach the same point.</p>
+          </div>
+          <div class="back page" lang="ja" aria-hidden="true"><div class="specimen wide">い<em>っぽ</em>ん<br>にほん<br>さん<em>ぼ</em>ん</div></div>
+        </article>
+        <article class="leaf">
+          <div class="front page">
+            <h3>Counters that behave</h3>
+            <p>30 ways to count things, with every reading written out and the odd ones marked. Step through the numbers until they stick.</p>
+          </div>
+          <div class="back page" lang="ja" aria-hidden="true"><svg class="specimen kanji" viewBox="0 0 109 109"><use href="#hako"/></svg></div>
+        </article>
+        <article class="leaf">
+          <div class="front page">
+            <h3>Kanji, stroke by stroke</h3>
+            <p>All 2,136 everyday kanji. Tap one anywhere in the app to see it written, then trace it yourself.</p>
+          </div>
+          <div class="back page" lang="ja" aria-hidden="true"><div class="specimen genko"><span>めっちゃ</span></div></div>
+        </article>
+        <article class="leaf">
+          <div class="front page">
+            <h3>Blank pages, for you</h3>
+            <p>The Word Bank keeps the words you find yourself: overheard, half understood, not in any textbook. Add a meaning, a dialect and a folder, and export it all whenever you like.</p>
+          </div>
+          <div class="back page" lang="ja" aria-hidden="true"><div class="specimen marked">飲んで<svg class="maru" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M52 6C24 4 5 26 6 52C7 78 28 95 52 94C78 93 95 74 94 49C93 24 74 7 46 9"/></svg></div></div>
+        </article>
+        <article class="leaf">
+          <div class="front page">
+            <h3>It remembers what you miss</h3>
+            <p>Quizzes on verbs, particles, counters and verb pairs bring back your weak spots. Widgets put a verb on your Home Screen. Everything works without a connection.</p>
+          </div>
+        </article>
+      </div>
+      <div class="controls needs-js">
+        <p><button type="button" class="button outline" id="page-back" hidden>Back</button> <button type="button" class="button" id="page-next">Peek anyway</button></p>
+        <p id="page-note" aria-live="polite">No kana found yet</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="wrap wardrobe">
+      <h2>It changes its clothes, too</h2>
+      <div class="covers" role="group" aria-label="Choose a cover">
+        <button type="button" class="cover-choice" data-theme="light" aria-pressed="true"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cover"/></svg><span>Paper</span></button>
+        <button type="button" class="cover-choice" data-theme="pastel" aria-pressed="false"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cover"/></svg><span>Pastel</span></button>
+        <button type="button" class="cover-choice" data-theme="sand" aria-pressed="false"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cover"/></svg><span>Sand</span></button>
+        <button type="button" class="cover-choice" data-theme="matcha" aria-pressed="false"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cover"/></svg><span>Matcha</span></button>
+        <button type="button" class="cover-choice" data-theme="latte" aria-pressed="false"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cover"/></svg><span>Latte</span></button>
+        <button type="button" class="cover-choice" data-theme="iceCream" aria-pressed="false"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cover"/></svg><span>Ice cream</span></button>
+        <button type="button" class="cover-choice" data-theme="northernLights" aria-pressed="false"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cover"/></svg><span>Northern lights</span></button>
+        <button type="button" class="cover-choice" data-theme="nocturnal" aria-pressed="false"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cover"/></svg><span>Nocturnal</span></button>
+        <button type="button" class="cover-choice" data-theme="halloween" aria-pressed="false"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cover"/></svg><span>Halloween</span></button>
+        <button type="button" class="cover-choice" data-theme="christmas" aria-pressed="false"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cover"/></svg><span>Christmas</span></button>
+      </div>
+      <p>Ten covers, each with a day and a night side. In the app they change the paper and the ink, and the icon can match.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="cloth">
+  <div class="wrap">
+    <section class="soon" id="soon">
+      <p class="soon-slip" lang="ja" role="img" aria-label="近日公開, coming soon"><span>近</span><span>日</span><span>公</span><span>開</span></p>
+      <div class="stack">
+        <h2>Coming soon to iPhone</h2>
+        <p>The book is still being bound. Kotobako isn’t on the App Store yet, and there’s no date to promise. When it’s ready, the link will be right here.</p>
+        <p>For iPhone with iOS 26 or later. Works offline.</p>
+      </div>
+    </section>
+    <div class="colophon">
+      <p>Stroke order from <a href="https://kanjivg.tagaini.net">KanjiVG</a> © Ulrich Apel, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>. Readings and meanings from <a href="https://www.edrdg.org/wiki/index.php/KANJIDIC_Project">KANJIDIC2</a> © EDRDG, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Kotobako is not affiliated with the Genki textbooks.</p>
+      <p><a href="/privacy">Privacy policy</a> <span>[CONTACT EMAIL]</span></p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

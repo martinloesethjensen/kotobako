@@ -1,0 +1,29 @@
+name: Site
+
+# Checks the kotobako.app landing page (site/) against the app it describes. No deploy here.
+on:
+  pull_request:
+    paths: &paths
+      - "site/**"
+      - "scripts/test_site.py"
+      - "project.yml"
+      - "App/Theme/ThemePalette*.swift"
+      - "Packages/VerbKit/Sources/VerbKit/Seal/BookCover.swift"
+      - ".github/workflows/site.yml"
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python3 -m unittest discover -s scripts -p test_site.py

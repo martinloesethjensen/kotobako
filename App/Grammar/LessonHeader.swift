@@ -24,7 +24,8 @@ struct LessonHeader: View {
             }
             if let lesson {
                 HStack(spacing: 8) {
-                    Text(lesson.name)
+                    JapaneseText(lesson.name)
+                        .breaksOnlyAfter("・")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(palette.ink)
                         .padding(.horizontal, 8).padding(.vertical, 2)

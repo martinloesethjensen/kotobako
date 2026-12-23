@@ -123,15 +123,29 @@ public extension MyCourse {
 
     /// The marker of a resolved lesson, until its course's update is acknowledged.
     func marker(for lesson: CourseLesson, in context: CourseContext) -> LessonMarker? {
+        marker(for: lesson, updates: pendingUpdates(in: context))
+    }
+
+    /// The same from `updates` (`pendingUpdates(in:)`), so a list of lessons works them out once.
+    func marker(
+        for lesson: CourseLesson, updates: [(course: CatalogueCourse, changes: CourseChanges)]
+    ) -> LessonMarker? {
         guard case let .course(key) = lesson.source,
-              let changes = pendingUpdates(in: context).first(where: { $0.course.id == key.course })?.changes
+              let changes = updates.first(where: { $0.course.id == key.course })?.changes
         else { return nil }
         if changes.newLessons.contains(where: { $0.id == key.lesson }) { return .new }
         guard let change = changes.changed.first(where: { $0.lessonID == key.lesson }) else { return nil }
         let own = lessons.first { $0.id == lesson.id }?.added ?? []
         let added = change.added.filter { !own.contains($0) && lesson.items.contains($0) }.count
         return .updated(addedSinceDone: lesson.isDone ? added : 0, addedCount: added,
-                        learnerKeptRemoved: change.removed.filter(own.contains).count)
+                        learnerKeptRemoved: keptItems(of: change, in: key.course).count)
+    }
+
+    /// The items the author took out of a lesson that stay, because the learner had added them.
+    func keptItems(of change: LessonChange, in courseID: String) -> [ItemRef] {
+        let source = LessonSource.course(CourseLessonKey(course: courseID, lesson: change.lessonID))
+        let own = lessons.first { $0.source == source }?.added ?? []
+        return change.removed.filter(own.contains)
     }
 
     /// The learner has seen the course's update: the current copy becomes the one later updates are
@@ -196,7 +210,7 @@ public extension MyCourse {
     }
 
     /// Lessons their author removed from an offered course: the learner's own when they edited the
-    /// lesson or marked it done, otherwise gone.
+    /// lesson, added an item to it or marked it done, otherwise gone.
     mutating func convertRemovedLessons(in context: CourseContext) {
         for id in courseIDs {
             if let current = applicable(id, in: context) { convertRemovedLessons(of: current, in: context) }
@@ -207,7 +221,17 @@ public extension MyCourse {
         withdrawnNotices.removeAll { $0.courseID == courseID }
     }
 
-    /// Whether a lesson the author removed is still in My course as one of the learner's own.
+    /// The title of a course the learner started, from the newest copy kept; after a withdrawal from its
+    /// notice, or from a lesson that came from it. Nil when My course has nothing of it.
+    func knownTitle(ofCourse courseID: String) -> String? {
+        (latest[courseID] ?? seen[courseID])?.title
+            ?? withdrawnNotices.first { $0.courseID == courseID }?.title
+            ?? lessons.first { $0.origin?.course == courseID }?.origin?.title
+    }
+
+    /// Whether a lesson the author removed is still in My course as one of the learner's own. Ask only
+    /// right after `reconcile` or `acknowledge`: before them it isn't converted yet, and later the
+    /// learner may have deleted it.
     func keepsRemovedLesson(_ lessonID: String, of courseID: String) -> Bool {
         let id = Self.lessonID(for: .course(CourseLessonKey(course: courseID, lesson: lessonID)))
         return lessons.contains { $0.id == id && $0.source == nil && $0.origin?.course == courseID }
@@ -223,7 +247,8 @@ extension MyCourse {
         // Done, but never stored.
         if let last = pendingLessons(in: context).last(where: isGone) { _ = materialise(last.id, in: context) }
         for i in lessons.indices.reversed() where isGone(lessons[i]) {
-            if done.contains(lessons[i].doneKey) || differsFromCopy(lessons[i], in: context) {
+            // An added item is the learner's even when the author has it too by now.
+            if done.contains(lessons[i].doneKey) || !lessons[i].added.isEmpty || differsFromCopy(lessons[i], in: context) {
                 convertToOwn(at: i, in: context)
             } else {
                 lessons.remove(at: i)

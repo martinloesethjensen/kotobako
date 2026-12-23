@@ -16,7 +16,7 @@ struct CourseCard: View {
                     JapaneseText(course.title)
                         .font(.headline)
                         .foregroundStyle(palette.ink)
-                    if isNew { newPill }
+                    if isNew { CoursePill.new }
                 }
                 JapaneseText(CourseWording.credit(course.author))
                     .font(.subheadline)
@@ -42,14 +42,5 @@ struct CourseCard: View {
         .multilineTextAlignment(.leading)
         .paperCard()
         .contentShape(Rectangle())
-    }
-
-    private var newPill: some View {
-        Text("New")
-            .font(.caption2.weight(.bold))
-            .foregroundStyle(palette.onButton)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            .background(palette.button, in: Capsule())
     }
 }

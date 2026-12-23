@@ -31,9 +31,13 @@ struct CourseProgressBar: View {
     }
 }
 
-/// A lesson in My course: done or not, its name, what it holds, and "Edited" or "unreviewed".
+/// A lesson in My course: done or not, its name, what it holds, and "Edited" or "unreviewed". While an
+/// update of its course is waiting to be looked at, its marker's pill and what is new.
 struct CourseLessonRow: View {
     let lesson: CourseLesson
+    var marker: LessonMarker?
+    /// The marker in words, instead of the counts.
+    var markerText: String?
 
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -54,15 +58,17 @@ struct CourseLessonRow: View {
                         .breaksOnlyAfter("・")
                         .font(.headline)
                         .foregroundStyle(palette.ink)
-                    Text(CourseWording.counts(lesson.items))
+                    // An author's name in the marker may be Japanese.
+                    JapaneseText(markerText ?? CourseWording.counts(lesson.items))
                         .font(.subheadline)
                         .foregroundStyle(palette.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if lesson.isEdited || lesson.unreviewed {
+                if marker != nil || lesson.isEdited || lesson.unreviewed {
                     VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
-                        if lesson.isEdited { pill("Edited") }
-                        if lesson.unreviewed { pill("unreviewed") }
+                        if let marker { marker == .new ? CoursePill.new : CoursePill.updated }
+                        if lesson.isEdited { CoursePill("Edited", style: .quiet) }
+                        if lesson.unreviewed { CoursePill("unreviewed", style: .quiet) }
                     }
                 }
             }
@@ -72,14 +78,57 @@ struct CourseLessonRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
+}
 
-    private func pill(_ text: String) -> some View {
-        Text(text)
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(palette.muted)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            .overlay(Capsule().strokeBorder(palette.rule, lineWidth: 1))
-            .fixedSize()
+/// A textbook or course under "Started from": its title and what it is. Opens its overview.
+struct CourseSourceRow: View {
+    let title: String
+    let detail: String
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                JapaneseText(title)
+                    .font(.headline)
+                    .foregroundStyle(palette.ink)
+                JapaneseText(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(palette.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            RowChevron()
+        }
+        .multilineTextAlignment(.leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The heading of one source's lessons: its title and how many are done.
+struct LessonGroupHeader: View {
+    let title: String
+    let lessons: [CourseLesson]
+
+    @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        layout {
+            JapaneseText(title)
+                .font(.headline)
+                .foregroundStyle(palette.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(CourseWording.groupProgress(lessons))
+                .font(.subheadline)
+                .foregroundStyle(palette.muted)
+        }
+        .textCase(nil)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }

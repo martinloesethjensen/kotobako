@@ -3,7 +3,7 @@ public struct LessonGroup: Equatable, Sendable, Identifiable {
     public enum Kind: Hashable, Sendable {
         case textbook(String)
         case course(String)
-        /// The learner's own lessons, converted ones included.
+        /// The learner's own lessons, then the converted ones, course by course.
         case own
     }
 
@@ -39,7 +39,11 @@ public extension MyCourse {
                 groups.append(LessonGroup(kind: kind, lessons: [lesson]))
             }
         }
-        return own.lessons.isEmpty ? groups : groups + [own]
+        guard !own.lessons.isEmpty else { return groups }
+        var origins: [String?] = [nil]
+        for lesson in own.lessons where !origins.contains(lesson.origin?.course) { origins.append(lesson.origin?.course) }
+        own.lessons = origins.flatMap { origin in own.lessons.filter { $0.origin?.course == origin } }
+        return groups + [own]
     }
 
     /// The lessons in the order My course shows them: its groups, one after the other.

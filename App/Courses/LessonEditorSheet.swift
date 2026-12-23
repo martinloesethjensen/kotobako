@@ -52,6 +52,7 @@ struct LessonEditorSheet: View {
                 #endif
             }
         }
+        .holdsCourseUpdates()
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 520)
         #endif
@@ -112,6 +113,7 @@ struct LessonEditorSheet: View {
                             }
                             // Only the button acts, not the whole row.
                             .buttonStyle(.borderless)
+                            .accessibilityLabel("Put back \(item.title)")
                         }
                     }
                 } header: {
@@ -141,27 +143,14 @@ private struct LessonEditorRow: View {
     let item: LessonItem
 
     @Environment(\.palette) private var palette
-    @Environment(\.furiganaDictionary) private var furigana
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(CourseWording.singular(item.ref.kind))
                 .font(.caption)
                 .foregroundStyle(palette.muted)
-            Group {
-                switch item.content {
-                case let .verb(verb): JapaneseText(units: verb.dictionaryUnits)
-                case let .word(word): JapaneseText(units: word.headwordUnits)
-                case let .grammar(point): JapaneseText(point.title).breaksOnlyAfter("・")
-                case let .counter(counter): JapaneseText(units: counter.headwordUnits)
-                case let .verbExample(example, _): JapaneseText(example.jp)
-                case let .grammarExample(example, _): JapaneseText(example.jp)
-                case let .counterExample(example, _):
-                    JapaneseText(example.jp)
-                        .environment(\.furiganaDictionary, furigana.map { example.furigana(over: $0) })
-                }
-            }
-            .foregroundStyle(palette.ink)
+            LessonItemTitle(item: item)
+                .foregroundStyle(palette.ink)
         }
         .accessibilityElement(children: .combine)
     }

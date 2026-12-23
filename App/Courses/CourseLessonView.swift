@@ -100,6 +100,7 @@ struct CourseLessonView: View {
         #endif
         .toolbar { if let shown { toolbar(shown) } }
         .onAppear(perform: lookUp)
+        .holdsCourseUpdates()
         .onChange(of: arrived) { lookUp() }
         .sheet(item: $editing, onDismiss: lookUpAfterEdit) { LessonEditorSheet(lessonID: $0.id) }
         .lessonDialogs($dialogs, onRename: lookUpAfterEdit, onDelete: lookUpAfterEdit)
@@ -161,14 +162,14 @@ struct CourseLessonView: View {
 
     private func lessonOfMine(_ id: UUID) -> Shown? {
         let context = context
-        let lessons = courseStore.course?.resolved(in: context) ?? []
+        let lessons = courseStore.course?.orderedLessons(in: context) ?? []
         guard let index = lessons.firstIndex(where: { $0.id == id }) else { return nil }
         let lesson = lessons[index]
         var origin: String?
         var author: CourseCredit?
         switch lesson.source {
         case let .course(key):
-            let course = catalogue.course(id: key.course) ?? courseStore.course?.seen[key.course]
+            let course = courseStore.course?.courseCopy(key.course, in: context)
             origin = course?.title
             author = course?.author
         case let .textbook(key):

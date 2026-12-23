@@ -140,6 +140,151 @@ enum CourseWording {
         return formatter.string(from: date)
     }
 
+    /// A `yyyy-MM-dd` date as "10 November"; as written if unreadable.
+    static func day(_ date: String) -> String {
+        format(date, as: "d MMMM") ?? date
+    }
+
+    // MARK: - My course
+
+    /// A textbook under "Started from": "Textbook · 12 lessons · grammar by lesson number".
+    static func textbookSource(_ book: Textbook) -> String {
+        "Textbook · \(lessonCount(book.lessons - book.firstLesson + 1)) · grammar by lesson number"
+    }
+
+    /// A course under "Started from": "Kenji · Teacher · 10 lessons".
+    static func courseSource(_ course: CatalogueCourse) -> String {
+        "\(credit(course.author)) · \(lessonCount(course.lessons.count))"
+    }
+
+    /// "3 of 10 done", at the end of a group's heading.
+    static func groupProgress(_ lessons: [CourseLesson]) -> String {
+        "\(lessons.filter(\.isDone).count) of \(lessons.count) done"
+    }
+
+    /// Over the lessons that became the learner's own.
+    static func origin(_ origin: CourseOrigin) -> String {
+        "From \(origin.title), by \(authorInSentence(origin.author))"
+    }
+
+    static let courseLessonsFootnote = "Course lessons follow their course. When it updates with the app's data, "
+        + "your edits and done marks stay, and the changes come in on top."
+
+    // MARK: - Updates
+
+    static func updated(_ course: String) -> String { "\(course) was updated" }
+
+    /// "Kenji added a lesson and changed three. Your edits and done marks are kept."
+    static func updateSummary(_ changes: CourseChanges, author: CourseCredit) -> String {
+        var parts: [String] = []
+        /// The first part names the lessons; later ones only count them.
+        func add(_ verb: String, _ count: Int) {
+            guard count > 0 else { return }
+            if parts.isEmpty {
+                parts.append(count == 1 ? "\(verb) a lesson" : "\(verb) \(number(count)) lessons")
+            } else {
+                parts.append("\(verb) \(number(count))")
+            }
+        }
+        add("added", changes.newLessons.count)
+        add("changed", changes.changed.count)
+        // "took out one" could be read as one of those just named.
+        if changes.removedLessons.count == 1 {
+            parts.append("took out a lesson")
+        } else {
+            add("took out", changes.removedLessons.count)
+        }
+        let did = parts.count > 1
+            ? "\(parts.dropLast().joined(separator: ", ")) and \(parts[parts.count - 1])" : parts.first ?? ""
+        return "\(authorAtStart(author)) \(did). Your edits and done marks are kept."
+    }
+
+    /// The author's name, or their role as it starts a sentence.
+    private static func authorAtStart(_ author: CourseCredit) -> String {
+        if let name = author.name, !name.isEmpty { return name }
+        return credit(author)
+    }
+
+    /// In words up to ten.
+    private static func number(_ count: Int) -> String {
+        let words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+        return words.indices.contains(count) ? words[count] : "\(count)"
+    }
+
+    private static func newItems(_ count: Int) -> String {
+        count == 1 ? "1 new item" : "\(count) new items"
+    }
+
+    /// A marked lesson's second line, instead of its counts; nil when the marker has nothing to count.
+    /// `number` is the lesson's place in its course.
+    static func marker(_ marker: LessonMarker, items: Int, number: Int?, author: CourseCredit?) -> String? {
+        switch marker {
+        case .new:
+            return [number.map { "Lesson \($0)" }, itemCount(items)].compactMap(\.self).joined(separator: " · ")
+        case let .updated(addedSinceDone, addedCount, learnerKeptRemoved):
+            var parts: [String] = []
+            if addedSinceDone > 0 {
+                parts.append("\(addedSinceDone) new since you finished it")
+            } else if addedCount > 0 {
+                parts.append(newItems(addedCount))
+            }
+            if learnerKeptRemoved > 0 {
+                let by = author.map(authorInSentence) ?? "the author"
+                parts.append("\(learnerKeptRemoved) taken out by \(by); your copy stays")
+            }
+            return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        }
+    }
+
+    // MARK: - What changed
+
+    static func whatChangedIntro(course: CatalogueCourse, startedOn: String?) -> String {
+        let data = "\(course.title), with the \(day(course.since)) data."
+        return startedOn.map { "\(data) Since you started it on \(day($0))." } ?? data
+    }
+
+    /// "Lesson 3 · 買い物 · you marked it done": the parts of a lesson's heading around its title.
+    static func whatChangedHeading(number: Int?, title: String, isNew: Bool, isRemoved: Bool, isDone: Bool) -> String {
+        var parts = [number.map { "Lesson \($0)" } ?? "Lesson", title]
+        if isNew { parts.append("new") }
+        if isRemoved { parts.append("taken out") }
+        if isDone && !isRemoved { parts.append("you marked it done") }
+        return parts.joined(separator: " · ")
+    }
+
+    static func stillDone(newItems count: Int) -> String {
+        "Still marked done. Open it if you want to look at the new \(count == 1 ? "item" : "items")."
+    }
+
+    /// Under an item the author took out that the learner had added.
+    static func keptItem(author: CourseCredit) -> String {
+        "\(authorAtStart(author)) took it out. You had added it yourself, so it stays in your lesson."
+    }
+
+    static let lessonRenamed = "The lesson has a new name."
+
+    static func removedLesson(isKept: Bool) -> String {
+        isKept ? "It's one of your own lessons now." : "It's no longer in My course."
+    }
+
+    static let whatChangedFootnote = "Updates never touch your quiz history, favourites or Word Bank. "
+        + "A lesson you deleted from My course stays deleted."
+
+    // MARK: - Withdrawal
+
+    static func withdrawn(_ course: String) -> String { "\(course) is no longer offered" }
+
+    static func withdrawnDetail(_ lessons: Int) -> String {
+        lessons == 1
+            ? "Its 1 lesson stays in My course as your own, with everything you marked done. It won't get updates."
+            : "Its \(lessons) lessons stay in My course as your own, with everything you marked done. They won't get updates."
+    }
+
+    /// An old link to a course that is gone.
+    static func noLongerOffered(_ course: String?) -> String {
+        "\(course ?? "This course") isn't in the app any more. If you started it, its lessons are in My course."
+    }
+
     /// The picker's footnote for the newest course's `since` date (`yyyy-MM-dd`); nil if unreadable.
     static func dataDate(_ release: String, isOffline: Bool) -> String? {
         guard let day = format(release, as: "d MMMM") else { return nil }

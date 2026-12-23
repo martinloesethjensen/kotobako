@@ -217,8 +217,10 @@ public struct MyCourse: Codable, Equatable, Sendable {
     // MARK: - Adding sources
 
     /// "Add after your lessons": the course's lessons come after every current lesson. Adding it again
-    /// is an explicit ask, so lessons the learner deleted from it come back.
+    /// is an explicit ask, so lessons the learner deleted from it come back. An older revision than the
+    /// newest one applied here (the bundled file, after the saved one was lost) gives way to that one.
     public mutating func addCourse(_ course: CatalogueCourse, in context: CourseContext, on date: Date = .now) {
+        let course = latest[course.id].flatMap { $0.revision > course.revision ? $0 : nil } ?? course
         lessons.append(contentsOf: pendingLessons(in: context))
         // The copies are replaced below, and with them what such a lesson resolves from.
         convertRemovedLessons(of: course, in: context)
@@ -394,7 +396,7 @@ public struct MyCourse: Codable, Equatable, Sendable {
     }
 
     /// The course as offered, else the newest copy kept on this device.
-    func courseCopy(_ courseID: String, in context: CourseContext) -> CatalogueCourse? {
+    public func courseCopy(_ courseID: String, in context: CourseContext) -> CatalogueCourse? {
         offered(courseID, in: context) ?? latest[courseID] ?? seen[courseID]
     }
 

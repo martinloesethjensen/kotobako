@@ -192,6 +192,54 @@ final class CourseChangesTests: XCTestCase {
                        [.updated(addedSinceDone: 0, addedCount: 0, learnerKeptRemoved: 0), nil, nil])
     }
 
+    func testMarkersFromUpdatesComputedOnceMatchTheSingleLookups() {
+        var mine = MyCourse.starting(course: course(1, [morning, shopping]))
+        _ = mine.addLesson(named: "Mine")
+        let context = ctx([course(2, [with(morning, morning.items + [g("kara")]), shopping, evening])])
+        let updates = mine.pendingUpdates(in: context)
+        let lessons = mine.resolved(in: context)
+        XCTAssertEqual(lessons.map { mine.marker(for: $0, updates: updates) }, lessons.map { mine.marker(for: $0, in: context) })
+        XCTAssertEqual(lessons.map { mine.marker(for: $0, updates: updates) },
+                       [.updated(addedSinceDone: 0, addedCount: 1, learnerKeptRemoved: 0), nil, nil, .new])
+    }
+
+    func testKeptItemsAreTheRemovedOnesTheLearnerHadAdded() {
+        var mine = MyCourse.starting(course: course(1, [morning, shopping]))
+        mine.add(g("kara"), to: lessonID("l00001"), in: ctx([]))
+        let change = LessonChange(lessonID: "l00001", title: "Morning", added: [], removed: [g("node"), g("kara")], renamed: false)
+        XCTAssertEqual(mine.keptItems(of: change, in: id), [g("kara")])
+        XCTAssertEqual(mine.keptItems(of: change, in: "zzzzzz"), [])
+    }
+
+    // MARK: Adding a course again
+
+    /// The bundled file after the saved one was lost must not bring an old revision back.
+    func testAddingAnOlderRevisionKeepsTheNewestCopy() {
+        let newest = course(3, [morning, evening])
+        var mine = MyCourse.starting(course: newest)
+        let old = course(1, [morning, shopping])
+        for lesson in ["l00001", "l00011"] { mine.deleteLesson(lessonID(lesson), in: ctx([newest])) }
+        mine.addCourse(old, in: ctx([old]))
+        XCTAssertEqual(mine.seen[id], newest)
+        XCTAssertEqual(mine.latest[id], newest)
+        XCTAssertEqual(mine.lessons.map(\.source), [source("l00001"), source("l00011")])
+        let newer = course(4, [morning])
+        mine.addCourse(newer, in: ctx([newer]))
+        XCTAssertEqual(mine.latest[id], newer)
+    }
+
+    // MARK: Titles
+
+    func testACoursesTitleOutlivesItsWithdrawalAndTheNotice() {
+        var mine = MyCourse.starting(course: course(1, [morning]))
+        XCTAssertEqual(mine.knownTitle(ofCourse: id), "Everyday")
+        mine.reconcile(in: ctx([], withdrawn: [id]))
+        XCTAssertEqual(mine.knownTitle(ofCourse: id), "Everyday")
+        mine.dismissWithdrawnNotice(id)
+        XCTAssertEqual(mine.knownTitle(ofCourse: id), "Everyday")
+        XCTAssertNil(mine.knownTitle(ofCourse: "zzzzzz"))
+    }
+
     // MARK: Withdrawal
 
     func testWithdrawnCourseBecomesOwnLessons() {
@@ -338,6 +386,17 @@ final class CourseChangesTests: XCTestCase {
         XCTAssertFalse(mine.keepsRemovedLesson("l00005", of: id))
     }
 
+    /// The author added the learner's item too, so the lesson looks unedited; it was still the learner's pick.
+    func testARemovedLessonWithAnItemTheLearnerAddedIsKept() {
+        let start = course(1, [morning, shopping])
+        var mine = MyCourse.starting(course: start)
+        mine.add(g("kara"), to: lessonID("l00005"), in: ctx([start]))
+        mine.reconcile(in: ctx([course(2, [morning, with(shopping, shopping.items + [g("kara")])])]))
+        mine.reconcile(in: ctx([course(3, [morning])]))
+        XCTAssertTrue(mine.keepsRemovedLesson("l00005", of: id))
+        XCTAssertEqual(mine.lessons.last?.added, shopping.items + [g("kara")])
+    }
+
     /// Marking a lesson done doesn't store it, but it still counts as the learner's when it goes.
     func testADoneLessonThatWasNeverStoredIsKeptWhenTheAuthorRemovesIt() {
         var mine = MyCourse.starting(course: course(1, [morning]))
@@ -443,5 +502,21 @@ final class CourseChangesTests: XCTestCase {
         XCTAssertEqual(mine.orderedLessons(in: context).last?.id, custom)
         XCTAssertEqual(mine.nextLesson(in: context)?.name, "Morning")
         XCTAssertEqual(MyCourse().lessonGroups(in: context), [])
+    }
+
+    /// The learner's own lessons first, then the converted ones, course by course.
+    func testOwnLessonsAreFollowedByConvertedOnesPerCourse() {
+        var mine = MyCourse.starting(course: course(1, [morning, shopping]))
+        _ = mine.addLesson(named: "Mine")
+        mine.addCourse(course(1, [evening], id: "d8k2mq"), in: ctx([]))
+        // An evening lesson of the first course, stored after the other course's.
+        mine.addCourse(course(2, [morning, shopping, evening]), in: ctx([]))
+        let gone = ctx([], withdrawn: [id, "d8k2mq"])
+        mine.reconcile(in: gone)
+        let groups = mine.lessonGroups(in: gone)
+        XCTAssertEqual(groups.map(\.kind), [.own])
+        XCTAssertEqual(groups[0].lessons.map(\.name), ["Mine", "Morning", "Shopping", "Evening", "Evening"])
+        XCTAssertEqual(groups[0].lessons.map(\.origin?.course), [nil, id, id, id, "d8k2mq"])
+        XCTAssertEqual(mine.orderedLessons(in: gone), groups[0].lessons)
     }
 }

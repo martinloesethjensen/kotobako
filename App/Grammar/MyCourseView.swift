@@ -2,7 +2,8 @@ import SwiftUI
 import VerbKit
 
 /// Settings › Grammar › My course: choose where to start (`CoursePickerView`), then the lessons with how far
-/// the learner is. A lesson opens in `CourseLessonView`; `LessonEditorSheet` edits it.
+/// the learner is, by the textbook or course they come from, with the notices of updated and withdrawn
+/// courses on top. A lesson opens in `CourseLessonView`; `LessonEditorSheet` edits it.
 struct MyCourseView: View {
     @Environment(\.palette) private var palette
     @Environment(VerbStore.self) private var verbStore
@@ -16,9 +17,10 @@ struct MyCourseView: View {
     @State private var dialogs = LessonDialogs()
     @State private var editing: EditedLesson?
     @State private var openLesson: CourseLessonView.Place?
-    /// The overview the start picker opened.
+    /// The overview the start picker or a "Started from" row opened.
     @State private var selection: CoursePickerSelection?
     @State private var addingFromCourse = false
+    @State private var whatChanged: WhatChanged?
 
     private var textbooks: [Textbook] { verbStore.textbooks }
     private var context: CourseContext {
@@ -41,6 +43,7 @@ struct MyCourseView: View {
             CourseSelectionView(selection: selection) { self.selection = nil }
         }
         .navigationDestination(item: $openLesson) { CourseLessonView($0) }
+        .sheet(item: $whatChanged) { WhatChangedSheet(changed: $0) }
         // Closing this pops the picker and any overview above it, back to the lessons.
         .navigationDestination(isPresented: $addingFromCourse) {
             AddFromCourseView(textbooks: textbooks) { addingFromCourse = false }
@@ -61,31 +64,40 @@ struct MyCourseView: View {
     // MARK: - Course
 
     private func courseList(_ course: MyCourse) -> some View {
-        let lessons = course.resolved(in: context)
+        let context = context
+        let groups = course.lessonGroups(in: context)
+        let updates = course.pendingUpdates(in: context)
         return List {
-            if lessons.isEmpty {
-                Section { Text("No lessons yet").foregroundStyle(palette.muted) }
-                    .paperRow()
-            } else {
-                Section {
-                    CourseProgressBar(lessons: lessons)
-                }
-                .paperRow()
-                Section { ForEach(lessons) { lessonRow($0) } }
-                    .paperRow()
+            ForEach(course.withdrawnNotices) { notice in
+                Section { WithdrawnNotice(notice: notice) }
             }
+            .paperRow()
+            ForEach(updates, id: \.course.id) { update in
+                Section { CourseUpdateNotice(course: update.course, changes: update.changes, whatChanged: $whatChanged) }
+            }
+            .paperRow()
             Section {
-                // No start-empty there: it would wipe this course.
-                Button { addingFromCourse = true } label: {
-                    HStack {
-                        Text("Add lessons from a course").foregroundStyle(palette.ink)
-                        Spacer()
-                        RowChevron()
-                    }
-                    .contentShape(Rectangle())
+                if groups.isEmpty {
+                    Text("No lessons yet").foregroundStyle(palette.muted)
+                } else {
+                    CourseProgressBar(lessons: groups.flatMap(\.lessons))
                 }
             }
             .paperRow()
+            startedFrom(groups, course: course, context: context)
+            ForEach(groups) { group in
+                Section {
+                    groupRows(group, course: course, updates: updates)
+                } header: {
+                    LessonGroupHeader(title: title(of: group.kind, course: course, context: context), lessons: group.lessons)
+                }
+            }
+            .paperRow()
+            if groups.contains(where: \.isCourse) {
+                Section {} footer: {
+                    Text(CourseWording.courseLessonsFootnote).foregroundStyle(palette.muted)
+                }
+            }
             Section {
                 Button("Reset course", role: .destructive) { confirmingReset = true }
             }
@@ -115,8 +127,77 @@ struct MyCourseView: View {
         .sheet(item: $editing) { LessonEditorSheet(lessonID: $0.id) }
     }
 
-    private func lessonRow(_ lesson: CourseLesson) -> some View {
-        Button { openLesson = .myCourse(lesson.id) } label: { CourseLessonRow(lesson: lesson) }
+    // MARK: - Started from
+
+    /// What My course follows, each row opening its overview, and the way to add more.
+    private func startedFrom(_ groups: [LessonGroup], course: MyCourse, context: CourseContext) -> some View {
+        Section {
+            ForEach(groups) { group in
+                switch group.kind {
+                case let .textbook(id):
+                    if let book = context.textbooks.first(where: { $0.id == id }) {
+                        sourceRow(book.title, detail: CourseWording.textbookSource(book), opens: .textbook(id))
+                    }
+                case let .course(id):
+                    if let source = course.courseCopy(id, in: context) {
+                        sourceRow(source.title, detail: CourseWording.courseSource(source), opens: .course(id))
+                    }
+                case .own:
+                    EmptyView()
+                }
+            }
+            // No start-empty there: it would wipe this course.
+            Button { addingFromCourse = true } label: {
+                HStack {
+                    Text("Add lessons from a course").foregroundStyle(palette.ink)
+                    Spacer()
+                    RowChevron()
+                }
+                .contentShape(Rectangle())
+            }
+        } header: {
+            Text("Started from")
+        }
+        .paperRow()
+    }
+
+    private func sourceRow(_ title: String, detail: String, opens source: CoursePickerSelection) -> some View {
+        Button { selection = source } label: { CourseSourceRow(title: title, detail: detail) }
+            .buttonStyle(.plain)
+    }
+
+    // MARK: - Lessons
+
+    private func title(of kind: LessonGroup.Kind, course: MyCourse, context: CourseContext) -> String {
+        switch kind {
+        case let .textbook(id): context.textbooks.first { $0.id == id }?.title ?? id
+        case let .course(id): course.courseCopy(id, in: context)?.title ?? "Course"
+        case .own: "Your lessons"
+        }
+    }
+
+    /// A group's lessons; the converted ones of the learner's own come under where they are from.
+    private func groupRows(
+        _ group: LessonGroup, course: MyCourse, updates: [(course: CatalogueCourse, changes: CourseChanges)]
+    ) -> some View {
+        ForEach(Array(group.lessons.enumerated()), id: \.element.id) { index, lesson in
+            if let origin = lesson.origin, index == 0 || group.lessons[index - 1].origin?.course != origin.course {
+                JapaneseText(CourseWording.origin(origin))
+                    .font(.footnote)
+                    .foregroundStyle(palette.muted)
+            }
+            lessonRow(lesson, course: course, updates: updates)
+        }
+    }
+
+    private func lessonRow(
+        _ lesson: CourseLesson, course: MyCourse, updates: [(course: CatalogueCourse, changes: CourseChanges)]
+    ) -> some View {
+        let marker = course.marker(for: lesson, updates: updates)
+        return Button { openLesson = .myCourse(lesson.id) } label: {
+            CourseLessonRow(lesson: lesson, marker: marker,
+                            markerText: marker.flatMap { markerText($0, lesson: lesson, updates: updates) })
+        }
             .buttonStyle(.plain)
             // Delete has no role: that would take the row away before the learner confirms.
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -129,6 +210,22 @@ struct MyCourseView: View {
                 Button("Rename…", systemImage: "pencil") { dialogs.rename(lesson) }
                 Button("Delete lesson", systemImage: "trash", role: .destructive) { dialogs.delete(lesson) }
             }
+    }
+
+    private func markerText(
+        _ marker: LessonMarker, lesson: CourseLesson, updates: [(course: CatalogueCourse, changes: CourseChanges)]
+    ) -> String? {
+        guard case let .course(key) = lesson.source else { return nil }
+        let source = updates.first { $0.course.id == key.course }?.course
+        return CourseWording.marker(
+            marker, items: lesson.items.count,
+            number: source?.lessons.firstIndex { $0.id == key.lesson }.map { $0 + 1 }, author: source?.author)
+    }
+}
+
+private extension LessonGroup {
+    var isCourse: Bool {
+        if case .course = kind { true } else { false }
     }
 }
 
@@ -146,3 +243,8 @@ private struct AddFromCourseView: View {
             }
     }
 }
+
+#if DEBUG
+#Preview("My course, light") { CoursePreview.myCourse(.current) }
+#Preview("My course, dark") { CoursePreview.myCourse(.current).preferredColorScheme(.dark) }
+#endif

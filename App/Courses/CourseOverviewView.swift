@@ -63,10 +63,12 @@ struct CourseOverviewView: View {
                 PaperEmptyState("Courses download with the app's data",
                                 message: "They'll appear here next time you're online. Nothing to do.")
             case .ready:
-                let title = courseStore.course?.knownTitle(ofCourse: courseID)
-                // Courses sync late, so an unknown id may simply not have arrived yet.
-                if catalogue.isWithdrawn(courseID) || title != nil {
-                    PaperEmptyState("No longer offered", message: CourseWording.noLongerOffered(title)) {
+                let mine = courseStore.course
+                // Courses sync late, so an unknown id, or a course My course follows, may simply not have
+                // arrived yet.
+                if catalogue.isWithdrawn(courseID) || mine?.wasWithdrawn(courseID) == true {
+                    PaperEmptyState("No longer offered",
+                                    message: CourseWording.noLongerOffered(mine?.knownTitle(ofCourse: courseID))) {
                         Button("Open My course", action: onFinish)
                     }
                 } else {

@@ -7,6 +7,8 @@ struct WhatChanged: Identifiable {
     struct Lesson: Identifiable {
         let id: String
         let heading: String
+        /// New, done or taken out, under the heading.
+        var status: String?
         var added: [LessonItem] = []
         var removed: [LessonItem] = []
         /// The ones among `removed` that stay, because the learner had added them.
@@ -34,14 +36,13 @@ struct WhatChanged: Identifiable {
 
         // In the course's order, then the lessons it no longer has.
         var lessons = course.lessons.enumerated().compactMap { index, item -> Lesson? in
-            func heading(isNew: Bool, isDone: Bool) -> String {
-                CourseWording.whatChangedHeading(
-                    number: index + 1, title: item.title, isNew: isNew, isRemoved: false, isDone: isDone)
-            }
+            let heading = CourseWording.whatChangedHeading(number: index + 1, title: item.title)
             let own = lesson(item.id)
             let isDone = own?.isDone ?? false
             if changes.newLessons.contains(where: { $0.id == item.id }) {
-                return Lesson(id: item.id, heading: heading(isNew: true, isDone: isDone), added: resolve(item.items))
+                return Lesson(id: item.id, heading: heading,
+                              status: CourseWording.whatChangedStatus(isNew: true, isDone: isDone),
+                              added: resolve(item.items))
             }
             guard let change = changes.changed.first(where: { $0.lessonID == item.id }) else { return nil }
             var notes: [String] = []
@@ -49,15 +50,16 @@ struct WhatChanged: Identifiable {
             if let own, case let .updated(sinceDone, _, _)? = before.marker(for: own, updates: updates), sinceDone > 0 {
                 notes.append(CourseWording.stillDone(newItems: sinceDone))
             }
-            return Lesson(id: item.id, heading: heading(isNew: false, isDone: isDone), added: resolve(change.added),
-                          removed: resolve(change.removed),
+            return Lesson(id: item.id, heading: heading,
+                          status: CourseWording.whatChangedStatus(isNew: false, isDone: isDone),
+                          added: resolve(change.added), removed: resolve(change.removed),
                           kept: Set(before.keptItems(of: change, in: course.id)), notes: notes)
         }
         lessons += changes.removedLessons.map { item in
             Lesson(
                 id: item.id,
-                heading: CourseWording.whatChangedHeading(
-                    number: nil, title: item.title, isNew: false, isRemoved: true, isDone: false),
+                heading: CourseWording.whatChangedHeading(number: nil, title: item.title),
+                status: CourseWording.whatChangedTakenOut,
                 notes: [CourseWording.removedLesson(isKept: after.keepsRemovedLesson(item.id, of: course.id))]
             )
         }
@@ -106,11 +108,20 @@ struct WhatChangedSheet: View {
 
     private func lessonCard(_ lesson: WhatChanged.Lesson) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            JapaneseText(lesson.heading)
-                .breaksOnlyAfter("・")
-                .font(.headline)
-                .foregroundStyle(palette.ink)
-                .accessibilityAddTraits(.isHeader)
+            // The status has its own line: after a title that wraps only after ・ it would stick to its end.
+            VStack(alignment: .leading, spacing: 2) {
+                JapaneseText(lesson.heading)
+                    .breaksOnlyAfter("・")
+                    .font(.headline)
+                    .foregroundStyle(palette.ink)
+                if let status = lesson.status {
+                    Text(status)
+                        .font(.subheadline)
+                        .foregroundStyle(palette.muted)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
             ForEach(lesson.added) { row($0, isAdded: true, isKept: false) }
             ForEach(lesson.removed) { row($0, isAdded: false, isKept: lesson.kept.contains($0.ref)) }
             ForEach(lesson.notes, id: \.self) { note($0) }

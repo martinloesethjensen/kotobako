@@ -84,12 +84,25 @@ struct MyCourseView: View {
                 }
             }
             .paperRow()
-            startedFrom(groups, course: course, context: context)
+            startedFrom(course, context: context)
             ForEach(groups) { group in
-                Section {
-                    groupRows(group, course: course, updates: updates)
-                } header: {
-                    LessonGroupHeader(title: title(of: group.kind, course: course, context: context), lessons: group.lessons)
+                ForEach(group.cards) { card in
+                    Section {
+                        ForEach(card.lessons) { lessonRow($0, course: course, updates: updates) }
+                    } header: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            if card.isFirst {
+                                LessonGroupHeader(title: title(of: group.kind, course: course, context: context),
+                                                  lessons: group.lessons)
+                            }
+                            if let origin = card.origin {
+                                JapaneseText(CourseWording.origin(origin))
+                                    .font(.footnote)
+                                    .foregroundStyle(palette.muted)
+                                    .textCase(nil)
+                            }
+                        }
+                    }
                 }
             }
             .paperRow()
@@ -129,21 +142,18 @@ struct MyCourseView: View {
 
     // MARK: - Started from
 
-    /// What My course follows, each row opening its overview, and the way to add more.
-    private func startedFrom(_ groups: [LessonGroup], course: MyCourse, context: CourseContext) -> some View {
+    /// What My course follows, each row opening its overview, and the way to add more. By what it follows, not
+    /// by its lessons: a course whose lessons were all deleted can still be updated.
+    private func startedFrom(_ course: MyCourse, context: CourseContext) -> some View {
         Section {
-            ForEach(groups) { group in
-                switch group.kind {
-                case let .textbook(id):
-                    if let book = context.textbooks.first(where: { $0.id == id }) {
-                        sourceRow(book.title, detail: CourseWording.textbookSource(book), opens: .textbook(id))
-                    }
-                case let .course(id):
-                    if let source = course.courseCopy(id, in: context) {
-                        sourceRow(source.title, detail: CourseWording.courseSource(source), opens: .course(id))
-                    }
-                case .own:
-                    EmptyView()
+            ForEach(course.baseBookIDs, id: \.self) { id in
+                if let book = context.textbooks.first(where: { $0.id == id }) {
+                    sourceRow(book.title, detail: CourseWording.textbookSource(book), opens: .textbook(id))
+                }
+            }
+            ForEach(course.courseIDs, id: \.self) { id in
+                if let source = course.courseCopy(id, in: context) {
+                    sourceRow(source.title, detail: CourseWording.courseSource(source), opens: .course(id))
                 }
             }
             // No start-empty there: it would wipe this course.
@@ -156,7 +166,7 @@ struct MyCourseView: View {
                 .contentShape(Rectangle())
             }
         } header: {
-            Text("Started from")
+            LessonGroupHeader(title: "Started from")
         }
         .paperRow()
     }
@@ -173,20 +183,6 @@ struct MyCourseView: View {
         case let .textbook(id): context.textbooks.first { $0.id == id }?.title ?? id
         case let .course(id): course.courseCopy(id, in: context)?.title ?? "Course"
         case .own: "Your lessons"
-        }
-    }
-
-    /// A group's lessons; the converted ones of the learner's own come under where they are from.
-    private func groupRows(
-        _ group: LessonGroup, course: MyCourse, updates: [(course: CatalogueCourse, changes: CourseChanges)]
-    ) -> some View {
-        ForEach(Array(group.lessons.enumerated()), id: \.element.id) { index, lesson in
-            if let origin = lesson.origin, index == 0 || group.lessons[index - 1].origin?.course != origin.course {
-                JapaneseText(CourseWording.origin(origin))
-                    .font(.footnote)
-                    .foregroundStyle(palette.muted)
-            }
-            lessonRow(lesson, course: course, updates: updates)
         }
     }
 
@@ -224,6 +220,26 @@ struct MyCourseView: View {
 }
 
 private extension LessonGroup {
+    /// The group's lessons on one card, except the learner's own: those converted from a course get a card
+    /// per course, under a line saying where they are from.
+    struct Card: Identifiable {
+        var id: UUID
+        /// The group's heading goes over this one.
+        var isFirst: Bool
+        var origin: CourseOrigin?
+        var lessons: [CourseLesson]
+    }
+
+    var cards: [Card] {
+        lessons.reduce(into: []) { cards, lesson in
+            if let last = cards.indices.last, cards[last].origin?.course == lesson.origin?.course {
+                cards[last].lessons.append(lesson)
+            } else {
+                cards.append(Card(id: lesson.id, isFirst: cards.isEmpty, origin: lesson.origin, lessons: [lesson]))
+            }
+        }
+    }
+
     var isCourse: Bool {
         if case .course = kind { true } else { false }
     }

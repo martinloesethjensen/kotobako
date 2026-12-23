@@ -239,18 +239,25 @@ enum CourseWording {
     // MARK: - What changed
 
     static func whatChangedIntro(course: CatalogueCourse, startedOn: String?) -> String {
-        let data = "\(course.title), with the \(day(course.since)) data."
-        return startedOn.map { "\(data) Since you started it on \(day($0))." } ?? data
+        startedOn.map { "\(course.title). You started it on \(day($0))." } ?? "\(course.title)."
     }
 
-    /// "Lesson 3 · 買い物 · you marked it done": the parts of a lesson's heading around its title.
-    static func whatChangedHeading(number: Int?, title: String, isNew: Bool, isRemoved: Bool, isDone: Bool) -> String {
-        var parts = [number.map { "Lesson \($0)" } ?? "Lesson", title]
-        if isNew { parts.append("new") }
-        if isRemoved { parts.append("taken out") }
-        if isDone && !isRemoved { parts.append("you marked it done") }
-        return parts.joined(separator: " · ")
+    /// "Lesson 3 · 買い物"; `number` is nil for a lesson its course no longer has.
+    static func whatChangedHeading(number: Int?, title: String) -> String {
+        "\(number.map { "Lesson \($0)" } ?? "Lesson") · \(title)"
     }
+
+    /// On its own line under the heading: "New", "You marked it done", "New · you marked it done".
+    static func whatChangedStatus(isNew: Bool, isDone: Bool) -> String? {
+        switch (isNew, isDone) {
+        case (true, true): "New · you marked it done"
+        case (true, false): "New"
+        case (false, true): "You marked it done"
+        case (false, false): nil
+        }
+    }
+
+    static let whatChangedTakenOut = "Taken out"
 
     static func stillDone(newItems count: Int) -> String {
         "Still marked done. Open it if you want to look at the new \(count == 1 ? "item" : "items")."

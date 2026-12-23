@@ -106,10 +106,10 @@ struct CourseSourceRow: View {
     }
 }
 
-/// The heading of one source's lessons: its title and how many are done.
+/// A section heading of My course: one source's title and how many of its lessons are done, or a title alone.
 struct LessonGroupHeader: View {
     let title: String
-    let lessons: [CourseLesson]
+    var lessons: [CourseLesson]?
 
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -123,9 +123,11 @@ struct LessonGroupHeader: View {
                 .font(.headline)
                 .foregroundStyle(palette.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(CourseWording.groupProgress(lessons))
-                .font(.subheadline)
-                .foregroundStyle(palette.muted)
+            if let lessons {
+                Text(CourseWording.groupProgress(lessons))
+                    .font(.subheadline)
+                    .foregroundStyle(palette.muted)
+            }
         }
         .textCase(nil)
         .accessibilityElement(children: .combine)

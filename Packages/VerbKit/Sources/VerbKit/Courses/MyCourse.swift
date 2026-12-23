@@ -165,6 +165,9 @@ public struct MyCourse: Codable, Equatable, Sendable {
     public var lessons: [CourseLessonEdit]
     public var removedSources: [LessonSource]
     public var done: Set<DoneKey>
+    /// The course revision each done course lesson was finished on: what its author added up to then is
+    /// not new since. Missing for a lesson marked done before this was stored.
+    public var doneRevision: [DoneKey: Int]
     /// Each started course as the learner last acknowledged it: what an update is compared with.
     public var seen: [String: CatalogueCourse]
     /// The newest offered copy of each started course this device has applied, so a withdrawal or a
@@ -176,8 +179,9 @@ public struct MyCourse: Codable, Equatable, Sendable {
     public var withdrawnNotices: [WithdrawnCourseNotice]
 
     public init(baseBookIDs: [String] = [], courseIDs: [String] = [], lessons: [CourseLessonEdit] = [],
-                removedSources: [LessonSource] = [], done: Set<DoneKey> = [], seen: [String: CatalogueCourse] = [:],
-                latest: [String: CatalogueCourse] = [:], startedOn: [String: String] = [:],
+                removedSources: [LessonSource] = [], done: Set<DoneKey> = [], doneRevision: [DoneKey: Int] = [:],
+                seen: [String: CatalogueCourse] = [:], latest: [String: CatalogueCourse] = [:],
+                startedOn: [String: String] = [:],
                 withdrawnNotices: [WithdrawnCourseNotice] = []) {
         self.format = Self.currentFormat
         self.baseBookIDs = baseBookIDs
@@ -185,6 +189,7 @@ public struct MyCourse: Codable, Equatable, Sendable {
         self.lessons = lessons
         self.removedSources = removedSources
         self.done = done
+        self.doneRevision = doneRevision
         self.seen = seen
         self.latest = latest
         self.startedOn = startedOn
@@ -258,7 +263,19 @@ public struct MyCourse: Codable, Equatable, Sendable {
 
     public mutating func setDone(_ isDone: Bool, lesson id: UUID, in context: CourseContext) {
         guard let edit = (lessons + pendingLessons(in: context)).first(where: { $0.id == id }) else { return }
-        if isDone { done.insert(edit.doneKey) } else { done.remove(edit.doneKey) }
+        guard isDone else {
+            clearDone(edit.doneKey)
+            return
+        }
+        done.insert(edit.doneKey)
+        if case let .course(key) = edit.source { doneRevision[edit.doneKey] = latest[key.course]?.revision }
+    }
+
+    /// Takes a done mark away, with the revision it was made on. False when there was none.
+    @discardableResult
+    mutating func clearDone(_ key: DoneKey) -> Bool {
+        doneRevision[key] = nil
+        return done.remove(key) != nil
     }
 
     /// Done and total lessons among those `matching`.
@@ -288,15 +305,22 @@ public struct MyCourse: Codable, Equatable, Sendable {
         lessons[i].name = name
     }
 
+    /// Stores a course lesson that is only following its course so far, when the learner opens it: they can
+    /// still mark it done or edit it if its author removes it meanwhile. Any other lesson is left as it is.
+    public mutating func keepLesson(_ id: UUID, in context: CourseContext) {
+        guard case .course = pendingLessons(in: context).first(where: { $0.id == id })?.source else { return }
+        _ = materialise(id, in: context)
+    }
+
     /// Deleting a linked lesson records its source so it does not come back. A source lesson that has
     /// no edit yet only has its source recorded.
     public mutating func deleteLesson(_ id: UUID, in context: CourseContext) {
         if let i = lessons.firstIndex(where: { $0.id == id }) {
             let edit = lessons.remove(at: i)
-            done.remove(edit.doneKey)
+            clearDone(edit.doneKey)
             if let source = edit.source { recordRemoved(source) }
         } else if let pending = pendingLessons(in: context).first(where: { $0.id == id }), let source = pending.source {
-            done.remove(pending.doneKey)
+            clearDone(pending.doneKey)
             recordRemoved(source)
         }
     }
@@ -506,8 +530,14 @@ public struct MyCourse: Codable, Equatable, Sendable {
     // MARK: - Coding
 
     private enum CodingKeys: String, CodingKey {
-        case format, baseBookIDs, courseIDs, lessons, removedSources, done, seen, latest, startedOn, withdrawnNotices
-        case removedBaseLessons
+        case format, baseBookIDs, courseIDs, lessons, removedSources, done, doneRevision, seen, latest, startedOn
+        case withdrawnNotices, removedBaseLessons
+    }
+
+    /// `doneRevision` as stored: a list, since its keys aren't strings.
+    private struct DoneRevision: Codable {
+        var lesson: DoneKey
+        var revision: Int
     }
 
     /// The first format's lesson: grammar ids as strings and a textbook `base`.
@@ -536,6 +566,7 @@ public struct MyCourse: Codable, Equatable, Sendable {
             removedSources = (try c.decodeIfPresent([LessonKey].self, forKey: .removedBaseLessons) ?? [])
                 .map(LessonSource.textbook)
             done = []
+            doneRevision = [:]
             seen = [:]
             latest = [:]
             startedOn = [:]
@@ -545,6 +576,9 @@ public struct MyCourse: Codable, Equatable, Sendable {
             lessons = try c.decode([CourseLessonEdit].self, forKey: .lessons)
             removedSources = try c.decodeIfPresent([LessonSource].self, forKey: .removedSources) ?? []
             done = try c.decodeIfPresent(Set<DoneKey>.self, forKey: .done) ?? []
+            doneRevision = Dictionary(
+                (try c.decodeIfPresent([DoneRevision].self, forKey: .doneRevision) ?? []).map { ($0.lesson, $0.revision) },
+                uniquingKeysWith: max)
             seen = try c.decodeIfPresent([String: CatalogueCourse].self, forKey: .seen) ?? [:]
             latest = try c.decodeIfPresent([String: CatalogueCourse].self, forKey: .latest) ?? [:]
             startedOn = try c.decodeIfPresent([String: String].self, forKey: .startedOn) ?? [:]
@@ -560,6 +594,8 @@ public struct MyCourse: Codable, Equatable, Sendable {
         try c.encode(lessons, forKey: .lessons)
         try c.encode(removedSources, forKey: .removedSources)
         try c.encode(done.sorted { "\($0)" < "\($1)" }, forKey: .done)
+        try c.encode(doneRevision.map { DoneRevision(lesson: $0.key, revision: $0.value) }
+            .sorted { "\($0.lesson)" < "\($1.lesson)" }, forKey: .doneRevision)
         try c.encode(seen, forKey: .seen)
         try c.encode(latest, forKey: .latest)
         try c.encode(startedOn, forKey: .startedOn)

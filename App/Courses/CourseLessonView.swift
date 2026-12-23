@@ -73,8 +73,9 @@ struct CourseLessonView: View {
         _place = State(initialValue: place)
     }
 
-    /// Which data has arrived. A lesson opened before some of it is looked up again when this changes;
-    /// a later update of data that was there doesn't change it.
+    /// Which data has arrived. A lesson opened before some of it is looked up again when one turns true. A
+    /// later update of data that was there changes nothing, nor does data going away (the only course
+    /// withdrawn): the lesson stays as it was opened.
     private var arrived: [Bool] {
         [!verbStore.verbs.isEmpty, !verbStore.grammarPoints.isEmpty, !wordsStore.words.isEmpty,
          !countersStore.counters.isEmpty, !catalogue.courses.isEmpty]
@@ -101,7 +102,9 @@ struct CourseLessonView: View {
         .toolbar { if let shown { toolbar(shown) } }
         .onAppear(perform: lookUp)
         .holdsCourseUpdates()
-        .onChange(of: arrived) { lookUp() }
+        .onChange(of: arrived) { old, new in
+            if zip(old, new).contains(where: { !$0 && $1 }) { lookUp() }
+        }
         .sheet(item: $editing, onDismiss: lookUpAfterEdit) { LessonEditorSheet(lessonID: $0.id) }
         .lessonDialogs($dialogs, onRename: lookUpAfterEdit, onDelete: lookUpAfterEdit)
         .quizCover($quiz, onDismiss: openLinkAfterQuiz) { quiz in
@@ -152,6 +155,8 @@ struct CourseLessonView: View {
         case let .preview(course, index): preview(course, index: index)
         }
         isMissing = shown == nil
+        // Stored now, so "Mark done" and edits work even if an update removes the lesson while it is open.
+        if case let .myCourse(id) = place { courseStore.keepLesson(id, in: context) }
     }
 
     /// After the learner's own change: the lesson as it is now, or back to My course if it is gone.

@@ -57,7 +57,8 @@ public struct CourseChanges: Equatable, Sendable {
 public enum LessonMarker: Equatable, Sendable {
     case new
     /// - addedSinceDone: `addedCount` when the lesson is marked done, else 0.
-    /// - addedCount: items the author added that are in the lesson and that the learner had not added themselves.
+    /// - addedCount: items the author added that are in the lesson and that the learner had not added
+    ///   themselves. 0 for a lesson finished on the updated revision: they were there.
     /// - learnerKeptRemoved: items the author took out that stay because the learner had added them.
     ///
     /// All three can be 0: the lesson was renamed, or items only went away.
@@ -131,14 +132,20 @@ public extension MyCourse {
         for lesson: CourseLesson, updates: [(course: CatalogueCourse, changes: CourseChanges)]
     ) -> LessonMarker? {
         guard case let .course(key) = lesson.source,
-              let changes = updates.first(where: { $0.course.id == key.course })?.changes
+              let update = updates.first(where: { $0.course.id == key.course })
         else { return nil }
+        let changes = update.changes
         if changes.newLessons.contains(where: { $0.id == key.lesson }) { return .new }
         guard let change = changes.changed.first(where: { $0.lessonID == key.lesson }) else { return nil }
+        let kept = keptItems(of: change, in: key.course).count
+        if lesson.isDone, let finished = doneRevision[.source(.course(key))], finished >= update.course.revision {
+            // Additions alone are nothing to point at.
+            guard change.renamed || !change.removed.isEmpty else { return nil }
+            return .updated(addedSinceDone: 0, addedCount: 0, learnerKeptRemoved: kept)
+        }
         let own = lessons.first { $0.id == lesson.id }?.added ?? []
         let added = change.added.filter { !own.contains($0) && lesson.items.contains($0) }.count
-        return .updated(addedSinceDone: lesson.isDone ? added : 0, addedCount: added,
-                        learnerKeptRemoved: keptItems(of: change, in: key.course).count)
+        return .updated(addedSinceDone: lesson.isDone ? added : 0, addedCount: added, learnerKeptRemoved: kept)
     }
 
     /// The items the author took out of a lesson that stay, because the learner had added them.
@@ -229,6 +236,13 @@ public extension MyCourse {
             ?? lessons.first { $0.origin?.course == courseID }?.origin?.title
     }
 
+    /// Whether My course shows that a course it held was withdrawn: its notice, or a lesson that came from it,
+    /// and no copy any more. A course that is still followed keeps one, so it is only missing for now.
+    func wasWithdrawn(_ courseID: String) -> Bool {
+        guard latest[courseID] == nil, seen[courseID] == nil else { return false }
+        return withdrawnNotices.contains { $0.courseID == courseID } || lessons.contains { $0.origin?.course == courseID }
+    }
+
     /// Whether a lesson the author removed is still in My course as one of the learner's own. Ask only
     /// right after `reconcile` or `acknowledge`: before them it isn't converted yet, and later the
     /// learner may have deleted it.
@@ -277,7 +291,7 @@ extension MyCourse {
                 CourseOrigin(course: key.course, title: $0.title, author: $0.author)
             }
         )
-        if done.remove(edit.doneKey) != nil { done.insert(.own(edit.id)) }
+        if clearDone(edit.doneKey) { done.insert(.own(edit.id)) }
     }
 }
 

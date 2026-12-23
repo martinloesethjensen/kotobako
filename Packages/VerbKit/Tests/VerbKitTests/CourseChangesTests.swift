@@ -485,6 +485,117 @@ final class CourseChangesTests: XCTestCase {
         XCTAssertEqual(mine.lessons[0].added, morning.items)
     }
 
+    // MARK: Finished on a revision
+
+    func testALessonFinishedAfterTheUpdateHasNothingNewSince() {
+        let start = course(1, [morning, shopping])
+        var mine = MyCourse.starting(course: start)
+        mine.setDone(true, lesson: lessonID("l00001"), in: ctx([start]))
+        XCTAssertEqual(mine.doneRevision, [.source(source("l00001")): 1])
+        let updated = ctx([course(2, [with(morning, morning.items + [g("kara")]), with(shopping, title: "Shops", [v("買う"), g("kara")])])])
+        mine.reconcile(in: updated)
+        func marker(_ i: Int) -> LessonMarker? { mine.marker(for: mine.resolved(in: updated)[i], in: updated) }
+        XCTAssertEqual(marker(0), .updated(addedSinceDone: 1, addedCount: 1, learnerKeptRemoved: 0))
+
+        // Done on the old revision, undone, and done again on the new one.
+        mine.setDone(false, lesson: lessonID("l00001"), in: updated)
+        XCTAssertEqual(mine.doneRevision, [:])
+        XCTAssertEqual(marker(0), .updated(addedSinceDone: 0, addedCount: 1, learnerKeptRemoved: 0))
+        mine.setDone(true, lesson: lessonID("l00001"), in: updated)
+        XCTAssertEqual(mine.doneRevision, [.source(source("l00001")): 2])
+        XCTAssertNil(marker(0))
+
+        // A new name and a taken out item still mark it, without counting what was added.
+        mine.setDone(true, lesson: lessonID("l00005"), in: updated)
+        XCTAssertEqual(marker(1), .updated(addedSinceDone: 0, addedCount: 0, learnerKeptRemoved: 0))
+
+        // The next update is newer than what was finished.
+        let next = ctx([course(3, [with(morning, morning.items + [g("kara"), g("hou")]), shopping])])
+        mine.acknowledge(id, in: updated)
+        mine.reconcile(in: next)
+        XCTAssertEqual(mine.marker(for: mine.resolved(in: next)[0], in: next),
+                       .updated(addedSinceDone: 1, addedCount: 1, learnerKeptRemoved: 0))
+    }
+
+    func testTheFinishedRevisionGoesWithADeletedOrConvertedLessonAndIsOnlyForCourses() {
+        let start = ctx([course(1, [morning, shopping, evening])])
+        var mine = MyCourse.starting(course: course(1, [morning, shopping, evening]))
+        let own = mine.addLesson(named: "Mine")
+        for lesson in ["l00001", "l00005", "l00011"].map(lessonID) + [own] { mine.setDone(true, lesson: lesson, in: start) }
+        XCTAssertEqual(mine.doneRevision.count, 3)
+        mine.deleteLesson(lessonID("l00001"), in: start)
+        XCTAssertEqual(mine.doneRevision.count, 2)
+        mine.reconcile(in: ctx([course(2, [morning, evening])]))
+        XCTAssertEqual(mine.doneRevision, [.source(source("l00011")): 1])
+        mine.reconcile(in: ctx([], withdrawn: [id]))
+        XCTAssertEqual(mine.doneRevision, [:])
+        XCTAssertEqual(mine.done.count, 3)
+    }
+
+    func testTheFinishedRevisionSurvivesEncodingAndMayBeMissing() throws {
+        let start = ctx([course(1, [morning])])
+        var mine = MyCourse.starting(course: course(1, [morning]))
+        mine.setDone(true, lesson: lessonID("l00001"), in: start)
+        let data = try JSONEncoder().encode(mine)
+        XCTAssertEqual(try JSONDecoder().decode(MyCourse.self, from: data), mine)
+
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNotNil(object.removeValue(forKey: "doneRevision"))
+        let old = try JSONDecoder().decode(MyCourse.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertEqual(old.doneRevision, [:])
+        let updated = ctx([course(2, [with(morning, morning.items + [g("kara")])])])
+        XCTAssertEqual(old.marker(for: old.resolved(in: updated)[0], in: updated),
+                       .updated(addedSinceDone: 1, addedCount: 1, learnerKeptRemoved: 0))
+    }
+
+    // MARK: An open lesson
+
+    /// Evening came with an update, is opened, and a second update takes it out before "Mark done".
+    func testAnOpenedLessonTheAuthorRemovesMeanwhileCanStillBeMarkedDone() {
+        var mine = MyCourse.starting(course: course(1, [morning]))
+        let second = ctx([course(2, [morning, evening])])
+        mine.reconcile(in: second)
+        XCTAssertEqual(mine.lessons.count, 1)
+        mine.keepLesson(lessonID("l00011"), in: second)
+        XCTAssertEqual(mine.lessons.map(\.source), [source("l00001"), source("l00011")])
+        let third = ctx([course(3, [morning])])
+        var untouched = mine
+        mine.setDone(true, lesson: lessonID("l00011"), in: third)
+        XCTAssertEqual(mine.resolved(in: third).map(\.isDone), [false, true])
+        mine.reconcile(in: third)
+        XCTAssertEqual(mine.resolved(in: third).map(\.name), ["Morning", "Evening"])
+        XCTAssertEqual(mine.done, [.own(lessonID("l00011"))])
+        // Only looked at: it goes, as it would have.
+        untouched.reconcile(in: third)
+        XCTAssertEqual(untouched.resolved(in: third).map(\.name), ["Morning"])
+    }
+
+    func testOnlyCourseLessonsAreKeptByOpeningThem() {
+        var mine = MyCourse(baseBookIDs: ["genki-1"])
+        let context = ctx([])
+        mine.keepLesson(mine.resolved(in: context)[0].id, in: context)
+        mine.keepLesson(UUID(), in: context)
+        XCTAssertEqual(mine.lessons, [])
+    }
+
+    // MARK: Known to be withdrawn
+
+    func testOnlyAConvertedCourseWasWithdrawn() {
+        let start = course(1, [morning, shopping])
+        var mine = MyCourse.starting(course: start)
+        XCTAssertFalse(mine.wasWithdrawn(id), "followed, only not in the catalogue")
+        // A converted lesson of a course still followed says nothing about the course.
+        mine.setDone(true, lesson: lessonID("l00005"), in: ctx([start]))
+        mine.reconcile(in: ctx([course(2, [morning])]))
+        XCTAssertEqual(mine.lessons.compactMap(\.origin?.course), [id])
+        XCTAssertFalse(mine.wasWithdrawn(id))
+        mine.reconcile(in: ctx([], withdrawn: [id]))
+        XCTAssertTrue(mine.wasWithdrawn(id))
+        mine.dismissWithdrawnNotice(id)
+        XCTAssertTrue(mine.wasWithdrawn(id))
+        XCTAssertFalse(mine.wasWithdrawn("d8k2mq"))
+    }
+
     // MARK: Groups
 
     func testLessonGroupsFollowFirstAppearanceWithOwnLessonsLast() {

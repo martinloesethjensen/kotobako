@@ -53,6 +53,13 @@ public final class CourseStore {
         edit { $0.setDone(isDone, lesson: id, in: context) }
     }
 
+    /// The learner opened the lesson (see `MyCourse.keepLesson`). Saves only a change.
+    public func keepLesson(_ id: UUID, in context: CourseContext) {
+        guard var updated = course else { return }
+        updated.keepLesson(id, in: context)
+        if updated != course { edit { $0 = updated } }
+    }
+
     /// The learner has seen the course's update ("OK" or "See what changed").
     public func acknowledge(_ courseID: String, in context: CourseContext) {
         edit { $0.acknowledge(courseID, in: context) }

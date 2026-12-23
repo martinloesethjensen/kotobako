@@ -98,6 +98,8 @@ struct SearchEmptyState: View {
                 Divider().overlay(palette.rule)
                 row("English") { Text("drink") }
                 Divider().overlay(palette.rule)
+                row("A kanji’s reading") { Text("ショク → 食") }
+                Divider().overlay(palette.rule)
                 row("A form") { JapaneseText("のんだ → 飲む") }
             }
             .paperCard(cornerRadius: 14)

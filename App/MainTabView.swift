@@ -10,7 +10,7 @@ enum AppTab: Hashable {
 }
 
 /// Verbs, Grammar, Counters and the Word Bank as four tabs, each its own `NavigationSplitView`, plus
-/// Search (`Tab(role: .search)`), which finds things in all four and opens them in their own tab
+/// Search (`Tab(role: .search)`), which finds things in all four (and kanji) and opens them in their own tab
 /// (list/detail at regular width, a stack on iPhone). Also owns the
 /// `openRoute` action, so a verb page can jump to a lesson and a lesson
 /// can jump to a related one.

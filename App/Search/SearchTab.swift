@@ -1,9 +1,9 @@
 import SwiftUI
 import VerbKit
 
-/// The Search tab: one field over verbs, grammar, counters and the Word Bank (`GlobalSearch`), with
-/// scope chips, recent searches and, when the level setting hides matches, a row to show them for this
-/// search. Results open in their own tab.
+/// The Search tab: one field over verbs, grammar, kanji, counters and the Word Bank (`GlobalSearch`),
+/// with scope chips, recent searches and, when the level setting hides matches, a row to show them for
+/// this search. Results open in their own tab; a kanji opens its stroke-order sheet here.
 struct SearchTab: View {
     let openWordBankEntry: (UUID) -> Void
 
@@ -11,6 +11,7 @@ struct SearchTab: View {
     @Environment(CountersStore.self) private var countersStore
     @Environment(WordBankStore.self) private var wordBank
     @Environment(FuriganaStore.self) private var furigana
+    @Environment(KanjiStore.self) private var kanjiStore: KanjiStore?
     @Environment(FormLookupStore.self) private var formLookup: FormLookupStore?
     @Environment(\.openRoute) private var openRoute
     @Environment(\.palette) private var palette
@@ -22,6 +23,7 @@ struct SearchTab: View {
     @State private var levelScope: LevelScope = .mine
     /// The last finished search. It stays on screen while the next one runs, so typing doesn't flash.
     @State private var shown: ShownResults?
+    @State private var kanjiRequest: KanjiSheetRequest?
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var recents: RecentSearches { RecentSearches(rawValue: recentsRaw) }
@@ -35,6 +37,7 @@ struct SearchTab: View {
             verbs: verbStore.verbs, grammar: verbStore.grammarPoints,
             counters: countersStore.counters, groups: countersStore.groups,
             furigana: furigana.dictionary, formLookupReady: formLookup?.isReady == true,
+            kanjiVersion: kanjiStore?.searchIndex == nil ? nil : kanjiStore?.version,
             wordBankEntries: wordBank.entries, wordBankFolders: wordBank.folders,
             dialectTags: wordBank.dialectTags, customTags: wordBank.customTags
         )
@@ -58,6 +61,7 @@ struct SearchTab: View {
             if !searchable { levelScope = .mine }
         }
         .task(id: request) { await search(request) }
+        .kanjiSheet($kanjiRequest)
     }
 
     /// Runs `request` off the main actor after a short pause, so a burst of typing searches once. A newer
@@ -76,12 +80,13 @@ struct SearchTab: View {
         let dictionary = request.furigana
         let index = wordBank.searchIndex(readingKey: dictionary?.readings.count ?? 0) { dictionary?.reading(of: $0) }
         let extra = (formLookup?.items(in: request.query) ?? []).flatMap(\.verbs)
+        let kanji = kanjiStore?.searchIndex
         let results = await Task.detached(priority: .userInitiated) {
             GlobalSearch.results(
                 for: request.query, scope: request.scope, levels: request.levels,
                 verbs: request.verbs, grammar: request.grammar,
                 counters: request.counters, groups: request.groups,
-                wordBank: index, furigana: dictionary, extraVerbs: extra
+                wordBank: index, furigana: dictionary, extraVerbs: extra, kanji: kanji
             )
         }.value
         guard !Task.isCancelled else { return }
@@ -122,6 +127,7 @@ struct SearchTab: View {
         switch destination {
         case let .route(route): openRoute(route)
         case let .wordBankEntry(id): openWordBankEntry(id)
+        case let .kanji(character): kanjiRequest = KanjiSheetRequest(character: character)
         }
     }
 
@@ -148,6 +154,8 @@ private struct SearchRequest: Equatable, Sendable {
     var groups: [CounterGroup]
     var furigana: FuriganaDictionary?
     var formLookupReady: Bool
+    /// The kanji data's version, nil until it can be searched.
+    var kanjiVersion: String?
     var wordBankEntries: [WordBankEntryValue]
     var wordBankFolders: [WordBankFolderValue]
     var dialectTags: [DialectTagValue]

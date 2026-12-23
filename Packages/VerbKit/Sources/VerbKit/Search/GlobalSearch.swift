@@ -2,7 +2,7 @@ import Foundation
 
 /// Which part of the app the Search tab looks in.
 public enum SearchScope: String, CaseIterable, Sendable {
-    case everything, verbs, grammar, counters, wordBank
+    case everything, verbs, grammar, kanji, counters, wordBank
 
     func includes(_ part: SearchScope) -> Bool { self == .everything || self == part }
 }
@@ -11,6 +11,8 @@ public enum SearchScope: String, CaseIterable, Sendable {
 public struct GlobalSearchResults: Sendable {
     public var verbs: [Verb]
     public var grammar: [GrammarPoint]
+    /// Best first. Kanji have no JLPT level, so the level setting never hides one.
+    public var kanji: [KanjiMatch]
     public var counters: CounterSearchResults
     public var wordBank: [WordBankMatch]
     /// Matches the level setting left out (verbs, grammar points, counters and counter rows).
@@ -21,21 +23,21 @@ public struct GlobalSearchResults: Sendable {
     public var readingAs: String?
 
     public static let empty = GlobalSearchResults(
-        verbs: [], grammar: [], counters: .empty, wordBank: [], hiddenCount: 0, hiddenLevels: [], readingAs: nil
+        verbs: [], grammar: [], kanji: [], counters: .empty, wordBank: [], hiddenCount: 0, hiddenLevels: [], readingAs: nil
     )
 
     /// No shown results (there may still be hidden ones).
     public var isEmpty: Bool { count == 0 }
 
     public var count: Int {
-        verbs.count + grammar.count + counters.groups.count + counters.counters.count + counters.forms.count
+        verbs.count + grammar.count + kanji.count + counters.groups.count + counters.counters.count + counters.forms.count
             + counters.things.count + wordBank.count
     }
 }
 
-/// One search over verbs, grammar, counters and the Word Bank, for the Search tab. Each part uses its
-/// own search (`matchesSearch`, `searched(for:)`, `searchCounters`, `WordBankSearchIndex`), so a query
-/// finds the same things here as in that part's tab.
+/// One search over verbs, grammar, kanji, counters and the Word Bank, for the Search tab. Each part uses
+/// its own search (`matchesSearch`, `searched(for:)`, `KanjiSearchIndex`, `searchCounters`,
+/// `WordBankSearchIndex`), so a query finds the same things here as in that part's tab.
 public enum GlobalSearch {
     /// Where the Search tab keeps its recent searches (`RecentSearches` of `WordBankQuery(text:)`), on this
     /// device only and apart from the Word Bank's own.
@@ -49,10 +51,13 @@ public enum GlobalSearch {
 
     /// - Parameter extraVerbs: verbs found another way, such as a conjugated form the form lookup reads
     ///   (飲んだ → 飲む); added after the text matches, once each.
+    /// - Parameter kanji: nil until the kanji data has loaded. The kanji `furigana` has readings for are the
+    ///   ones the app uses (`make data` checks it covers all of them), and come first.
     public static func results(
         for query: String, scope: SearchScope, levels: LevelSettings,
         verbs: [Verb], grammar: [GrammarPoint], counters: [Counter], groups: [CounterGroup],
-        wordBank: WordBankSearchIndex?, furigana: FuriganaDictionary?, extraVerbs: [Verb] = []
+        wordBank: WordBankSearchIndex?, furigana: FuriganaDictionary?, extraVerbs: [Verb] = [],
+        kanji: KanjiSearchIndex? = nil
     ) -> GlobalSearchResults {
         guard isSearchable(query) else { return .empty }
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -71,6 +76,9 @@ public enum GlobalSearch {
             let matched = grammar.searched(for: trimmed, furigana: furigana)
             results.grammar = matched.filter { $0.isVisible(in: levels) }
             hidden += matched.filter { !$0.isVisible(in: levels) } as [any Leveled]
+        }
+        if scope.includes(.kanji), let kanji {
+            results.kanji = kanji.search(trimmed, appKanji: furigana?.kanji ?? [])
         }
         if scope.includes(.counters) {
             let found = searchCounters(counters, groups: groups, query: trimmed)
@@ -96,20 +104,22 @@ public enum GlobalSearch {
         results.hiddenCount = hidden.count
         results.hiddenLevels = hidden.reduce(into: Set<JLPTLevel>()) { $0.formUnion($1.levelsTaught) }.sorted()
         results.readingAs = reading(of: trimmed, scope: scope, verbs: verbs, grammar: grammar,
-                                    counters: counters, groups: groups)
+                                    counters: counters, groups: groups, kanji: results.kanji)
         return results
     }
 
-    /// The query as kana, when it reads as romaji and the kana finds a verb, grammar point or counter
-    /// (any level) that the query's own text does not: "nomu" → のむ, but not "make" for まけ unless
+    /// The query as kana, when it reads as romaji and the kana finds a verb, grammar point, kanji or
+    /// counter (any level) that the query's own text does not: "nomu" → のむ, but not "make" for まけ unless
     /// まけ finds something "make" in English does not.
     static func reading(
         of query: String, scope: SearchScope, verbs: [Verb], grammar: [GrammarPoint],
-        counters: [Counter], groups: [CounterGroup]
+        counters: [Counter], groups: [CounterGroup], kanji: [KanjiMatch] = []
     ) -> String? {
         guard query.contains(where: { $0.isASCII && $0.isLetter }),
               let kana = Romaji.toHiragana(query)?.filter({ !$0.isWhitespace }), !kana.isEmpty
         else { return nil }
+        // The query has Latin letters, so a kanji's reading can only have matched it as romaji.
+        if kanji.contains(where: { $0.reading != nil }) { return kana }
         func plain(_ text: String) -> Bool { text.localizedCaseInsensitiveContains(query) }
 
         if scope.includes(.verbs) {

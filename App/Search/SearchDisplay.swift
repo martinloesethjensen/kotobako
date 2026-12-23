@@ -7,6 +7,7 @@ enum SearchDisplay {
         case .everything: "Everything"
         case .verbs: "Verbs"
         case .grammar: "Grammar"
+        case .kanji: "Kanji"
         case .counters: "Counters"
         case .wordBank: "Word Bank"
         }
@@ -24,6 +25,21 @@ enum SearchDisplay {
         let names = levels.map(\.rawValue).joined(separator: ", ")
         let suffix = names.isEmpty ? "" : " (\(names))"
         return count == 1 ? "1 more in a hidden level\(suffix)" : "\(count) more in hidden levels\(suffix)"
+    }
+
+    static func moreKanji(_ count: Int) -> String {
+        "\(count) more kanji"
+    }
+
+    /// The readings under a kanji result, the one that matched apart so the row can mark it: (た(べる), ショク・ジキ)
+    /// for "taberu". At most three, on readings first.
+    static func readings(_ match: KanjiMatch) -> (matched: String?, others: String) {
+        var all: [String] = []
+        for reading in match.entry.on + match.entry.kun.map(KanjiReading.display)
+        where reading != match.reading && !all.contains(reading) {
+            all.append(reading)
+        }
+        return (match.reading, all.prefix(match.reading == nil ? 3 : 2).joined(separator: "・"))
     }
 
     static func noResults(_ query: String) -> String {

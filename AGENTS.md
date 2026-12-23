@@ -127,7 +127,8 @@ Run `make` for the full list. Common ones:
 | `TagSuggester`, `RecentSearches`, `DialectCatalogue` | Word Bank tag and search supporting logic; `TagSuggester.quickPicks` for the editor's tag chips |
 | `WordBankDates.day/timestamp` (public) | Fixed, locale-independent date stamps in Word Bank file names and notes |
 | `matchesSearch`, `matchesGrammarSearch`, `searchCounters`, `WordBankSearchIndex` | Search implementations |
-| `GlobalSearch.results`, `SearchScope`, `GlobalSearchResults` | The Search tab's one search over all four, with the level setting, hidden-match count and the romaji reading line |
+| `GlobalSearch.results`, `SearchScope`, `GlobalSearchResults` | The Search tab's one search over all four and the kanji, with the level setting, hidden-match count and the romaji reading line |
+| `KanjiSearchIndex`, `KanjiMatch` | Finds kanji by character, on or kun reading (kana or romaji) or English meaning, best first and the app's own kanji before the rest; `KanjiStore.searchIndex` holds it, `FuriganaDictionary.kanji` is the set the app uses |
 | `GrammarPoint.shortSummary` | A lesson's summary cut to one phrase for list rows (first sentence, examples after a colon dropped) |
 | `GrammarPoint.formulaRepeatsAttachment` | True when the formula card says all "How it attaches" would, so the section is left out and the card offers "Try another word" itself |
 | `GrammarHighlight`, `MistakeMark`, `GrammarPoint.formula`, `AttachmentRule.example`, `ConjugationTable` | Grammar page helpers: where a lesson's pattern sits in an example, which part of a wrong form is wrong, the formula header, a rule's live example, polite/casual rows |
@@ -176,7 +177,7 @@ Run `make` for the full list. Common ones:
 | `kanjiSheet(_:)`, `KanjiSheetRequest` | The kanji stroke-order sheet (Watch/Trace); the text menus, the verb page's Kanji section and Word Bank kanji chips open it |
 | `KanjiStrokeCanvas`, `KanjiStrokeShape` | A kanji's strokes up to a step in the 109-unit box (ink, red current stroke, faint rest, numbers, start dot), scaled to any square |
 | `Path(svg:)` | A SwiftUI `Path` from `SVGPathData.parse` elements (the seal and the kanji strokes) |
-| `SearchTab` | The Search tab (`Tab(role: .search)` in `MainTabView`): `GlobalSearch` over all four parts, scope chips, recents (`search.recentQueries`), the hidden-levels row |
+| `SearchTab` | The Search tab (`Tab(role: .search)` in `MainTabView`): `GlobalSearch` over all four parts and the kanji (which open `kanjiSheet`), scope chips, recents (`search.recentQueries`), the hidden-levels row |
 | `LessonHeader`, `FormulaCard`, `LessonUsages`, `ExampleList`, `FormsTable`, `WrongForm(text:candidates:)`, `RightForm` | Grammar lesson pieces: header with formula and Practise; numbered usages; examples on a ruled card with the pattern underlined; Polite/Casual table; a wrong form marking only its wrong part |
 | `GivingQuizView`, `GivingScene.english` | The giving and receiving quiz screen, and a scene's English (shared with `GivingDiagram`) |
 | `GivingDiagram` | "Who gives to whom" card: verb and person chips over the picture and its sentence, drawn from `GivingScene`; the subject is the filled name; its verb is the formula card's ending (one `ending` in `GrammarDetailView`) |

@@ -85,7 +85,7 @@ public struct CatalogueLesson: Codable, Hashable, Sendable, Identifiable {
 public struct CatalogueCourse: Codable, Hashable, Sendable, Identifiable {
     public var id: String
     public var revision: Int
-    /// The date this revision was approved, `yyyy-MM-dd`.
+    /// The date the course first came into the data, `yyyy-MM-dd`. Later revisions keep it.
     public var since: String
     public var title: String
     public var summary: String

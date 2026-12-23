@@ -56,9 +56,7 @@ public extension MyCourse {
         let bookTitles = baseBookIDs.filter(books.contains).map { id in
             context.textbooks.first { $0.id == id }?.title ?? id
         }
-        let courseTitles = courseIDs.filter(courses.contains).compactMap { id in
-            context.catalogue.first { $0.id == id }?.title ?? seen[id]?.title
-        }
+        let courseTitles = courseIDs.filter(courses.contains).compactMap { courseCopy($0, in: context)?.title }
         return (bookTitles + courseTitles, hasOwn)
     }
 }

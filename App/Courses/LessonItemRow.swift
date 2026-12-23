@@ -90,6 +90,54 @@ struct LessonItem: Identifiable {
     }
 }
 
+extension LessonItem {
+    /// The item in plain text, for VoiceOver.
+    var title: String {
+        switch content {
+        case let .verb(verb): verb.kanji ?? verb.dict
+        case let .word(word): word.kanji ?? word.dict
+        case let .grammar(point): point.title
+        case let .counter(counter): counter.headwordUnits.map(\.text).joined()
+        case let .verbExample(example, _): example.jp
+        case let .grammarExample(example, _): example.jp
+        case let .counterExample(example, _): example.jp
+        }
+    }
+
+    /// What the item means, on one short line.
+    var english: String {
+        switch content {
+        case let .verb(verb): verb.meaning
+        case let .word(word): word.meaning
+        case let .grammar(point): point.shortSummary
+        case let .counter(counter): counter.shortMeaning
+        case let .verbExample(example, _): example.en
+        case let .grammarExample(example, _): example.en
+        case let .counterExample(example, _): example.en
+        }
+    }
+}
+
+/// An item's Japanese alone, with its own readings, for a compact list of items.
+struct LessonItemTitle: View {
+    let item: LessonItem
+    @Environment(\.furiganaDictionary) private var furigana
+
+    var body: some View {
+        switch item.content {
+        case let .verb(verb): JapaneseText(units: verb.dictionaryUnits)
+        case let .word(word): JapaneseText(units: word.headwordUnits)
+        case let .grammar(point): JapaneseText(point.title).breaksOnlyAfter("・")
+        case let .counter(counter): JapaneseText(units: counter.headwordUnits)
+        case let .verbExample(example, _): JapaneseText(example.jp)
+        case let .grammarExample(example, _): JapaneseText(example.jp)
+        case let .counterExample(example, _):
+            JapaneseText(example.jp)
+                .environment(\.furiganaDictionary, furigana.map { example.furigana(over: $0) })
+        }
+    }
+}
+
 extension Word {
     /// The word as ruby units with its own reading, never the furigana dictionary's.
     var headwordUnits: [TextUnit] { kanji.map { TextUnit.ruby($0, reading: dict) } ?? [TextUnit(text: dict)] }

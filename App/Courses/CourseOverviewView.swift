@@ -36,6 +36,7 @@ struct CourseOverviewView: View {
     @Environment(CourseCatalogueStore.self) private var catalogue
     /// The lesson being looked at, with the course as it was when it opened.
     @State private var openLesson: CourseLessonView.Place?
+    @State private var whatChanged: WhatChanged?
 
     var body: some View {
         // A real container, so an update that changes the branch leaves an open lesson alone.
@@ -47,6 +48,8 @@ struct CourseOverviewView: View {
             }
         }
         .navigationDestination(item: $openLesson) { CourseLessonView($0) }
+        // Out here, so it stays open when the notice it came from goes away.
+        .sheet(item: $whatChanged) { WhatChangedSheet(changed: $0) }
     }
 
     /// Withdrawn, or not known (yet): a link must not claim a course is gone before it has arrived.
@@ -60,13 +63,12 @@ struct CourseOverviewView: View {
                 PaperEmptyState("Courses download with the app's data",
                                 message: "They'll appear here next time you're online. Nothing to do.")
             case .ready:
-                let seen = courseStore.course?.seen[courseID]
-                // Courses sync late, so an unknown id may simply not have arrived yet.
-                if catalogue.isWithdrawn(courseID) || seen != nil {
-                    PaperEmptyState(
-                        "No longer offered",
-                        message: "\(seen?.title ?? "This course") isn't in the app any more. If you started it, its lessons are in My course."
-                    ) {
+                let mine = courseStore.course
+                // Courses sync late, so an unknown id, or a course My course follows, may simply not have
+                // arrived yet.
+                if catalogue.isWithdrawn(courseID) || mine?.wasWithdrawn(courseID) == true {
+                    PaperEmptyState("No longer offered",
+                                    message: CourseWording.noLongerOffered(mine?.knownTitle(ofCourse: courseID))) {
                         Button("Open My course", action: onFinish)
                     }
                 } else {
@@ -85,8 +87,13 @@ struct CourseOverviewView: View {
         )
         let known = context.known
         let isInMyCourse = CourseSource.course(course).startStep(for: courseStore.course, in: context) == .open
+        let update = courseStore.course?.pendingUpdates(in: context).first { $0.course.id == course.id }
         return ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                if let update {
+                    CourseUpdateNotice(course: update.course, changes: update.changes, whatChanged: $whatChanged)
+                        .paperCard()
+                }
                 header(course)
                 counts(course, known: known)
                 VStack(alignment: .leading, spacing: 10) {

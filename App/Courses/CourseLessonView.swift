@@ -73,8 +73,9 @@ struct CourseLessonView: View {
         _place = State(initialValue: place)
     }
 
-    /// Which data has arrived. A lesson opened before some of it is looked up again when this changes;
-    /// a later update of data that was there doesn't change it.
+    /// Which data has arrived. A lesson opened before some of it is looked up again when one turns true. A
+    /// later update of data that was there changes nothing, nor does data going away (the only course
+    /// withdrawn): the lesson stays as it was opened.
     private var arrived: [Bool] {
         [!verbStore.verbs.isEmpty, !verbStore.grammarPoints.isEmpty, !wordsStore.words.isEmpty,
          !countersStore.counters.isEmpty, !catalogue.courses.isEmpty]
@@ -100,7 +101,10 @@ struct CourseLessonView: View {
         #endif
         .toolbar { if let shown { toolbar(shown) } }
         .onAppear(perform: lookUp)
-        .onChange(of: arrived) { lookUp() }
+        .holdsCourseUpdates()
+        .onChange(of: arrived) { old, new in
+            if zip(old, new).contains(where: { !$0 && $1 }) { lookUp() }
+        }
         .sheet(item: $editing, onDismiss: lookUpAfterEdit) { LessonEditorSheet(lessonID: $0.id) }
         .lessonDialogs($dialogs, onRename: lookUpAfterEdit, onDelete: lookUpAfterEdit)
         .quizCover($quiz, onDismiss: openLinkAfterQuiz) { quiz in
@@ -151,6 +155,8 @@ struct CourseLessonView: View {
         case let .preview(course, index): preview(course, index: index)
         }
         isMissing = shown == nil
+        // Stored now, so "Mark done" and edits work even if an update removes the lesson while it is open.
+        if case let .myCourse(id) = place { courseStore.keepLesson(id, in: context) }
     }
 
     /// After the learner's own change: the lesson as it is now, or back to My course if it is gone.
@@ -161,14 +167,14 @@ struct CourseLessonView: View {
 
     private func lessonOfMine(_ id: UUID) -> Shown? {
         let context = context
-        let lessons = courseStore.course?.resolved(in: context) ?? []
+        let lessons = courseStore.course?.orderedLessons(in: context) ?? []
         guard let index = lessons.firstIndex(where: { $0.id == id }) else { return nil }
         let lesson = lessons[index]
         var origin: String?
         var author: CourseCredit?
         switch lesson.source {
         case let .course(key):
-            let course = catalogue.course(id: key.course) ?? courseStore.course?.seen[key.course]
+            let course = courseStore.course?.courseCopy(key.course, in: context)
             origin = course?.title
             author = course?.author
         case let .textbook(key):

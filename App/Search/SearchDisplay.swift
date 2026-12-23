@@ -40,7 +40,13 @@ enum SearchDisplay {
         where reading != match.reading && !all.contains(reading) {
             all.append(reading)
         }
-        return (match.reading, all.joined(separator: "・"))
+        return (match.reading.map(unbroken), all.map(unbroken).joined(separator: "・"))
+    }
+
+    /// `text` with word joiners between its characters, so a line breaks after the ・ between readings and
+    /// never inside one (た(べ / る)). A `Text` can do this and still cut off with "…", unlike `JapaneseText`.
+    private static func unbroken(_ text: String) -> String {
+        text.map(String.init).joined(separator: "\u{2060}")
     }
 
     static func noResults(_ query: String) -> String {

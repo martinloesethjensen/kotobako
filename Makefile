@@ -8,7 +8,7 @@ PUSH   ?=
 .DEFAULT_GOAL := help
 .PHONY: help icons install-deps data data-check kanji data-merge data-release sign verify sign-commit keygen \
         test test-py test-swift project check-project check audio-dry clean \
-        review-test review-build review-pull
+        review-test review-build review-pull site-test
 
 help: ## List the commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  \033[1m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -72,6 +72,11 @@ review-pull: ## Owner only: pull accepted review work into a review-pull/<date> 
 review-build: ## Build the review site's Worker bundle and static pages (deploy: review/README.md)
 	cd review/api && worker-build --release
 	cd review/web && npm run build
+
+# --- Landing page (site/) -----------------------------------------------------
+
+site-test: ## Check the kotobako.app landing page against the app's colours, data and fonts
+	$(PYTHON) -m unittest discover -s scripts -p test_site.py
 
 # --- Other -------------------------------------------------------------------
 

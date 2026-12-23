@@ -123,6 +123,17 @@ Strings are UTF-8 and NFC. No field holds HTML or Markdown.
   decoding), with its own manifest type and sync state, per the U12 decision in `AGENTS.md`. The store
   persists the file before it confirms the sync.
 
+## Links
+
+`kotobako://course/<id>` names a course by its `courses[].id`, percent-encoded like the other `kotobako://`
+ids. A client opens the course's overview. Opening a link changes nothing on the device until the learner
+starts the course. A link is never dropped, though it can wait behind something that is already open (a
+counter or lesson quiz, or an editor sheet). For an id in `withdrawn`, or one the learner started that the
+client's data no longer has, it says the course is no longer offered. For any other id the data doesn't
+have, it says the course was not found and may arrive with the next data update (courses sync late, so it
+can't claim the course is gone). Both offer My course. While the client has no courses file yet, it says
+the courses are still coming instead.
+
 ## What a client keeps on the device
 
 Not part of the file, but every client needs the same behaviour so progress survives a release:

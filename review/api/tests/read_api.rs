@@ -13,7 +13,7 @@ use support::*;
 
 const T0: &str = "2026-11-04T12:00:00Z";
 const OWNER: &str = "owner@example.com";
-const SITE: &str = "https://review.martinloeseth.dev";
+const SITE: &str = "https://review.kotobako.app";
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
 async fn seeded() -> SqliteStore {

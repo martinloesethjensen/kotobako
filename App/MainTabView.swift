@@ -33,12 +33,16 @@ struct MainTabView<VerbsTab: View>: View {
     @State private var wordBankSelection: UUID?
     @State private var wordBankColumn: NavigationSplitViewColumn = .sidebar
     let onSettings: () -> Void
+    /// A course opens in a sheet `RootView` owns, not in a tab.
+    let onOpenCourse: (String) -> Void
     private let verbsTab: VerbsTab
 
-    init(verbSelection: Binding<Verb?>, incomingRoute: Binding<Route?>, onSettings: @escaping () -> Void, @ViewBuilder verbsTab: () -> VerbsTab) {
+    init(verbSelection: Binding<Verb?>, incomingRoute: Binding<Route?>, onSettings: @escaping () -> Void,
+         onOpenCourse: @escaping (String) -> Void, @ViewBuilder verbsTab: () -> VerbsTab) {
         _verbSelection = verbSelection
         _incomingRoute = incomingRoute
         self.onSettings = onSettings
+        self.onOpenCourse = onOpenCourse
         self.verbsTab = verbsTab()
     }
 
@@ -100,6 +104,8 @@ struct MainTabView<VerbsTab: View>: View {
             counterDestination = .group(group)
             counterColumn = .detail
             tab = .counters
+        case let .course(id)?:
+            onOpenCourse(id)
         case nil:
             break
         }

@@ -151,7 +151,34 @@ final class LessonPracticeTests: XCTestCase {
         }
     }
 
+    func testANaAdjectiveRuleWithAWordGivesConnections() {
+        let rule = AttachmentRule(wordClass: .naAdjective, pattern: "p", example: "e", slots: [.plain], daToNa: true, then: "ので")
+        let grammar = [point("node", rules: [rule])]
+        XCTAssertEqual(options([.grammar("node")], words: [word], grammar: grammar), [.connections(grammarIDs: ["node"])])
+        XCTAssertEqual(options([.grammar("node")], grammar: grammar), [], "nothing to conjugate without the word")
+    }
+
     // MARK: Builders
+
+    /// The random deal misses most of these; the quiz still asks every answer there is, up to the count.
+    func testConnectionQuestionsFindEveryRareAnswerUpToTheCount() {
+        let eligible = ["たべる", "ねる", "みる"].map { dict in
+            var verb = verb(dict)
+            verb.forms.masuVolitional = String(dict.dropLast()) + "ましょう"
+            return verb
+        }
+        let others = "あいうえおかきくけこさしすせそたちつてとなにぬのはひふへほ".map { verb("\($0)る") }
+        let rule = AttachmentRule(wordClass: .verb, pattern: "p", example: "e", slots: [.stem], then: "ましょう")
+        for _ in 0..<50 {
+            func answers(_ count: Int) -> [String] {
+                LessonPractice.connectionQuestions(
+                    grammarIDs: ["volitional"], grammar: [point("volitional", rules: [rule])],
+                    verbs: others + eligible, words: [], levels: LevelSettings(), count: count).map(\.correct)
+            }
+            XCTAssertEqual(answers(5).sorted(), ["たべましょう", "ねましょう", "みましょう"])
+            XCTAssertEqual(Set(answers(2)).count, 2)
+        }
+    }
 
     func testVerbQuestionsAskOnlyTheGivenVerbsUpToTheCount() {
         let questions = LessonPractice.verbQuestions(verbIDs: ["ねる"], verbs: [taberu, neru], count: 4)

@@ -123,7 +123,7 @@ public extension GrammarPoint {
 /// a shuffled deck, cycling through the pairs so a lesson with two slots still fills a quiz
 /// with other words. A verb that lacks the form a rule spells out is skipped for that rule
 /// (わかる has no ましょう form, so the quiz never asks for わかりましょう).
-/// The result is empty only when no rule can be asked with any of the words.
+/// There are fewer than `count` only when the rules and words have no more different answers.
 /// No answer is asked twice. The distractors are the word's other blocks with the same
 /// ending, the な form, and the dictionary form plus the ending (たかいすぎる, しずかので).
 public func buildConnectionQuestions(
@@ -168,14 +168,15 @@ public func buildConnectionQuestions(
               asked.insert(question.correct).inserted else { continue }
         questions.append(question)
     }
-    // When few words have the form a rule spells out, the random deal can miss them all. Then
-    // try every pair, so whether a lesson has a question never depends on chance.
-    if questions.isEmpty {
-        for entry in entries.shuffled() {
-            for source in (byClass[entry.rule.wordClass] ?? []).shuffled()
-            where !entry.excludedVerbs.contains(source.slots.stableKey) {
-                if let question = makeConnectionQuestion(entry, source) { return [question] }
-            }
+    // When few words have the form a rule spells out, the random deal can miss them. Then go through
+    // every pair, so how many questions a lesson has never depends on chance.
+    if questions.count < count {
+        let pairs = entries.flatMap { entry in (byClass[entry.rule.wordClass] ?? []).map { (entry, $0) } }
+        for (entry, source) in pairs.shuffled() where !entry.excludedVerbs.contains(source.slots.stableKey) {
+            guard let question = makeConnectionQuestion(entry, source),
+                  asked.insert(question.correct).inserted else { continue }
+            questions.append(question)
+            if questions.count == count { break }
         }
     }
     return questions

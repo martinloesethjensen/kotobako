@@ -7,6 +7,25 @@ extension View {
     func courseStartBar(_ source: CourseSource, onFinish: @escaping () -> Void) -> some View {
         modifier(CourseStartBar(source: source, onFinish: onFinish))
     }
+
+    /// The pinned bar under the course screens: its buttons on paper, under a hairline.
+    func courseBar() -> some View {
+        modifier(CourseBar())
+    }
+}
+
+private struct CourseBar: ViewModifier {
+    @Environment(\.palette) private var palette
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: 640)
+            .padding(.horizontal)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
+            .background(palette.paper)
+            .overlay(alignment: .top) { PaperDivider() }
+    }
 }
 
 private struct CourseStartBar: ViewModifier {
@@ -54,12 +73,7 @@ private struct CourseStartBar: ViewModifier {
                             .multilineTextAlignment(.center)
                     }
                 }
-                .frame(maxWidth: 640)
-                .padding(.horizontal)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity)
-                .background(palette.paper)
-                .overlay(alignment: .top) { PaperDivider() }
+                .courseBar()
             }
             .sheet(item: $question, onDismiss: applyChoice) { question in
                 StartCourseSheet(lessons: question.lessons, sources: question.sources, adding: question.adding) {
@@ -163,12 +177,7 @@ struct StartCourseSheet: View {
                 } message: {
                     Text(CourseWording.startOverDetail(lessons))
                 }
-                .frame(maxWidth: 640)
-                .padding(.horizontal)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity)
-                .background(palette.paper)
-                .overlay(alignment: .top) { PaperDivider() }
+                .courseBar()
             }
             .paperBackground()
             .toolbar {

@@ -181,6 +181,54 @@ extension View {
     }
 }
 
+// MARK: - Presentation
+
+extension View {
+    /// "Leave the quiz?" while `link` holds a link that arrived during the quiz. Put it on the quiz
+    /// itself: a cover can't show an alert presented from beneath it. `canResume` for the verb quiz,
+    /// which keeps the learner's place.
+    func leaveQuizAlert(link: Binding<URL?>, canResume: Bool = false, onLeave: @escaping (URL) -> Void) -> some View {
+        alert("Leave the quiz?", isPresented: Binding(
+            get: { link.wrappedValue != nil }, set: { if !$0 { link.wrappedValue = nil } }
+        ), presenting: link.wrappedValue) { url in
+            Button("Leave") {
+                // A link that arrived while the alert was up replaces the one it was shown for.
+                let latest = link.wrappedValue ?? url
+                link.wrappedValue = nil
+                onLeave(latest)
+            }
+            Button("Keep Practising", role: .cancel) {}
+        } message: { _ in
+            Text(canResume
+                ? "Your place is saved. Pick it up again with Resume from the quiz button."
+                : "This quiz ends here. The answers you have given are kept in your progress.")
+        }
+    }
+
+    /// A quiz over the page while `quiz` is set: full screen on iOS, a sheet on macOS. It works from
+    /// inside a sheet too, where `RootView`'s own quiz covers can't present.
+    @ViewBuilder
+    func quizCover<Quiz, Screen: View>(
+        _ quiz: Binding<Quiz?>, onDismiss: (() -> Void)? = nil, @ViewBuilder screen: @escaping (Quiz) -> Screen
+    ) -> some View {
+        let isPresented = Binding(
+            get: { quiz.wrappedValue != nil },
+            set: { if !$0 { quiz.wrappedValue = nil } }
+        )
+        #if os(iOS)
+        fullScreenCover(isPresented: isPresented, onDismiss: onDismiss) {
+            if let asked = quiz.wrappedValue { screen(asked) }
+        }
+        #else
+        sheet(isPresented: isPresented, onDismiss: onDismiss) {
+            if let asked = quiz.wrappedValue {
+                screen(asked).frame(minWidth: 560, minHeight: 640)
+            }
+        }
+        #endif
+    }
+}
+
 // MARK: - Results
 
 /// The counter and connection quizzes' results screen: score, a subtitle, each missed question,

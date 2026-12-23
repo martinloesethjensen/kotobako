@@ -39,6 +39,68 @@ enum CourseWording {
         count == 1 ? "1 item" : "\(count) items"
     }
 
+    /// A kind as a filter chip's title.
+    static func plural(_ kind: ItemKind) -> String {
+        switch kind {
+        case .verb: "Verbs"
+        case .word: "Words"
+        case .grammar: "Grammar"
+        case .counter: "Counters"
+        case .example: "Examples"
+        }
+    }
+
+    /// One item's kind, over it in the lesson editor.
+    static func singular(_ kind: ItemKind) -> String {
+        switch kind {
+        case .verb: "Verb"
+        case .word: "Word"
+        case .grammar: "Grammar"
+        case .counter: "Counter"
+        case .example: "Example"
+        }
+    }
+
+    /// "3 verbs", "1 grammar".
+    static func count(_ count: Int, of kind: ItemKind) -> String {
+        "\(count) \((count == 1 ? singular(kind) : plural(kind)).lowercased())"
+    }
+
+    /// "3 verbs · 1 word · 2 examples", kinds without items left out; "No items" for an empty lesson.
+    static func counts(_ items: [ItemRef]) -> String {
+        let parts = ItemKind.allCases.compactMap { kind in
+            let count = items.filter { $0.kind == kind }.count
+            return count == 0 ? nil : Self.count(count, of: kind)
+        }
+        // A no-break space before the dot, so a line that wraps never starts with it.
+        return parts.isEmpty ? "No items" : parts.joined(separator: "\u{00A0}· ")
+    }
+
+    /// "Kenji's note", or "A teacher's note" for a nameless author.
+    static func noteTitle(_ author: CourseCredit?) -> String {
+        guard let author else { return "The author's note" }
+        guard let name = author.name, !name.isEmpty else { return "\(credit(author))'s note" }
+        return "\(name)'s note"
+    }
+
+    /// "3 of 12 lessons done · Next: Morning routine".
+    static func progress(done: Int, of total: Int, next: String?) -> String {
+        let progress = "\(done) of \(lessonCount(total)) done"
+        return next.map { "\(progress) · Next: \($0)" } ?? progress
+    }
+
+    /// "Verb forms · 3 verbs": a quiz and the lesson's items it asks about.
+    static func practice(_ option: LessonPracticeOption) -> String {
+        switch option {
+        case let .verbForms(verbs): "Verb forms · \(count(verbs.count, of: .verb))"
+        case let .particles(grammar, verbs):
+            (["Particles"] + [(grammar.count, ItemKind.grammar), (verbs.count, .verb)]
+                .filter { $0.0 > 0 }.map { count($0.0, of: $0.1) }).joined(separator: " · ")
+        case let .connections(grammar): "Connections · \(count(grammar.count, of: .grammar))"
+        case let .counters(counters): "Counters · \(count(counters.count, of: .counter))"
+        }
+    }
+
     static func startCaption(_ lessons: Int) -> String {
         lessons == 1
             ? "Its 1 lesson goes into My course, where you can edit it."

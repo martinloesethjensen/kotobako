@@ -34,13 +34,19 @@ struct CourseOverviewView: View {
     @Environment(CountersStore.self) private var countersStore
     @Environment(CourseStore.self) private var courseStore
     @Environment(CourseCatalogueStore.self) private var catalogue
+    /// The lesson being looked at, with the course as it was when it opened.
+    @State private var openLesson: CourseLessonView.Place?
 
     var body: some View {
-        if let course = catalogue.course(id: courseID) {
-            overview(course)
-        } else {
-            unavailable
+        // A real container, so an update that changes the branch leaves an open lesson alone.
+        ZStack {
+            if let course = catalogue.course(id: courseID) {
+                overview(course)
+            } else {
+                unavailable
+            }
         }
+        .navigationDestination(item: $openLesson) { CourseLessonView($0) }
     }
 
     /// Withdrawn, or not known (yet): a link must not claim a course is gone before it has arrived.
@@ -90,9 +96,14 @@ struct CourseOverviewView: View {
                             .foregroundStyle(palette.muted)
                     }
                     ForEach(Array(course.lessons.enumerated()), id: \.element.id) { index, lesson in
-                        lessonRow(lesson, number: index + 1, items: lesson.items(knownTo: known).count)
+                        Button { openLesson = .preview(course, index: index) } label: {
+                            lessonRow(lesson, number: index + 1, items: lesson.items(knownTo: known).count)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    if !isInMyCourse { footnote("Nothing is added to My course until you tap Start.") }
+                    footnote(isInMyCourse
+                        ? "Open a lesson to look at it."
+                        : "Open a lesson to look before you start. Nothing is added to My course until you tap Start.")
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     JapaneseText("Written by \(CourseWording.authorInSentence(course.author)). Checked by a second teacher before it shipped.")
@@ -186,8 +197,11 @@ struct CourseOverviewView: View {
                     .foregroundStyle(palette.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            RowChevron()
         }
+        .multilineTextAlignment(.leading)
         .paperCard()
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 

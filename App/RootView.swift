@@ -55,6 +55,8 @@ struct RootView: View {
     @State private var courseLink: CourseLink?
     /// A link that arrived during a quiz, waiting for "Leave the quiz?" to be answered.
     @State private var linkLeavingQuiz: URL?
+    /// The quiz a lesson shows over a sheet, which this view doesn't present.
+    @State private var sheetQuiz = SheetQuiz()
     /// Counts the links that opened something; sheets elsewhere close on it (`dismissOnLink`).
     @State private var linkArrivals = 0
     @Environment(WordBankTransferHub.self) private var wordBankTransfer
@@ -62,13 +64,30 @@ struct RootView: View {
 
     /// What a link opens: a verb or lesson page, a course, or a quiz (from Siri and Shortcuts).
     /// During a quiz it asks first, unless `confirmed`; a verb quiz left this way can be resumed.
-    private func open(_ url: URL, confirmed: Bool = false) {
+    /// `closingSheet`: the link was confirmed from a quiz over a sheet, which closes now, so another
+    /// quiz has to wait until it is gone.
+    private func open(_ url: URL, confirmed: Bool = false, closingSheet: Bool = false) {
+        func present(afterClosing isClosing: Bool, _ action: @escaping @MainActor () -> Void) {
+            guard isClosing else { return action() }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(600))
+                action()
+            }
+        }
         // A .wordbank file from Files, AirDrop or Mail: show what importing it would do.
         if url.isFileURL, url.pathExtension.lowercased() == "wordbank" {
+            if !confirmed && sheetQuiz.isRunning {
+                sheetQuiz.waitingLink = url
+                return
+            }
             showingSettings = false
             pendingCourse = nil
             courseLink = nil
-            wordBankTransfer.pendingImport = WordBankImportRequest(url: url)
+            // The Grammar tab's My course sheet closes on this, so it doesn't hide the import.
+            if closingSheet { linkArrivals += 1 }
+            present(afterClosing: closingSheet) {
+                wordBankTransfer.pendingImport = WordBankImportRequest(url: url)
+            }
             return
         }
         let quizLink = QuizLink(url: url)
@@ -80,6 +99,10 @@ struct RootView: View {
             ) == nil ? nil : route
         }
         guard quizLink != nil || route != nil else { return }
+        if !confirmed && sheetQuiz.isRunning {
+            sheetQuiz.waitingLink = url
+            return
+        }
         if !confirmed && (quiz != nil || connectionQuestions != nil || spotQuestions != nil || particleQuestions != nil
             || verbPairQuestions != nil) {
             linkLeavingQuiz = url
@@ -112,23 +135,20 @@ struct RootView: View {
             let verbs = verbStore.verbs.visible(in: LevelSettings.load())
             let questions = questions(for: .weakSpots, verbs: verbs)
             if questions.isEmpty {
-                if quizWasShowing {
-                    // Open the topic sheet once the quiz cover has finished closing.
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(600))
-                        topicSheetVerbs = verbs
-                    }
-                } else {
-                    topicSheetVerbs = verbs
-                }
+                // Open the topic sheet once the quiz cover has finished closing.
+                present(afterClosing: quizWasShowing || closingSheet) { topicSheetVerbs = verbs }
             } else {
-                quiz = QuizLaunch(questions: questions, topic: .weakSpots)
+                present(afterClosing: closingSheet) { quiz = QuizLaunch(questions: questions, topic: .weakSpots) }
             }
         } else if let quizLink {
             let verbs = verbStore.verbs.visible(in: LevelSettings.load())
             let topics = quizLink.topic.map { Set([$0]) } ?? Set(QuizTopic.allCases)
             let questions = buildQuestions(verbs: verbs, topics: topics, count: quizQuestionCount, kinds: QuizQuestionKind.verbKinds)
-            if !questions.isEmpty { quiz = QuizLaunch(questions: questions, topic: QuizSessionTopic(topics: topics)) }
+            if !questions.isEmpty {
+                present(afterClosing: closingSheet) {
+                    quiz = QuizLaunch(questions: questions, topic: QuizSessionTopic(topics: topics))
+                }
+            }
         } else if case let .course(id) = route {
             pendingCourse = CourseLink(id: id)
         } else {
@@ -165,6 +185,11 @@ struct RootView: View {
             guard let url else { return }
             reminderRouter.pendingURL = nil
             open(url)
+        }
+        .onChange(of: sheetQuiz.linkToOpen) { _, url in
+            guard let url else { return }
+            sheetQuiz.linkToOpen = nil
+            open(url, confirmed: true, closingSheet: true)
         }
         // Keep the next days of reminders current: the picks depend on the verbs, the levels and
         // the quiz history (weak spots, streak, whether today is practised).
@@ -215,6 +240,9 @@ struct RootView: View {
         .onChange(of: formCatalogueStore.catalogue.version) { updateFormLookup() }
         .environment(formLookup)
         .environment(\.linkArrivals, linkArrivals)
+        .environment(sheetQuiz)
+        // Outside the sheets above, so the pages in them can close them.
+        .environment(\.openFromSheet, OpenRouteAction { open($0.url) })
         .environment(\.furiganaEnabled, showFurigana)
         .environment(\.furiganaDictionary, furiganaStore.dictionary)
         #if os(iOS)
@@ -378,52 +406,31 @@ struct RootView: View {
         )
         // A quiz link during a quiz replaces it: a new identity gives the new quiz fresh state.
         .id(launch.id)
-        // On the quiz itself: a cover can't show an alert presented from beneath it.
-        .alert("Leave the quiz?", isPresented: leavingQuizBinding) {
-            leaveQuizButtons
-        } message: {
-            Text("Your place is saved. Pick it up again with Resume from the quiz button.")
-        }
+        .leaveQuizAlert(link: $linkLeavingQuiz, canResume: true) { open($0, confirmed: true) }
     }
 
     private func connectionScreen(_ questions: [ConnectionQuestion]) -> some View {
         ConnectionQuizView(questions: questions, recorder: { quizHistory.record($0) },
                            onDone: { connectionQuestions = nil })
-            .alert("Leave the quiz?", isPresented: leavingQuizBinding) {
-                leaveQuizButtons
-            } message: {
-                Text("This quiz ends here. The answers you have given are kept in your progress.")
-            }
+            .leaveQuizAlert(link: $linkLeavingQuiz) { open($0, confirmed: true) }
     }
 
     private func spotScreen(_ questions: [SpotMistakeQuestion]) -> some View {
         SpotMistakeQuizView(questions: questions, recorder: { quizHistory.record($0) },
                             onDone: { spotQuestions = nil })
-            .alert("Leave the quiz?", isPresented: leavingQuizBinding) {
-                leaveQuizButtons
-            } message: {
-                Text("This quiz ends here. The answers you have given are kept in your progress.")
-            }
+            .leaveQuizAlert(link: $linkLeavingQuiz) { open($0, confirmed: true) }
     }
 
     private func particleScreen(_ questions: [ParticleQuestion]) -> some View {
         ParticleQuizView(questions: questions, recorder: { quizHistory.record($0) },
                          onDone: { particleQuestions = nil })
-            .alert("Leave the quiz?", isPresented: leavingQuizBinding) {
-                leaveQuizButtons
-            } message: {
-                Text("This quiz ends here. The answers you have given are kept in your progress.")
-            }
+            .leaveQuizAlert(link: $linkLeavingQuiz) { open($0, confirmed: true) }
     }
 
     private func verbPairScreen(_ questions: [VerbPairQuestion]) -> some View {
         VerbPairQuizView(questions: questions, recorder: { quizHistory.record($0) },
                          onDone: { verbPairQuestions = nil })
-            .alert("Leave the quiz?", isPresented: leavingQuizBinding) {
-                leaveQuizButtons
-            } message: {
-                Text("This quiz ends here. The answers you have given are kept in your progress.")
-            }
+            .leaveQuizAlert(link: $linkLeavingQuiz) { open($0, confirmed: true) }
     }
 
     /// Verb pair questions from the transitive/intransitive pairs the level settings show.
@@ -444,16 +451,6 @@ struct RootView: View {
             mistakes: CommonMistakes.build(grammar: verbStore.grammarPoints, counters: countersStore.counters),
             counters: countersStore.counters, levels: LevelSettings.load(), count: count
         )
-    }
-
-    @ViewBuilder
-    private var leaveQuizButtons: some View {
-        Button("Leave") {
-            guard let url = linkLeavingQuiz else { return }
-            linkLeavingQuiz = nil
-            open(url, confirmed: true)
-        }
-        Button("Keep Practising", role: .cancel) {}
     }
 
     /// Picks up the saved quiz, if it still fits the data.
@@ -535,13 +532,6 @@ struct RootView: View {
         Binding(
             get: { quiz != nil },
             set: { isPresented in if !isPresented { quiz = nil } }
-        )
-    }
-
-    private var leavingQuizBinding: Binding<Bool> {
-        Binding(
-            get: { linkLeavingQuiz != nil },
-            set: { isPresented in if !isPresented { linkLeavingQuiz = nil } }
         )
     }
 }

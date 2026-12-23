@@ -21,4 +21,9 @@ extension EnvironmentValues {
         get { self[OpenRouteKey.self] }
         set { self[OpenRouteKey.self] = newValue }
     }
+
+    /// `openRoute` for a page shown in a sheet (My course and its lessons), where `openRoute` does
+    /// nothing or navigates underneath: closes the sheet and opens the page, as a `kotobako://` link
+    /// does. `RootView` provides it, above every sheet.
+    @Entry var openFromSheet = OpenRouteAction()
 }

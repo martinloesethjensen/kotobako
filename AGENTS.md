@@ -141,6 +141,7 @@ Run `make` for the full list. Common ones:
 | `DataFileSync` (internal) | Shared persist → confirm → record-status flow for `WordsStore`, `FuriganaStore`, `CountersStore` and `CourseCatalogueStore` |
 | `CourseCatalogueStore`, `CatalogueCourse`, `CatalogueLesson`, `ItemRef`, `CoursesDataFile` | Courses by reviewers (`data/courses.json`): the catalogue, its lessons' typed item ids, and the picker's `availability` (spec: `docs/superpowers/specs/2026-11-17-courses-data-design.md`) |
 | `OpenedCourses` | Courses opened once (`courses.opened`), for the picker's "New" pill |
+| `LessonPractice`, `LessonPracticeOption` | Which quizzes a course lesson's items support (verb forms, particles, connections, counters) and those quizzes' questions, from one place so an offered option always has a question; `levels` limits only the connection quiz's words |
 | `CourseSource` | What "Start" does for a course or textbook (`startStep`: open, start, add or ask) and how many lessons it brings; `MyCourse.sources(in:)` names what My course holds |
 | `SyncVerification` (internal) | The eight sync services' rollback rejection, hash verification and JSON decoding |
 | `KanjiStore`, `KanjiEntry`, `KanjiDataFile` | The stroke-order data (`data/kanji.json`, built by `scripts/build_kanji.py`): `entry(for:)`, and `kanji(in:)` for the kanji in some text that have data (spec: `docs/superpowers/specs/2026-11-07-kanji-stroke-order-design.md`) |
@@ -181,6 +182,11 @@ Run `make` for the full list. Common ones:
 | `GivingQuizView`, `GivingScene.english` | The giving and receiving quiz screen, and a scene's English (shared with `GivingDiagram`) |
 | `GivingDiagram` | "Who gives to whom" card: verb and person chips over the picture and its sentence, drawn from `GivingScene`; the subject is the filled name; its verb is the formula card's ending (one `ending` in `GrammarDetailView`) |
 | `CoursePickerView`, `CourseCard`, `CourseWording` | "Choose a course" (textbooks, reviewers' courses, Start empty), its course card, and the wording for credits, copies and the data date (`App/Courses`) |
+| `CourseLessonView(_ place:)` | A lesson of My course (`.myCourse(id)`: practise, done, edit) or of a course not started (`.preview(course, index:)`, read only). It looks the lesson up once and keeps it, so a data update can't move things under the learner |
+| `LessonItem`, `LessonItemRow` | A lesson's items with their data and teaching-order number (`LessonItem.resolve`), and a numbered row for any of the five kinds |
+| `LessonEditorSheet`, `lessonDialogs(_:onRename:onDelete:)` | "Edit lesson" (take out, reorder, add grammar) and the shared rename and delete dialogs of a My course lesson |
+| `CourseProgressBar`, `CourseLessonRow` | My course's "3 of 12 lessons done" bar and a lesson's row (done mark, counts, Edited; `CourseLesson.isEdited` in VerbKit decides) |
+| `courseBar()` | The pinned bottom bar of the course screens: buttons on paper under a hairline |
 | `ThemeSwatch` | A theme's swatch (its half that is showing, ink ring when selected), for Settings › Theme and onboarding |
 | `OnboardingOption` | A selectable onboarding card: 2 pt ink border and `.isSelected` when chosen |
 | `RowChevron` | Disclosure chevron at the end of an opening row |
@@ -192,6 +198,8 @@ Run `make` for the full list. Common ones:
 | `QuizChoiceButton` | Shared answer button (colors, shapes, correct/wrong states) |
 | `QuizHeader`, `QuizChoiceGrid` | Quiz progress/score header and two-column answer grid |
 | `QuizPromptCard`, `QuizFeedbackCard`, `QuizMissedCard` | Question, feedback and missed-question card surfaces |
+| `SheetQuiz`, `leaveQuizAlert(link:canResume:onLeave:)` | Tells `RootView` a quiz runs over a sheet, so a link waits for "Leave the quiz?" (set `isRunning` from the page that shows it); the alert, put on every quiz screen that a link can close |
+| `quizCover(_:onDismiss:screen:)` | A quiz over the page that starts it: full screen on iOS, a sheet on macOS; works from inside a sheet |
 | `quizAdvanceBar`, `quizQuitDialog` | Pinned Next/See Results button and the quit confirmation |
 | `QuizVerbText` | A verb form in the verb quiz, written in the picked `QuizScript` |
 | `QuizScoreCard`, `quizResultsActions(practise:onPractise:onDone:)` | The results score in the theme half's stamp on ruled paper, and the pinned Practise/Done buttons |
@@ -208,7 +216,8 @@ Run `make` for the full list. Common ones:
 | `folderDeleteDialog(_:store:)` | Word Bank folder-deletion confirmation |
 | `inlineSearch(...)` | Platform-correct search field placement |
 | `speakOnTap(_:)`, `SpeakButton` | Pronunciation UI |
-| `openRoute` environment action | Navigate to a `Route` from any view |
+| `openRoute` environment action | Navigate to a `Route` from any view in a tab |
+| `openFromSheet` environment action | The same from a page inside a sheet (My course and its lessons), where `openRoute` does nothing: closes the sheet, then opens the page |
 | `reportProblem` environment action, `feedbackHost()`, `ReportProblemButton` | Open the feedback sheet from any view, menu or toolbar; put `feedbackHost()` on the content of any sheet that shows a report button |
 | `dismissOnLink(_:)` | Close a read-only sheet or popover when a `kotobako://` link opens a page (not for editors or quizzes) |
 

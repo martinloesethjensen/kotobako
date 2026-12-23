@@ -53,6 +53,22 @@ public final class CourseStore {
         edit { $0.setDone(isDone, lesson: id, in: context) }
     }
 
+    /// The learner has seen the course's update ("OK" or "See what changed").
+    public func acknowledge(_ courseID: String, in context: CourseContext) {
+        edit { $0.acknowledge(courseID, in: context) }
+    }
+
+    public func dismissWithdrawnNotice(_ courseID: String) {
+        edit { $0.dismissWithdrawnNotice(courseID) }
+    }
+
+    /// Brings My course in line with the catalogue (see `MyCourse.reconcile`). Saves only a change.
+    public func reconcile(in context: CourseContext) {
+        guard var updated = course else { return }
+        updated.reconcile(in: context)
+        if updated != course { edit { $0 = updated } }
+    }
+
     /// Applies `change` and saves. Does nothing when there is no course.
     public func edit(_ change: (inout MyCourse) -> Void) {
         guard var updated = course else { return }

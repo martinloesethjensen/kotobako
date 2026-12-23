@@ -38,8 +38,10 @@ pyftsubset <full font>.woff2 --text-file=site/font-characters.txt --layout-featu
 
 ## Before it goes live
 
-- Replace `[CONTACT EMAIL]` in `index.html`.
-- Create a Cloudflare Pages project for it: no build command, output directory `site/public`, and build
-  watch path `site/public/*`.
+Create a Cloudflare Pages project for it: no build command, output directory `site/public`, and build
+watch path `site/public/*`.
 
-Before the app is released, write the privacy policy and remove `noindex` from `privacy.html`.
+## Before the app is released
+
+- Replace the `[CONTACT EMAIL]` placeholder in `index.html`.
+- Write the privacy policy and remove `noindex` from `privacy.html`.

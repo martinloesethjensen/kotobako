@@ -154,6 +154,7 @@ struct SearchResultsList: View {
                 }
                 kanjiReadings(match)
                     .font(.subheadline)
+                    .lineLimit(2)
                     .foregroundStyle(palette.muted)
                     .environment(\.locale, Locale(identifier: "ja"))
             }

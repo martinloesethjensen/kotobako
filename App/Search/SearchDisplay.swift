@@ -32,14 +32,15 @@ enum SearchDisplay {
     }
 
     /// The readings under a kanji result, the one that matched apart so the row can mark it: (た(べる), ショク・ジキ)
-    /// for "taberu". At most three, on readings first.
+    /// for "taberu". On readings first, then kun, all of them: the data does not say which are common, so cutting
+    /// the list could drop た(べる) and keep く(う).
     static func readings(_ match: KanjiMatch) -> (matched: String?, others: String) {
         var all: [String] = []
         for reading in match.entry.on + match.entry.kun.map(KanjiReading.display)
         where reading != match.reading && !all.contains(reading) {
             all.append(reading)
         }
-        return (match.reading, all.prefix(match.reading == nil ? 3 : 2).joined(separator: "・"))
+        return (match.reading, all.joined(separator: "・"))
     }
 
     static func noResults(_ query: String) -> String {

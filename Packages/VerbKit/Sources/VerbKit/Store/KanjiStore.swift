@@ -11,6 +11,8 @@ import Observation
 @Observable
 public final class KanjiStore {
     public private(set) var version: String?
+    /// Finds kanji for the Search tab; nil until the data has loaded.
+    public private(set) var searchIndex: KanjiSearchIndex?
     private var entries: [Character: KanjiEntry] = [:]
 
     private let syncService: KanjiSyncService
@@ -60,9 +62,10 @@ public final class KanjiStore {
         }
         for candidate in candidates {
             if let file = await Self.decodeOffMain(candidate.data) {
+                let index = await Self.indexOffMain(file)
                 // A sync (Settings' Refresh data) may have applied a newer file while this decoded.
                 guard DataVersion.isNewer(candidate.version, than: version) else { return }
-                use(file, version: candidate.version)
+                use(file, index: index, version: candidate.version)
                 return
             }
         }
@@ -88,14 +91,19 @@ public final class KanjiStore {
             return
         }
         syncService.confirmSynced(manifest)
-        use(file, version: manifest.version)
+        use(file, index: await Self.indexOffMain(file), version: manifest.version)
         syncStatus?.recordUpdated(.kanji, version: manifest.version)
     }
 
-    private func use(_ file: KanjiDataFile, version: String) {
+    private func use(_ file: KanjiDataFile, index: KanjiSearchIndex, version: String) {
         entries = file.entries
+        searchIndex = index
         self.version = version
         syncStatus?.recordInUse(.kanji, version: version)
+    }
+
+    private nonisolated static func indexOffMain(_ file: KanjiDataFile) async -> KanjiSearchIndex {
+        await Task.detached(priority: .userInitiated) { KanjiSearchIndex(entries: file.entries.values) }.value
     }
 
     private nonisolated static func decodeOffMain(_ data: Data) async -> KanjiDataFile? {

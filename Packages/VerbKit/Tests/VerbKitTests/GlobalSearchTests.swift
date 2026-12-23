@@ -9,12 +9,12 @@ final class GlobalSearchTests: XCTestCase {
 
     private func search(
         _ query: String, scope: SearchScope = .everything, levels: LevelSettings = LevelSettings(),
-        wordBank: WordBankSearchIndex? = nil, extraVerbs: [Verb] = []
+        wordBank: WordBankSearchIndex? = nil, extraVerbs: [Verb] = [], kanji: KanjiSearchIndex? = nil
     ) -> GlobalSearchResults {
         GlobalSearch.results(
             for: query, scope: scope, levels: levels, verbs: Self.verbs, grammar: Self.grammar,
             counters: Self.countersFile.counters, groups: Self.countersFile.groups,
-            wordBank: wordBank, furigana: nil, extraVerbs: extraVerbs
+            wordBank: wordBank, furigana: nil, extraVerbs: extraVerbs, kanji: kanji
         )
     }
 
@@ -102,10 +102,27 @@ final class GlobalSearchTests: XCTestCase {
         XCTAssertEqual(search("nomikai", scope: .wordBank, wordBank: index).wordBank.map(\.entry.id), [entry.id])
     }
 
+    private static let kanji = KanjiSearchIndex(entries: [
+        KanjiEntry(character: "飲", strokes: ["M0,0"], grade: 3, on: ["イン"], kun: ["の.む"], meanings: ["drink"]),
+    ])
+
+    func testKanjiAreFoundAndIgnoreLevels() {
+        let every = LevelSettings(hidden: Set(JLPTLevel.allCases))
+        XCTAssertEqual(search("drink", levels: every, kanji: Self.kanji).kanji.map(\.id), ["飲"])
+        XCTAssertEqual(search("drink", scope: .kanji, kanji: Self.kanji).count, 1)
+        XCTAssertEqual(search("drink", scope: .verbs, kanji: Self.kanji).kanji, [])
+        XCTAssertEqual(search("drink").kanji, [])
+    }
+
+    func testAKanjiFoundByRomajiReportsTheReading() {
+        XCTAssertEqual(search("nomu", scope: .kanji, kanji: Self.kanji).readingAs, "のむ")
+        XCTAssertNil(search("drink", scope: .kanji, kanji: Self.kanji).readingAs)
+    }
+
     func testCountIsTheSumOfEverySection() {
-        let results = search("cup")
+        let results = search("drink", kanji: Self.kanji)
         let counters = results.counters
-        XCTAssertEqual(results.count, results.verbs.count + results.grammar.count + counters.groups.count
+        XCTAssertEqual(results.count, results.verbs.count + results.grammar.count + results.kanji.count + counters.groups.count
                        + counters.counters.count + counters.forms.count + counters.things.count + results.wordBank.count)
     }
 

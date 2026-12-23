@@ -59,6 +59,9 @@ public struct FuriganaDictionary: Equatable, Sendable {
 
     // MARK: queries
 
+    /// The distinct kanji the dictionary has readings for (never 々).
+    public var kanji: Set<Character> { Set(KanjiExtraction.kanji(in: Array(readings.keys))) }
+
     public func containsKanji(_ text: String) -> Bool {
         text.contains(where: Self.isKanji)
     }

@@ -25,9 +25,11 @@ struct SearchResultsList: View {
                     .padding(.horizontal, 16)
 
                 Group {
+                    if queryIsKanji { kanjiSections }
                     if !results.verbs.isEmpty {
                         section("Verbs") { ForEach(results.verbs) { verbRow($0) } }
                     }
+                    if !queryIsKanji { kanjiSections }
                     if !results.grammar.isEmpty {
                         section("Grammar") { ForEach(results.grammar) { grammarRow($0) } }
                     }
@@ -46,6 +48,34 @@ struct SearchResultsList: View {
     }
 
     // MARK: Sections
+
+    /// How many kanji show beside the other parts' results; the Kanji chip shows them all.
+    private static let kanjiPreviewCount = 5
+
+    /// Someone who types 食 is looking for that kanji, so it comes before the verbs.
+    private var queryIsKanji: Bool { !query.isEmpty && query.allSatisfy(FuriganaDictionary.isKanji) }
+
+    /// In the Kanji scope every match, the app's own kanji apart from the rest; else the best few.
+    @ViewBuilder
+    private var kanjiSections: some View {
+        if scope == .kanji {
+            let inApp = results.kanji.filter(\.isInApp)
+            let others = results.kanji.filter { !$0.isInApp }
+            if !inApp.isEmpty {
+                section("Used in the app") { ForEach(inApp) { kanjiRow($0) } }
+            }
+            if !others.isEmpty {
+                section(inApp.isEmpty ? "Kanji" : "Other kanji") { ForEach(others) { kanjiRow($0) } }
+            }
+        } else if !results.kanji.isEmpty {
+            section("Kanji") { ForEach(results.kanji.prefix(Self.kanjiPreviewCount)) { kanjiRow($0) } }
+            if results.kanji.count > Self.kanjiPreviewCount {
+                moreRow(SearchDisplay.moreKanji(results.kanji.count - Self.kanjiPreviewCount), action: "Show all") {
+                    scope = .kanji
+                }
+            }
+        }
+    }
 
     private func section(_ title: String, @ViewBuilder rows: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -109,6 +139,35 @@ struct SearchResultsList: View {
             }
             LevelBadge(range: point.levelRange)
         }
+    }
+
+    private func kanjiRow(_ match: KanjiMatch) -> some View {
+        row(.kanji(match.entry.character)) {
+            Text(String(match.entry.character))
+                .font(.headword(.title))
+                .foregroundStyle(palette.ink)
+                .frame(minWidth: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                if !match.entry.meanings.isEmpty {
+                    Text(match.entry.meanings.joined(separator: ", "))
+                        .foregroundStyle(palette.ink)
+                }
+                kanjiReadings(match)
+                    .font(.subheadline)
+                    .lineLimit(2)
+                    .foregroundStyle(palette.muted)
+                    .environment(\.locale, Locale(identifier: "ja"))
+            }
+            .multilineTextAlignment(.leading)
+        }
+    }
+
+    /// The readings, the one the query matched first and in ink.
+    private func kanjiReadings(_ match: KanjiMatch) -> Text {
+        let readings = SearchDisplay.readings(match)
+        guard let matched = readings.matched else { return Text(readings.others) }
+        let marked = Text(matched).fontWeight(.semibold).foregroundStyle(palette.ink)
+        return readings.others.isEmpty ? marked : Text("\(marked)・\(readings.others)")
     }
 
     @ViewBuilder
@@ -182,12 +241,18 @@ struct SearchResultsList: View {
     }
 
     private var hiddenRow: some View {
+        moreRow(SearchDisplay.hiddenLine(count: results.hiddenCount, levels: results.hiddenLevels), action: "Show",
+                perform: onShowHidden)
+    }
+
+    /// A dashed row that says what is left out, with a button to show it.
+    private func moreRow(_ line: String, action: String, perform: @escaping () -> Void) -> some View {
         HStack {
-            Text(SearchDisplay.hiddenLine(count: results.hiddenCount, levels: results.hiddenLevels))
+            Text(line)
                 .font(.subheadline)
                 .foregroundStyle(palette.muted)
             Spacer(minLength: 8)
-            Button("Show", action: onShowHidden)
+            Button(action, action: perform)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(palette.button)
         }
@@ -201,4 +266,5 @@ struct SearchResultsList: View {
 enum SearchDestination {
     case route(Route)
     case wordBankEntry(UUID)
+    case kanji(Character)
 }

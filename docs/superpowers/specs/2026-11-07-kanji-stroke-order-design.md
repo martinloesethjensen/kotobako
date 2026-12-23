@@ -18,6 +18,19 @@ It opens from the long-press text menu of any Japanese text ("Stroke order of �
 a "Stroke order" submenu when the text has several kanji), from the Kanji section on a verb page, and from
 the kanji chips on a Word Bank entry (which open Jisho for a kanji the data lacks).
 
+## Finding a kanji
+
+The Search tab finds kanji too (`KanjiSearchIndex`), and a result opens this sheet:
+
+- A query with kanji finds those kanji, in the order written (飲み会 → 飲, 会).
+- Kana, or romaji read as kana, matches a whole on or kun reading, a kun reading without its okurigana
+  (た → 食), or the start of a reading (たべ → 食). One kana never matches as the start of a reading.
+- English matches whole words of a meaning, or the start of the last word; never the middle of a word. A leading "to"
+  is ignored.
+- Romaji with a half-typed ending ("dog" → ど) counts only when it is longer than one kana and no meaning has the word.
+- Order: exact matches, then starts; in each, the kanji the app uses (those `furigana.json` has readings for)
+  first, then by school grade. The level setting does not apply, as the data has no JLPT level per kanji.
+
 ## Data: `data/kanji.json`
 
 A published, signed data file with its own manifest entry (`kanji`) and a bundled copy in the app, synced

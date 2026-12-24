@@ -36,6 +36,14 @@ enum SearchDisplay {
         "\(inApp.formatted()) in the app, \(all.formatted()) in all"
     }
 
+    /// What waits on the practice page: "12 reviews ready", "Next review in 3 days", "3 new kanji to learn".
+    static func practiceLine(_ summary: KanjiPracticeSummary) -> String {
+        let count = summary.dueQuestionCount
+        if count > 0 { return count == 1 ? "1 review ready" : "\(count) reviews ready" }
+        if let next = summary.nextDue { return "Next review \(KanjiDisplay.when(next))" }
+        return summary.new.isEmpty ? "Learn a few and keep them" : "\(summary.new.count) of your favourites to learn"
+    }
+
     static func noResults(_ query: String) -> String {
         "No results for “\(query)”"
     }

@@ -1,3 +1,4 @@
+import Foundation
 import VerbKit
 
 /// The kanji pages' and sheet's wording.
@@ -31,6 +32,9 @@ enum KanjiDisplay {
 
     /// Under the list's title: "447 kanji used in the app", "12 favourite kanji", "2,136 kanji".
     static func listSummary(_ count: Int, filter: KanjiListFilter) -> String {
+        if filter.practisingOnly {
+            return "\(self.count(count)) you practise\(filter.favouritesOnly ? ", favourites only" : "")"
+        }
         if filter.favouritesOnly { return "\(count.formatted()) favourite kanji" }
         return filter.appOnly ? "\(self.count(count)) used in the app" : self.count(count)
     }
@@ -62,6 +66,55 @@ enum KanjiDisplay {
     private static func distinct(_ values: [String]) -> [String] {
         var seen = Set<String>()
         return values.filter { seen.insert($0).inserted }
+    }
+
+    // MARK: Practice
+
+    static func stage(_ stage: ReviewStage) -> String {
+        switch stage {
+        case .new: "New"
+        case .learning: "Learning"
+        case .gettingThere: "Getting there"
+        case .known: "Known"
+        }
+    }
+
+    /// When a card comes back: "now", "tomorrow", "in 3 days", "in 2 weeks", "in 3 months".
+    static func when(_ due: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        let days = calendar.dateComponents(
+            [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: due)
+        ).day ?? 0
+        return switch days {
+        case ..<1: "now"
+        case 1: "tomorrow"
+        case 7: "in 1 week"
+        case let days where days < 30 && days % 7 == 0: "in \(days / 7) weeks"
+        case 30: "in 1 month"
+        case let days where days % 30 == 0: "in \(days / 30) months"
+        default: "in \(days) days"
+        }
+    }
+
+    static func ask(_ ask: KanjiAsk) -> String {
+        ask == .meaning ? "Type a meaning" : "Type a reading"
+    }
+
+    static func fieldLabel(_ ask: KanjiAsk) -> String {
+        ask == .meaning ? "Meaning, in English" : "Reading, on or kun"
+    }
+
+    /// Shown instead of a mistake for text that can't be an answer.
+    static func unreadable(_ ask: KanjiAsk) -> String {
+        ask == .meaning ? "This one asks for the meaning, in English." : "Type the whole reading, in kana or romaji."
+    }
+
+    static func missTitle(_ answer: KanjiPracticeModel.Answer, _ question: KanjiPracticeModel.Question) -> String {
+        guard !answer.text.isEmpty else { return "Here it is" }
+        guard question.ask == .reading else { return "Not quite" }
+        let kanji = String(question.character)
+        let typed = Romaji.finished(answer.text) ?? answer.text
+        guard let other = answer.mixedUpWith else { return "\(typed) isn’t a reading of \(kanji)" }
+        return "\(typed) is a reading of \(String(other)), not \(kanji)"
     }
 
     static func directionPhrase(_ direction: StrokeDirection) -> String {

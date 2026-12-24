@@ -24,16 +24,18 @@ struct SearchScopeChips: View {
     }
 }
 
-/// Before typing: the title, the scope chips, the way to the kanji list, recent searches and how a query can be typed.
+/// Before typing: the title, the scope chips, the ways to the kanji list and practice, recent searches and how a query can be typed.
 struct SearchEmptyState: View {
     @Binding var scope: SearchScope
     let recents: [String]
     let onPick: (String) -> Void
     let onBrowseKanji: () -> Void
+    let onPractiseKanji: () -> Void
     let onClear: () -> Void
 
     @Environment(KanjiStore.self) private var kanjiStore: KanjiStore?
     @Environment(FuriganaStore.self) private var furigana
+    @Environment(ReviewStore.self) private var reviews
     @AppStorage(FavouriteKanji.defaultsKey, store: .appGroup) private var favouritesRaw = ""
     @Environment(\.palette) private var palette
 
@@ -104,9 +106,37 @@ struct SearchEmptyState: View {
                     .contentShape(RoundedRectangle(cornerRadius: 14))
                 }
                 .buttonStyle(.plain)
+                Button(action: onPractiseKanji) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "pencil")
+                            .foregroundStyle(palette.ink)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Practise kanji")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(palette.ink)
+                            Text(practiceLine(all))
+                                .font(.subheadline)
+                                .foregroundStyle(palette.muted)
+                        }
+                        Spacer(minLength: 8)
+                        RowChevron()
+                    }
+                    .multilineTextAlignment(.leading)
+                    .paperCard(cornerRadius: 14)
+                    .contentShape(RoundedRectangle(cornerRadius: 14))
+                }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 16)
         }
+    }
+
+    private func practiceLine(_ all: [KanjiEntry]) -> String {
+        let summary = KanjiPracticeSummary(
+            cards: reviews.cards(in: .kanji), entries: all, favourites: FavouriteKanji(rawValue: favouritesRaw), now: Date()
+        )
+        return SearchDisplay.practiceLine(summary)
     }
 
     private var recentSection: some View {

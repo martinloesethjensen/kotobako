@@ -4,7 +4,7 @@ import VerbKit
 /// The Search tab: one field over verbs, grammar, kanji, counters and the Word Bank (`GlobalSearch`),
 /// with scope chips, recent searches and, when the level setting hides matches, a row to show them for
 /// this search. Results open in their own tab; a kanji opens its page here. Before
-/// typing it also leads to the kanji list.
+/// typing it also leads to the kanji list and kanji practice.
 struct SearchTab: View {
     let openWordBankEntry: (UUID) -> Void
 
@@ -66,7 +66,9 @@ struct SearchTab: View {
                 .onSubmit(of: .search) { record() }
                 .navigationDestination(for: KanjiPlace.self) { place in
                     switch place {
-                    case .list: KanjiListView { path.append(.page($0)) }
+                    case .list:
+                        KanjiListView(open: { path.append(.page($0)) }, onPractise: { path.append(.practice) })
+                    case .practice: KanjiPracticeHome { path.append(.list) }
                     case let .page(character): KanjiPageView(character: character)
                     }
                 }
@@ -114,6 +116,7 @@ struct SearchTab: View {
                 recents: recents.items.map(\.text),
                 onPick: { query = $0 },
                 onBrowseKanji: { path.append(.list) },
+                onPractiseKanji: { path.append(.practice) },
                 onClear: { updateRecents { $0.clear() } }
             )
         } else if let shown {
@@ -157,9 +160,10 @@ struct SearchTab: View {
     }
 }
 
-/// A kanji page the Search tab pushes.
+/// The kanji pages the Search tab pushes.
 enum KanjiPlace: Hashable {
     case list
+    case practice
     case page(Character)
 }
 

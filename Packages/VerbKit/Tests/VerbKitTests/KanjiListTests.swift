@@ -34,6 +34,13 @@ final class KanjiListTests: XCTestCase {
         XCTAssertEqual(sections(KanjiListFilter(favouritesOnly: true)), [])
     }
 
+    func testPractisingShowsEvenWhenTheAppDoesNotUseThem() {
+        let shown = KanjiListFilter(practisingOnly: true).sections(
+            of: entries, appKanji: ["食"], favourites: FavouriteKanji(), practising: ["嘱", "食"]
+        )
+        XCTAssertEqual(shown.flatMap(\.entries).map(\.character), ["食", "嘱"])
+    }
+
     func testFavouriteKanjiRoundTrip() {
         var favourites = FavouriteKanji(rawValue: nil)
         XCTAssertTrue(favourites.isEmpty)
@@ -51,6 +58,7 @@ final class KanjiListTests: XCTestCase {
         XCTAssertEqual(KanjiDataFile.learnerMeanings(["capital", "10**16"]), ["capital"])
         XCTAssertEqual(KanjiDataFile.learnerMeanings(["root", "radical", "head (pimple)"]), ["root", "radical", "head (pimple)"])
         XCTAssertEqual(KanjiDataFile.learnerMeanings(["(kokuji)"]), ["(kokuji)"])
+        XCTAssertEqual(KanjiDataFile.learnerMeanings(["defeat", "-"]), ["defeat"])
     }
 
     /// On the bundled data: 出 is in several verbs and in the counted word 出口.

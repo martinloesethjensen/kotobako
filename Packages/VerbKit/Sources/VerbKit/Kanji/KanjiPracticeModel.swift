@@ -75,11 +75,12 @@ public final class KanjiPracticeModel {
         self.now = now
         byCharacter = Dictionary(entries.map { ($0.character, $0) }, uniquingKeysWith: { first, _ in first })
         let order = shuffles ? entries.shuffled() : entries
-        queue = stride(from: 0, to: order.count, by: Self.groupSize).flatMap { start in
+        let questions = stride(from: 0, to: order.count, by: Self.groupSize).flatMap { start in
             let group = order[start..<min(start + Self.groupSize, order.count)].flatMap(Self.questions)
             return shuffles ? group.shuffled() : group
         }
-        questionCount = queue.count
+        queue = questions
+        questionCount = questions.count
     }
 
     /// What can be asked about a kanji: its meaning and its reading, each if the data has one.

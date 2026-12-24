@@ -30,7 +30,7 @@ committed**. Never edit it; edit `project.yml` and run `make project`.
 3. **Platform code:** one shared source tree for iOS and macOS. Use `#if os(iOS)` / `#if os(macOS)`
    only where APIs genuinely differ; do not fork whole screens.
 4. **Widget sources are explicit.** The widget target compiles `Widgets/**` plus only
-   `App/VerbColors.swift`, `App/Theme/ThemePalette.swift` and `App/Theme/ThemePalettes.swift`
+   `App/VerbColors.swift`, `App/RubyFlowLayout.swift`, `App/Theme/ThemePalette.swift` and `App/Theme/ThemePalettes.swift`
    (listed in `project.yml`). If a widget needs another App file, add it to
    the widget target's `sources` and run `make check-project`.
 5. **Stores are injected, not global.** `KotobakoApp` creates the `@MainActor @Observable`
@@ -116,7 +116,9 @@ Run `make` for the full list. Common ones:
 | `LevelSettings` + `Leveled` | Hidden-JLPT-level filtering, summaries and visibility checks; `LevelSettings.studying(_:amongEach:)` for "levels I study" without emptying a dataset |
 | `OnboardingProgress` | Show-once gate for the first-run flow, with an existing-install skip (`begin` before the stores install data, `finish`) |
 | `OnboardingChoices` | The first-run flow's picks (levels, furigana, theme) and how they are written |
-| `FuriganaSetting.defaultsKey` | The "Show furigana" App Group key |
+| `FuriganaSetting.defaultsKey`, `isOn(in:)` | The "Show furigana" App Group key and its stored value |
+| `FuriganaDictionary.filling(_:)` | Readings for keys the dictionary lacks (`merging(_:)` overrides instead); a key of digits plus kanji (4人) is read as one word |
+| `DialectCatalogue.furiganaReadings`, `DialectRecord.placeLine` | Readings for dialect, prefecture and region names (`RootView` fills them in); a dialect's "romaji · prefecture · region" line |
 | `SpeechText.spoken/clipName` | Clean text for TTS and the recorded-clip filename contract |
 | `DataVersion.isOlder(_:than:)` | Reject replayed/older manifests |
 | `Route`, `Route+URL`, `QuizLink` | Navigation and deep links (`kotobako://`, including `course/<id>`); `QuizLink.weakSpots` is `kotobako://quiz/weak` |
@@ -145,6 +147,9 @@ Run `make` for the full list. Common ones:
 | `OpenedCourses` | Courses opened once (`courses.opened`), for the picker's "New" pill |
 | `LessonPractice`, `LessonPracticeOption` | Which quizzes a course lesson's items support (verb forms, particles, connections, counters) and those quizzes' questions, from one place so an offered option always has a question; `levels` limits only the connection quiz's words |
 | `CourseSource` | What "Start" does for a course or textbook (`startStep`: open, start, add or ask) and how many lessons it brings; `MyCourse.sources(in:)` names what My course holds |
+| `MyCourse.reconcile(in:)`, `pendingUpdates(in:)`, `acknowledge(_:in:)`, `withdrawnNotices`, `courseCopy(_:in:)`, `knownTitle(ofCourse:)`, `wasWithdrawn(_:)`, `keepLesson(_:in:)`, `doneRevision` | Course updates and withdrawals: `CourseStore.reconcile` is the only thing the app calls when the catalogue changes. `seen` is the copy the learner acknowledged (what `CourseChanges` compares with), `latest` the newest one applied (what a converted lesson keeps); a course is withdrawn only when listed in `CourseContext.withdrawn`, never when merely absent |
+| `CourseChanges`, `LessonChange`, `LessonMarker`, `CourseOrigin` | What an update changed per lesson, a lesson's New/Updated marker (`marker(for:in:)`; in a list, `marker(for:updates:)` with the updates worked out once), and the course a lesson of the learner's own was converted from |
+| `LessonGroup`, `MyCourse.lessonGroups(in:)` / `orderedLessons(in:)` | My course's lessons by source, own last; the order for the list, previous/next and "Next:" (`resolved(in:)` keeps the stored order for the Grammar tab) |
 | `SyncVerification` (internal) | The eight sync services' rollback rejection, hash verification and JSON decoding |
 | `KanjiStore`, `KanjiEntry`, `KanjiDataFile` | The stroke-order data (`data/kanji.json`, built by `scripts/build_kanji.py`): `entry(for:)`, and `kanji(in:)` for the kanji in some text that have data (spec: `docs/superpowers/specs/2026-11-07-kanji-stroke-order-design.md`) |
 | `KanjiStroke`, `StrokeMatcher`, `KanjiTraceSession`, `KanjiReading` | A stroke's start, end, direction and number position; judging a traced stroke; tracing progress; kun notation `た.べる` → `た(べる)` |
@@ -161,7 +166,7 @@ Run `make` for the full list. Common ones:
 | `ThemeStamp` | A theme half's results stamp (quiz score card) |
 | `CoverView`, `BookCover` (VerbKit) | The 122 pt Kotobako cover for a theme half, drawn like the launch image and icons; `BookCover` holds its layout and per-theme colours |
 | `\.themeHalf` / `ThemeHalf` | The theme half showing (seasonal override included), set by `themedRoot()` |
-| `ThemeMotif`, `TitleMotifView`, `motifTitle(_:showsMotif:)` | The half's title motif beside a tab root's large title (iOS); use instead of `.navigationTitle` on a large-title tab root |
+| `ThemeMotif`, `TitleMotifView`, `motifTitle(_:units:showsMotif:)` | The half's title motif beside a tab root's large title (iOS); use instead of `.navigationTitle` on a large-title tab root |
 | `AppIconSwitcher` | Applies an `IconChange` (iOS); `QuizScoreCard` draws the half's stamp around the score |
 | `LaunchHandoff` | iOS first frame: copies the launch screen, fades in the theme's paper and cover, then fades to content (skipped with Reduce Motion) |
 | `VerbSubPageHeader`, `verbSubPage(title:)` | A verb sub-page's header (verb, title, optional headline form) and its paper/title chrome |
@@ -187,9 +192,14 @@ Run `make` for the full list. Common ones:
 | `GivingDiagram` | "Who gives to whom" card: verb and person chips over the picture and its sentence, drawn from `GivingScene`; the subject is the filled name; its verb is the formula card's ending (one `ending` in `GrammarDetailView`) |
 | `CoursePickerView`, `CourseCard`, `CourseWording` | "Choose a course" (textbooks, reviewers' courses, Start empty), its course card, and the wording for credits, copies and the data date (`App/Courses`) |
 | `CourseLessonView(_ place:)` | A lesson of My course (`.myCourse(id)`: practise, done, edit) or of a course not started (`.preview(course, index:)`, read only). It looks the lesson up once and keeps it, so a data update can't move things under the learner |
-| `LessonItem`, `LessonItemRow` | A lesson's items with their data and teaching-order number (`LessonItem.resolve`), and a numbered row for any of the five kinds |
+| `LessonItem`, `LessonItemRow`, `LessonItemTitle` | A lesson's items with their data and teaching-order number (`LessonItem.resolve`), a numbered row for any of the five kinds, and an item's Japanese alone for compact lists |
 | `LessonEditorSheet`, `lessonDialogs(_:onRename:onDelete:)` | "Edit lesson" (take out, reorder, add grammar) and the shared rename and delete dialogs of a My course lesson |
-| `CourseProgressBar`, `CourseLessonRow` | My course's "3 of 12 lessons done" bar and a lesson's row (done mark, counts, Edited; `CourseLesson.isEdited` in VerbKit decides) |
+| `CourseProgressBar`, `CourseLessonRow` | My course's "3 of 12 lessons done" bar and a lesson's row (done mark, counts, Edited; `CourseLesson.isEdited` in VerbKit decides; an update's marker instead of the counts) |
+| `CourseSourceRow`, `LessonGroupHeader` | My course's "Started from" row and its section headings: one source's lessons with "3 of 10 done", or a title alone |
+| `CourseNotice`, `CourseUpdateNotice`, `WithdrawnNotice` | The calm notices of the course screens (never red); the page gives them their surface (list row or `paperCard()`) |
+| `WhatChanged`, `WhatChangedSheet` | An update's lessons as a snapshot, and the sheet that lists what was added and taken out |
+| `CoursePill` | "New" (filled), "Updated" (ink outline) and quiet pills such as "Edited" beside a course or lesson |
+| `reconcilesMyCourse()`, `holdsCourseUpdates()`, `CourseUpdateHold` | Applies catalogue changes to My course (once, in `RootView`), but not while a lesson, its editor or its quiz is on screen; put `holdsCourseUpdates()` on any screen that shows one lesson |
 | `courseBar()` | The pinned bottom bar of the course screens: buttons on paper under a hairline |
 | `ThemeSwatch` | A theme's swatch (its half that is showing, ink ring when selected), for Settings › Theme and onboarding |
 | `OnboardingOption` | A selectable onboarding card: 2 pt ink border and `.isSelected` when chosen |
@@ -197,6 +207,7 @@ Run `make` for the full list. Common ones:
 | `SectionHeader(_:systemImage:trailing:)` | Detail-page section heading, with an optional trailing hint or button |
 | `TagPill` | Paper tag capsule: ink text on `card`, map-pin glyph and ink outline for a dialect tag, number sign, `rule` outline and a colour dot for a custom one |
 | `PaperField`, `PaperFieldSection`, `PaperDivider` | Labelled fields in a paper card, for editors |
+| `placeMenuTitle(_:_:furigana:)` | A prefecture or region in a system menu, which can't draw furigana: the reading in brackets |
 | `RecentTags` | The Word Bank's recently used tag ids (this device, `wordBank.recentTags`), shared by the tag picker and the editor |
 | `EntrySuggestionCard` | The Word Bank editor's on-device suggestion: one dashed card with Use all and Dismiss (`EntrySuggestionModel.dismiss()`) |
 | `QuizChoiceButton` | Shared answer button (colors, shapes, correct/wrong states) |
@@ -278,7 +289,7 @@ formatter, App Group defaults helper, date formatter or widget theme.
   `userDefaults.verbKitAppGroup` (not a new `UserDefaults(suiteName:)`) inside VerbKit.
 - VerbKit deliberately has no SwiftUI dependency. Shared SwiftUI components live in `App/UI/` and
   are visible to the app only; the widget target still gets just `Widgets/**` plus
-  `App/VerbColors.swift` and the two palette files.
+  `App/VerbColors.swift`, `App/RubyFlowLayout.swift` and the two palette files.
 - A colour a widget needs must live in `App/Theme/ThemePalette*.swift` (or `VerbColors.swift`);
   widgets get the palette through `widgetThemed(date:)`, not `themedRoot()`.
 - The app and widgets rely on the App Group container at runtime; a signing/team misconfiguration

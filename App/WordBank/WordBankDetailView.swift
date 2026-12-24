@@ -15,6 +15,8 @@ struct WordBankDetailView: View {
     @State private var deleting = false
     @State private var kanjiRequest: KanjiSheetRequest?
     @Environment(\.palette) private var palette
+    @Environment(\.furiganaEnabled) private var furiganaEnabled
+    @Environment(\.furiganaDictionary) private var furigana
     @ScaledMetric(relativeTo: .title) private var tileSide: CGFloat = 56
 
     private var dialectTags: [DialectTagValue] { store.dialectTags.filter { entry.dialectTagIDs.contains($0.id) } }
@@ -105,7 +107,7 @@ struct WordBankDetailView: View {
                 .textActions(entry.text, translate: entry.kind == .sentence)
             // Furigana covers kanji it knows; a reading the user typed for kana-only text,
             // or for kanji the dictionary doesn't know, is shown plainly.
-            if let reading = entry.reading, JapaneseNormalizer.key(reading) != JapaneseNormalizer.key(entry.text) {
+            if let reading = entry.reading, !headwordShows(reading) {
                 Text(reading).font(.title3).foregroundStyle(palette.muted)
             }
             if let spelling = entry.kanjiSpelling {
@@ -119,6 +121,13 @@ struct WordBankDetailView: View {
                 Text("Folder: \(folderPath)").font(.subheadline).foregroundStyle(palette.muted)
             }
         }
+    }
+
+    /// Whether the headword above already reads as `reading`: written that way, or with that furigana.
+    private func headwordShows(_ reading: String) -> Bool {
+        let shown = furiganaEnabled ? furigana?.reading(of: entry.text) : nil
+        return [entry.text, shown].compactMap { $0 }
+            .contains { JapaneseNormalizer.key($0) == JapaneseNormalizer.key(reading) }
     }
 
     /// 方言 → 標準語: the entry beside its standard forms, then a line per form that has a note.

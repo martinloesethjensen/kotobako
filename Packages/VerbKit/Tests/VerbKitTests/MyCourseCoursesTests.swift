@@ -279,6 +279,50 @@ final class MyCourseCoursesTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(MyCourse.self, from: data), mine)
     }
 
+    // MARK: Putting an item back in a reordered lesson
+
+    /// Morning with four source items; `order` is the learner's.
+    private func reordered(_ order: [ItemRef], removing item: ItemRef) -> [ItemRef] {
+        let lesson = CatalogueLesson(id: "aaaaaa", title: "Morning", goal: "g",
+                                     items: ["masu", "teiru", "node", "hou"].map(ItemRef.grammar))
+        let context = ctx([course(lessons: [lesson])])
+        var mine = MyCourse.starting(course: course(lessons: [lesson]))
+        let id = mine.lessons[0].id
+        mine.setOrder(order, in: id, in: context)
+        mine.remove(item, from: id, in: context)
+        mine.add(item, to: id, in: context)
+        return mine.resolved(in: context)[0].items
+    }
+
+    func testPuttingAnItemBackAfterReorderingRestoresItsPlaceInTheSource() {
+        // After the source item before it.
+        XCTAssertEqual(reordered(["hou", "teiru", "node", "masu"].map(ItemRef.grammar), removing: .grammar("teiru")),
+                       ["hou", "node", "masu", "teiru"].map(ItemRef.grammar))
+        XCTAssertEqual(reordered(["node", "masu", "teiru", "hou"].map(ItemRef.grammar), removing: .grammar("teiru")),
+                       ["node", "masu", "teiru", "hou"].map(ItemRef.grammar))
+        // The first source item goes before the next one.
+        XCTAssertEqual(reordered(["hou", "masu", "teiru", "node"].map(ItemRef.grammar), removing: .grammar("masu")),
+                       ["hou", "masu", "teiru", "node"].map(ItemRef.grammar))
+    }
+
+    func testPuttingAnItemBackLeavesAPartialOrderToTheSource() {
+        XCTAssertEqual(reordered([.grammar("hou")], removing: .grammar("teiru")),
+                       ["hou", "masu", "teiru", "node"].map(ItemRef.grammar))
+    }
+
+    // MARK: A lesson the author removed
+
+    func testAnEditedLessonTheAuthorRemovedResolvesFromTheCopy() {
+        var mine = MyCourse.starting(course: course(lessons: [lessonA, lessonB]))
+        let before = ctx([course(lessons: [lessonA, lessonB])])
+        mine.add(.grammar("kara"), to: mine.lessons[0].id, in: before)
+        let lesson = mine.resolved(in: ctx([course(revision: 2, lessons: [lessonB])]))[0]
+        XCTAssertEqual(lesson.name, "Morning")
+        XCTAssertEqual(lesson.items, lessonA.items + [.grammar("kara")])
+        XCTAssertNil(lesson.goal)
+        XCTAssertNil(lesson.note)
+    }
+
     // MARK: Edited
 
     func testAnUntouchedOrDoneLessonIsNotEdited() {

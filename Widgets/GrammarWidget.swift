@@ -12,16 +12,18 @@ enum GrammarLoader {
         return (try? persisting.loadAllGrammarPoints()) ?? []
     }
 
-    /// The first example as ruby units with the lesson's pattern emphasised: readings from the
-    /// shared furigana dictionary when "Show furigana" is on, plain text otherwise.
-    static func exampleUnits(for point: GrammarPoint?) -> [TextUnit] {
-        guard let point, let text = point.usages.first?.examples.first?.jp else { return [] }
-        let showsFurigana = UserDefaults.verbKitAppGroup.object(forKey: FuriganaSetting.defaultsKey) as? Bool ?? true
-        var units = [TextUnit(text: text)]
-        if showsFurigana, let container = try? VerbModelContainer.make(),
-           let dictionary = try? SwiftDataFuriganaPersisting(modelContext: ModelContext(container)).loadFuriganaDictionary() {
-            units = dictionary.units(for: text)
-        }
+    /// The shared furigana dictionary when "Show furigana" is on, else one that reads nothing.
+    static func dictionary() -> FuriganaDictionary {
+        guard FuriganaSetting.isOn(), let container = try? VerbModelContainer.make(),
+              let dictionary = try? SwiftDataFuriganaPersisting(modelContext: ModelContext(container)).loadFuriganaDictionary()
+        else { return .empty }
+        return dictionary
+    }
+
+    /// The first example as ruby units with the lesson's pattern emphasised.
+    static func exampleUnits(for point: GrammarPoint, dictionary: FuriganaDictionary) -> [TextUnit] {
+        guard let text = point.usages.first?.examples.first?.jp else { return [] }
+        let units = dictionary.units(for: text)
         guard let range = GrammarHighlight.range(in: text, patterns: GrammarHighlight.patterns(of: point)) else { return units }
         return TextUnit.emphasizing(units, characters: range)
     }
@@ -33,16 +35,27 @@ struct GrammarEntry: TimelineEntry {
     let point: GrammarPoint?
     /// The point's first example, ready for `WidgetRubyLine`.
     var exampleUnits: [TextUnit] = []
+    /// The title and short summary, ready for `WidgetRubyText`.
+    var titleUnits: [TextUnit] = []
+    var summaryUnits: [TextUnit] = []
 
     @MainActor
     static func make(date: Date, point: GrammarPoint?) -> GrammarEntry {
-        GrammarEntry(date: date, point: point, exampleUnits: GrammarLoader.exampleUnits(for: point))
+        guard let point else { return GrammarEntry(date: date, point: nil) }
+        let dictionary = GrammarLoader.dictionary()
+        return GrammarEntry(
+            date: date, point: point,
+            exampleUnits: GrammarLoader.exampleUnits(for: point, dictionary: dictionary),
+            titleUnits: dictionary.units(for: point.title),
+            summaryUnits: dictionary.units(for: point.shortSummary)
+        )
     }
 }
 
 struct GrammarProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> GrammarEntry {
-        GrammarEntry(date: .now, point: .sample)
+        GrammarEntry(date: .now, point: .sample, titleUnits: [TextUnit(text: GrammarPoint.sample.title)],
+                     summaryUnits: [TextUnit(text: GrammarPoint.sample.shortSummary)])
     }
 
     func snapshot(for configuration: GrammarWidgetIntent, in context: Context) async -> GrammarEntry {

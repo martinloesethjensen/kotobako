@@ -102,7 +102,7 @@ struct CounterQuizView: View {
     private func prompt(_ question: CounterQuestion) -> some View {
         QuizPromptCard(fillsWidth: true) {
             VStack(spacing: 8) {
-                Text(header(for: question.kind))
+                JapaneseText(header(for: question.kind))
                     .font(.caption)
                 if let symbol = question.symbol {
                     Image(systemName: symbol)

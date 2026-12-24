@@ -76,7 +76,15 @@ extension Counter {
         }
         for counter in counters {
             for thing in counter.things { add(thing.units) }
-            for number in CounterNumber.allCases + counter.extendedNumbers { add(counter.units(for: number)) }
+            for number in CounterNumber.allCases + counter.extendedNumbers {
+                let units = counter.units(for: number)
+                add(units)
+                // The same form written with digits (4人), as explanations write it.
+                if number != .what, units.contains(where: { $0.reading != nil }),
+                   counter.counter.allSatisfy(FuriganaDictionary.isKanji) {
+                    result[number.key + counter.counter] = units.map { $0.reading ?? $0.text }.joined()
+                }
+            }
         }
         for counter in bare { add(counter.headwordUnits) }
         return result

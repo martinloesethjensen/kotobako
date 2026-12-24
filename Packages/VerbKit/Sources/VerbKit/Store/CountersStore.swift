@@ -30,10 +30,16 @@ public final class CountersStore {
 
     public func start() async {
         installBundled()
+        loadCached()
+        await sync()
+    }
+
+    /// The cached counters, without waiting for a sync: a link that launches the app (a widget tap)
+    /// is resolved against them.
+    public func loadCached() {
         if let cached = try? persisting.loadCounters() {
             apply(cached)
         }
-        await sync()
     }
 
     /// Persist first and record only after the save succeeded; a failure leaves the cache as it was.

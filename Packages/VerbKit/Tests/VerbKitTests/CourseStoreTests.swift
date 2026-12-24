@@ -101,6 +101,44 @@ final class CourseStoreTests: XCTestCase {
         XCTAssertEqual(defaults.integer(forKey: "quizQuestionCount"), 7)
     }
 
+    private func catalogueCourse(_ revision: Int, items: [ItemRef]) -> CatalogueCourse {
+        CatalogueCourse(id: "aaaaaa", revision: revision, since: "2026-11-10", title: "T", summary: "S", levels: [.n5],
+                        author: CourseCredit(name: nil, role: .teacher),
+                        lessons: [CatalogueLesson(id: "bbbbbb", title: "L", goal: "G", items: items)])
+    }
+
+    private func context(_ catalogue: [CatalogueCourse], withdrawn: Set<String> = []) -> CourseContext {
+        CourseContext(points: points, textbooks: textbooks, catalogue: catalogue, withdrawn: withdrawn,
+                      known: KnownItems(grammar: points))
+    }
+
+    func testReconcileSavesOnlyAChange() {
+        let store = CourseStore(defaults: defaults)
+        store.reconcile(in: context([], withdrawn: ["aaaaaa"]))
+        XCTAssertNil(store.course)
+        XCTAssertNil(defaults.object(forKey: CourseStore.defaultsKey))
+
+        store.start(course: catalogueCourse(1, items: []))
+        // Were it saved again, the marker would be overwritten.
+        defaults.set("marker", forKey: CourseStore.defaultsKey)
+        store.reconcile(in: context([catalogueCourse(1, items: [])]))
+        XCTAssertEqual(defaults.string(forKey: CourseStore.defaultsKey), "marker")
+
+        store.reconcile(in: context([catalogueCourse(2, items: [.grammar("node")])]))
+        XCTAssertEqual(CourseStore(defaults: defaults).course?.latest["aaaaaa"]?.revision, 2)
+    }
+
+    func testAcknowledgeAndDismissAreSaved() {
+        let store = CourseStore(defaults: defaults)
+        store.start(course: catalogueCourse(1, items: []))
+        store.acknowledge("aaaaaa", in: context([catalogueCourse(2, items: [.grammar("node")])]))
+        XCTAssertEqual(CourseStore(defaults: defaults).course?.seen["aaaaaa"]?.revision, 2)
+        store.reconcile(in: context([], withdrawn: ["aaaaaa"]))
+        XCTAssertEqual(CourseStore(defaults: defaults).course?.withdrawnNotices.map(\.courseID), ["aaaaaa"])
+        store.dismissWithdrawnNotice("aaaaaa")
+        XCTAssertEqual(CourseStore(defaults: defaults).course?.withdrawnNotices, [])
+    }
+
     func testMalformedTextbookRangeContainsNothingAndDoesNotTrap() {
         let book = Textbook(id: "bad", title: "Bad", firstLesson: 13, lessons: 12)
         XCTAssertFalse(book.contains(lesson: 12))

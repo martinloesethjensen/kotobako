@@ -111,9 +111,106 @@ enum CoursePreview {
             .preview(course, index: 0)
         }
         return host(file: samples, mine: mine, hasData: true) { CourseLessonView(place) }
-            .environment(\.furiganaEnabled, furigana)
-            .environment(\.furiganaDictionary, BundledData<FuriganaDataFile>.load(named: "furigana")
-                .map { FuriganaDictionary(file: $0.value) })
+            .withFurigana(furigana)
+    }
+
+    // MARK: - Updates
+
+    enum CourseState { case current, updated, withdrawn }
+
+    /// "sample1" as it was started, as its author grew it, and as offered now: a lesson with something new,
+    /// one with an item taken out that the learner had added, one renamed, a new one and one taken out.
+    private static func everyday(_ revision: Int) -> CatalogueCourse {
+        func verbs(_ ids: String...) -> [ItemRef] { ids.map { ItemRef(kind: .verb, id: $0) } }
+        var course = samples.courses[0]
+        course.revision = revision
+        course.lessons = [
+            CatalogueLesson(id: "l1", title: "朝・Morning routine", goal: "Say what you do each morning.",
+                            items: verbs("おきる", "たべる") + (revision == 3 ? verbs("のむ") : [])),
+            CatalogueLesson(id: "l2", title: "買い物・Shopping", goal: "Buy something.",
+                            items: verbs("かう") + (revision == 2 ? verbs("みせる") : [])
+                                + (revision == 3 ? [ItemRef(kind: .counter, id: "tsu")] : verbs("まつ"))),
+            CatalogueLesson(id: "l3", title: revision == 3 ? "友だちと話す" : "Friends", goal: "Talk.", items: verbs("はなす", "あう")),
+        ]
+        course.lessons.append(revision == 3
+            ? CatalogueLesson(id: "l5", title: "夜・Evening", goal: "Say how the day ends.",
+                              items: verbs("みる", "ねる") + [.grammar("n-desu"), ItemRef(kind: .word, id: "i-adjective:おおきい")])
+            : CatalogueLesson(id: "l4", title: "Old lesson", goal: "Look around.", items: verbs("かく")))
+        return course
+    }
+
+    /// The learner's My course with lesson 1 done and みせる added to lesson 2, and the file on offer.
+    @MainActor
+    private static func started(_ state: CourseState) -> (mine: CourseStore, file: CoursesDataFile) {
+        func context(_ course: CatalogueCourse?, withdrawn: Set<String> = []) -> CourseContext {
+            CourseContext(points: [], textbooks: textbooks, catalogue: course.map { [$0] } ?? [], withdrawn: withdrawn,
+                          known: KnownItems())
+        }
+        let mine = CourseStore(defaults: freshDefaults())
+        mine.start(course: everyday(1))
+        if let lessons = mine.course?.resolved(in: context(everyday(1))) {
+            mine.setDone(true, lesson: lessons[0].id, in: context(everyday(1)))
+            mine.edit { $0.add(ItemRef(kind: .verb, id: "みせる"), to: lessons[1].id, in: context(everyday(1))) }
+        }
+        mine.acknowledge("sample1", in: context(everyday(2)))
+        mine.edit { _ = $0.addLesson(named: "My own words") }
+        switch state {
+        case .current:
+            return (mine, CoursesDataFile(version: "1.0.0", courses: [everyday(2)], withdrawn: []))
+        case .updated:
+            mine.reconcile(in: context(everyday(3)))
+            return (mine, CoursesDataFile(version: "1.0.1", courses: [everyday(3)], withdrawn: []))
+        case .withdrawn:
+            mine.reconcile(in: context(nil, withdrawn: ["sample1"]))
+            return (mine, CoursesDataFile(version: "1.0.1", courses: [], withdrawn: ["sample1"]))
+        }
+    }
+
+    /// My course following a course that is as it was, was updated, or was withdrawn.
+    @MainActor
+    static func myCourse(_ state: CourseState) -> some View {
+        let (mine, file) = started(state)
+        return host(file: file, mine: mine, hasData: true) { MyCourseView() }
+            .withFurigana()
+    }
+
+    /// The course page with the update notice.
+    @MainActor
+    static func updatedOverview() -> some View {
+        let (mine, file) = started(.updated)
+        return host(file: file, mine: mine, hasData: true) { CourseOverviewView(courseID: "sample1", onFinish: {}) }
+            .withFurigana()
+    }
+
+    /// The What changed sheet, once the data has loaded.
+    @MainActor
+    static func whatChanged() -> some View {
+        let (mine, file) = started(.updated)
+        return host(file: file, mine: mine, hasData: true) { WhatChangedHost(course: everyday(3)) }
+            .withFurigana()
+    }
+
+    private struct WhatChangedHost: View {
+        let course: CatalogueCourse
+        @Environment(VerbStore.self) private var verbStore
+        @Environment(WordsStore.self) private var wordsStore
+        @Environment(CountersStore.self) private var countersStore
+        @Environment(CourseStore.self) private var courseStore
+        @Environment(CourseCatalogueStore.self) private var catalogue
+
+        var body: some View {
+            let context = CourseContext.current(
+                verbStore: verbStore, wordsStore: wordsStore, countersStore: countersStore, catalogue: catalogue)
+            if !countersStore.counters.isEmpty, let mine = courseStore.course,
+               let update = mine.pendingUpdates(in: context).first {
+                WhatChangedSheet(changed: WhatChanged(
+                    course: course, changes: update.changes, before: mine, after: mine, context: context
+                ) {
+                    LessonItem.resolve($0, verbs: verbStore.verbs, words: wordsStore.words,
+                                       grammar: verbStore.grammarPoints, counters: countersStore.counters)
+                })
+            }
+        }
     }
 
     /// A screen with every store it reads, all in memory. The data stores are empty unless `hasData`,
@@ -183,6 +280,15 @@ enum CoursePreview {
                     CourseSelectionView(selection: selection) { self.selection = nil }
                 }
         }
+    }
+}
+
+private extension View {
+    /// The furigana setting and the bundled readings.
+    func withFurigana(_ isOn: Bool = true) -> some View {
+        environment(\.furiganaEnabled, isOn)
+            .environment(\.furiganaDictionary, BundledData<FuriganaDataFile>.load(named: "furigana")
+                .map { FuriganaDictionary(file: $0.value) })
     }
 }
 #endif

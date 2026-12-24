@@ -49,7 +49,7 @@ struct CounterDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                if !counter.pitfalls.isEmpty { pitfalls }
+                if !counter.pitfalls.isEmpty { pitfalls.countingFurigana([counter]) }
                 ReadingBlock(counter: counter, number: number)
                 NumberStrip(counter: counter, selection: $number)
                 NumberStepper(counter: counter, selection: $number)

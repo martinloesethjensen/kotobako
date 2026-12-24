@@ -45,6 +45,11 @@ final class CounterRubyTests: XCTestCase {
         let nin = counter("人", "にん")
         XCTAssertEqual(Counter.furiganaReadings([], bare: [nin])["人"], "にん")
     }
+
+    func testFuriganaReadingsCoverDigitSpellingsOfCountedForms() {
+        let nin = counter("人", "にん", readings: ["4": ["よにん"]])
+        XCTAssertEqual(Counter.furiganaReadings(nin.asList)["4人"], "よにん")
+    }
 }
 
 private extension Counter {

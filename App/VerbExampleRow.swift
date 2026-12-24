@@ -7,6 +7,9 @@ import VerbKit
 struct VerbExampleRow: View {
     let example: VerbExample
     let verb: Verb
+    /// Hides the English until tapped, as `ExampleRow` does (a lesson's self-test).
+    var hidesEnglish = false
+    @State private var revealed = false
     @Environment(\.palette) private var palette
     @Environment(FormCatalogueStore.self) private var formCatalogueStore
     @AppStorage(showReviewStatusKey, store: .appGroup) private var showReviewStatus = true
@@ -34,12 +37,15 @@ struct VerbExampleRow: View {
                 JapaneseText(example.jp, emphasizing: emphasis)
                     .font(.sentence(.title3))
                     .foregroundStyle(palette.ink)
-                Text(example.en)
-                    .font(.subheadline)
+                Text(hidesEnglish && !revealed ? "Tap to show English" : example.en)
+                    // As small as the other examples' "Tap to show English" beside it in a lesson.
+                    .font(hidesEnglish ? .caption : .subheadline)
                     .foregroundStyle(palette.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
+            .onTapGesture { if hidesEnglish { revealed.toggle() } }
+            .accessibilityAddTraits(hidesEnglish ? .isButton : [])
             .textActions(example.jp, translate: true)
             SpeakButton(text: example.jp)
         }

@@ -143,31 +143,8 @@ struct SearchResultsList: View {
 
     private func kanjiRow(_ match: KanjiMatch) -> some View {
         row(.kanji(match.entry.character)) {
-            Text(String(match.entry.character))
-                .font(.headword(.title))
-                .foregroundStyle(palette.ink)
-                .frame(minWidth: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                if !match.entry.meanings.isEmpty {
-                    Text(match.entry.meanings.joined(separator: ", "))
-                        .foregroundStyle(palette.ink)
-                }
-                kanjiReadings(match)
-                    .font(.subheadline)
-                    .lineLimit(2)
-                    .foregroundStyle(palette.muted)
-                    .environment(\.locale, Locale(identifier: "ja"))
-            }
-            .multilineTextAlignment(.leading)
+            KanjiRowLabel(entry: match.entry, matched: match.reading)
         }
-    }
-
-    /// The readings, the one the query matched first and in ink.
-    private func kanjiReadings(_ match: KanjiMatch) -> Text {
-        let readings = SearchDisplay.readings(match)
-        guard let matched = readings.matched else { return Text(readings.others) }
-        let marked = Text(matched).fontWeight(.semibold).foregroundStyle(palette.ink)
-        return readings.others.isEmpty ? marked : Text("\(marked)・\(readings.others)")
     }
 
     @ViewBuilder

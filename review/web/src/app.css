@@ -40,6 +40,11 @@ body {
 	display: contents;
 }
 
+/* A long reading widens its word; keep the kanji together in the middle instead of spreading them. */
+ruby {
+	ruby-align: center;
+}
+
 :lang(ja) {
 	font-family: var(--mincho);
 }
@@ -145,6 +150,16 @@ input:focus-visible {
 	white-space: nowrap;
 	width: 1px;
 	height: 1px;
+}
+
+/* Pages read top to bottom sit in one centred column; lists with side panels use the full width. */
+.column {
+	max-width: 46rem;
+	margin-inline: auto;
+}
+
+.column.wide {
+	max-width: 62rem;
 }
 
 /* Text for screen readers only. */

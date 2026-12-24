@@ -38,7 +38,7 @@ reviewers, a first-run tour, settings and opt-in email.
 | `--green` (`good`) | `#2E6B45` | — |
 | `--green-soft` | `#E2F0E6` | — |
 | `--well` | `#ECEEE9` | new: segmented-control track, "Start a course" panel |
-| `--grid` | `#B9CBB8` at 38% | genkō grid, 1.6em cells |
+| `--grid` | `#B9CBB8` at 38% | ruled lines under Japanese sentences, one per line of text (was a 1.6em genkō grid, which crossed the characters) |
 | `--radius` | 16 px cards, 12 px wells and inputs, 999 px buttons and pills | was 6 px everywhere |
 
 Type: Zen Kaku Gothic New for UI (titles 500 weight, 34 px desktop / 28 px phone; section headings

@@ -28,7 +28,9 @@
 		onnext,
 		onchange,
 		docked = false,
-		phone
+		phone,
+		editing = $bindable(false),
+		replaces = false
 	}: {
 		review: EntryReview;
 		kind: string;
@@ -51,6 +53,10 @@
 		docked?: boolean;
 		/** Tests only: whether the screen counts as a phone (defaults to the media query). */
 		phone?: boolean;
+		/** True while the change form is open in place (not in a sheet). */
+		editing?: boolean;
+		/** The parent hides the item while editing, so the form shows the result itself. */
+		replaces?: boolean;
 	} = $props();
 
 	const uid = $props.id();
@@ -74,6 +80,9 @@
 	let moreOpen = $state(false);
 	/** The change form's typed values, kept here so they survive crossing the breakpoint. */
 	let draft = $state<SuggestDraft | undefined>();
+	$effect(() => {
+		editing = !inBar && mode === 'change';
+	});
 	const sheetOpen = $derived(inBar && (moreOpen || mode !== null));
 	// Leaving phone width closes the More sheet; an open form carries over to the inline one.
 	$effect(() => {
@@ -159,7 +168,7 @@
 				</div>
 			{/if}
 		</div>
-	{:else if loaded}
+	{:else if loaded && mode !== 'change'}
 		<div class="actions">
 			{#if approved && onnext}
 				<button type="button" class="primary" onclick={onnext}>Next item <span aria-hidden="true">→</span></button>
@@ -174,7 +183,7 @@
 				>
 			{/if}
 			{#if fields.length}
-				<button type="button" data-shortcut="suggest" data-tour="suggest" aria-expanded={mode === 'change'} onclick={() => open('change')}
+				<button type="button" data-shortcut="suggest" data-tour="suggest" aria-expanded="false" onclick={() => open('change')}
 					><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8H2.5v-3z" /></svg>Suggest a change</button
 				>
 			{/if}
@@ -228,6 +237,7 @@
 			{forms}
 			{extra}
 			askWhy
+			previewFirst={replaces && !inBar}
 			bind:draft
 			onsubmit={async (edits, furigana, why) => {
 				await review.suggest(kind, id, 'change', {

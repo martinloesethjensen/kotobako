@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Working through one queue, one item at a time. On a laptop the queue's items sit in a list beside
 	// the card. The address is /queue?id=…, read once the page is in the browser.
+	import BackLink from '#lib/BackLink.svelte';
 	import { onMount } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { page } from '$app/state';
@@ -15,12 +16,14 @@
 	import { EntryReview } from '#lib/review.svelte.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 	import { isTyping, sendButton, shortcutFor } from '#lib/shortcuts.ts';
+	import { getSession } from '#lib/session.ts';
 	import TourGuide from '#lib/TourGuide.svelte';
 	import { availableSteps, ONBOARDING_PHONE, shouldTour, type TourStep } from '#lib/tour.ts';
 
 	type Json = { [key: string]: any };
 	type Loaded = { entry: Json | null; review: EntryReview };
 
+	const { me } = getSession();
 	let queueId = 0;
 	let data = $state<Queue | null>(null);
 	let failure = $state<string | null>(null);
@@ -167,7 +170,6 @@
 		if (action === 'reply') target.focus();
 		else target.click();
 	}
-
 </script>
 
 <svelte:window {onkeydown} />
@@ -187,11 +189,7 @@
 {:else}
 	<header class="queue-header">
 		<div class="heading">
-			<p class="back">
-				<a href="/"
-					><svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>Home</a
-				>
-			</p>
+			<BackLink href="/" label="Home" />
 			<h1>{data.queue.title}</h1>
 			{#if data.queue.description}<p class="quiet">{data.queue.description}</p>{/if}
 		</div>
@@ -200,6 +198,9 @@
 			<Progress total={data.queue.total} done={data.queue.done} flagged={data.queue.with_suggestion} />
 			{#if data.queue.with_suggestion}
 				<p class="flagged"><span class="red-dot" aria-hidden="true"></span>{data.queue.with_suggestion} with suggestions</p>
+			{/if}
+			{#if !phone.current && settings.value.shortcuts_on}
+				<button type="button" class="link shortcuts-hint" onclick={() => (helpOpen = true)}><kbd>?</kbd> Keyboard shortcuts</button>
 			{/if}
 			<button type="button" class="items-button" aria-haspopup="dialog" onclick={() => (itemsOpen = true)}
 				><svg class="list-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4h8M5 8h8M5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01" /></svg
@@ -225,6 +226,7 @@
 					{:then loaded}
 						<ReviewCard
 							item={current}
+							byOwner={me().role === 'admin'}
 							entry={loaded.entry}
 							review={loaded.review}
 							fields={fieldTable[`${current.dataset}/${current.kind}`] ?? []}
@@ -266,33 +268,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	.back {
-		margin: 0 0 0.75rem;
-	}
-
-	.back a {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		min-height: 44px;
-		color: var(--muted);
-		text-decoration: none;
-	}
-
-	.back a:hover {
-		color: var(--ink);
-	}
-
-	.chevron {
-		width: 16px;
-		height: 16px;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.8;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
-
 	h1 {
 		margin: 0;
 	}
@@ -321,6 +296,22 @@
 		gap: 0.4rem;
 		font-size: 0.9rem;
 		color: var(--muted);
+	}
+
+	.shortcuts-hint {
+		justify-self: start;
+		gap: 0.4rem;
+		font-size: 0.9rem;
+	}
+
+	.shortcuts-hint kbd {
+		padding: 0 0.4rem;
+		border: 1px solid var(--rule);
+		border-bottom-width: 2px;
+		border-radius: var(--radius-input);
+		background: var(--card);
+		font: inherit;
+		text-decoration: none;
 	}
 
 	.items-button {

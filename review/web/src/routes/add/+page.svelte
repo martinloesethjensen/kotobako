@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Suggesting a new verb, word, counter or grammar point. The address is /add?dataset=…, read once the
 	// page is in the browser.
+	import BackLink from '#lib/BackLink.svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { addItem, DATASETS, type Dataset, type Field, type Suggestion } from '#lib/api.ts';
@@ -44,10 +45,11 @@
 	<title>{heading} · Kotobako review</title>
 </svelte:head>
 
+<div class="column">
 {#if failure}
 	<p class="notice" role="alert">{failure}</p>
 {:else if dataset}
-	<p class="back"><a href="/browse/{dataset}">Back to {DATASET_TITLES[dataset].toLowerCase()}</a></p>
+	<BackLink href={`/browse/${dataset}`} label={DATASET_TITLES[dataset]} />
 	<h1>{heading}</h1>
 	{#if sent}
 		<section class="card sent" role="status">
@@ -86,19 +88,16 @@
 		</section>
 	{/if}
 {/if}
+</div>
 
 <style>
-	.back {
-		margin: 0 0 1rem;
-	}
-
 	h1 {
 		margin: 0 0 1rem;
 		font-weight: 500;
 	}
 
 	.card {
-		max-width: 42rem;
+		max-width: 100%;
 		padding: 1rem 1.25rem;
 		background: var(--card);
 		border: 1px solid var(--rule);

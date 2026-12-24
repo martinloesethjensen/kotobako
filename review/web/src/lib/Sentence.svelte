@@ -37,15 +37,12 @@
 		margin: 0;
 	}
 
-	/* The sentence sits on a faint genkō (manuscript) grid, like a page being marked. */
+	/* Ruled paper: one faint line under each line of text, so no rule crosses a character or its reading. */
 	.jp {
 		font-size: 2rem;
 		line-height: 2.5;
-		background-image:
-			linear-gradient(to right, color-mix(in srgb, var(--grid) 38%, transparent) 1px, transparent 1px),
-			linear-gradient(to bottom, color-mix(in srgb, var(--grid) 38%, transparent) 1px, transparent 1px);
-		background-size: 1.6em 1.6em;
-		background-position: 0 0.45em;
+		background-image: linear-gradient(to top, color-mix(in srgb, var(--grid) 38%, transparent) 1px, transparent 1px);
+		background-size: 100% 2.5em;
 	}
 
 	@media (max-width: 720px) {

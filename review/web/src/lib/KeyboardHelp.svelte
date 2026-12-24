@@ -6,7 +6,7 @@
 	let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 </script>
 
-<Sheet {open} title="Keyboard shortcuts" {onclose}>
+<Sheet {open} title="Keyboard shortcuts" variant="dialog" {onclose}>
 	<p class="hint">On the queue page. They're off while you type in a field, except Esc and ⌘Enter.</p>
 	<table>
 		<tbody>
@@ -18,7 +18,8 @@
 			{/each}
 		</tbody>
 	</table>
-	<button type="button" class="link" onclick={onclose}>Close</button>
+	<!-- svelte-ignore a11y_autofocus -->
+	<button type="button" class="link" autofocus onclick={onclose}>Close</button>
 </Sheet>
 
 <style>

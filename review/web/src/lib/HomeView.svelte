@@ -12,7 +12,8 @@
 		files,
 		next,
 		readings,
-		replies = []
+		replies = [],
+		owner = false
 	}: {
 		name: string;
 		queues: QueueSummary[];
@@ -23,6 +24,8 @@
 		readings: Record<string, string>;
 		/** New replies for the viewer. */
 		replies?: Reply[];
+		/** The viewer is the site's owner, who makes the queues. */
+		owner?: boolean;
 	} = $props();
 
 	const featured = $derived(queues.find((q) => q.done < q.total));
@@ -35,8 +38,8 @@
 	<h1>Hello, {name}.</h1>
 	{#if queues.length}
 		<p class="lead">
-			Martin has {queues.length} {queues.length === 1 ? 'queue' : 'queues'} for you. Pick up where you left off, or
-			browse the data.
+			{owner ? 'You have' : 'Martin has'} {queues.length} {queues.length === 1 ? 'queue' : 'queues'}{owner ? '.' : ' for you.'} Pick up
+			where you left off, or browse the data.
 		</p>
 	{/if}
 </header>
@@ -70,8 +73,14 @@
 	</section>
 {:else}
 	<section class="empty card">
-		<p class="empty-lead">Nothing is waiting for you yet.</p>
-		<p class="quiet">Martin will add things to review here.</p>
+		{#if owner}
+			<p class="empty-lead">No queues yet.</p>
+			<p class="quiet">A queue is a list of items for someone to check.</p>
+			<p><a href="/admin/queues">Create a queue</a></p>
+		{:else}
+			<p class="empty-lead">Nothing is waiting for you yet.</p>
+			<p class="quiet">Martin will add things to review here.</p>
+		{/if}
 	</section>
 {/if}
 
@@ -223,18 +232,14 @@
 		max-width: 22rem;
 		padding: 1.25rem 1.5rem;
 		border-radius: var(--radius-input);
-		background:
-			repeating-linear-gradient(
-				to bottom,
-				transparent 0 calc(2.5rem - 1px),
-				color-mix(in srgb, var(--grid) 38%, transparent) calc(2.5rem - 1px) 2.5rem
-			),
-			var(--paper);
+		background: var(--paper);
 	}
 
 	.next-title {
 		font-size: 1.6rem;
 		line-height: 2.5rem;
+		background-image: linear-gradient(to top, color-mix(in srgb, var(--grid) 38%, transparent) 1px, transparent 1px);
+		background-size: 100% 2.5rem;
 	}
 
 	@media (max-width: 720px) {

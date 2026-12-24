@@ -67,7 +67,8 @@ like `forms.json` (`docs/security/data-signing.md`). Schema: `schema/kanji.schem
 - `on`: katakana. `kun`: hiragana in KANJIDIC2 notation, `.` before the okurigana (`た.べる`, shown as
   `た(べる)`) and `-` for a prefix or suffix use (shown without it). KANJIDIC2's few katakana loan readings
   listed as kun (志 シリング) are dropped.
-- `meanings`: KANJIDIC2's English meanings, at most three.
+- `meanings`: KANJIDIC2's English meanings, at most three. A client leaves out its notes for dictionary makers
+  ("one radical (no.1)", "10**16", "(kokuji)") when another meaning remains.
 
 **Coverage**: every jōyō kanji (KANJIDIC2 grade 1–8, 2,136 kanji) plus every kanji in `data/verbs.json`,
 `grammar.json`, `counters.json`, `words.json`, `furigana.json` and `forms.json`. `make data` fails when a

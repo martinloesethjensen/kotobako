@@ -16,6 +16,7 @@ struct KanjiTile: View {
                 .font(.caption2)
                 .foregroundStyle(palette.muted)
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 8)

@@ -46,6 +46,13 @@ final class KanjiListTests: XCTestCase {
         XCTAssertEqual(FavouriteKanji(rawValue: "食 a\n々").characters, ["食"])
     }
 
+    func testMeaningsLeaveOutDictionaryNotes() {
+        XCTAssertEqual(KanjiDataFile.learnerMeanings(["one", "one radical (no.1)"]), ["one"])
+        XCTAssertEqual(KanjiDataFile.learnerMeanings(["capital", "10**16"]), ["capital"])
+        XCTAssertEqual(KanjiDataFile.learnerMeanings(["root", "radical", "head (pimple)"]), ["root", "radical", "head (pimple)"])
+        XCTAssertEqual(KanjiDataFile.learnerMeanings(["(kokuji)"]), ["(kokuji)"])
+    }
+
     /// On the bundled data: 出 is in several verbs and in the counted word 出口.
     func testUsesFindVerbsCountersAndCountedWords() {
         let verbs = BundledData<VerbDataFile>.load(named: "verbs")!.value.verbs

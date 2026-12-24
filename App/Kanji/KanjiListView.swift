@@ -38,6 +38,10 @@ struct KanjiListView: View {
         )
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
+                Text(KanjiDisplay.listSummary(sections.reduce(0) { $0 + $1.entries.count }, filter: filter))
+                    .font(.subheadline)
+                    .foregroundStyle(palette.muted)
+                    .padding(.horizontal, 16)
                 chips
                 if sections.isEmpty {
                     if entries.isEmpty {
@@ -65,7 +69,10 @@ struct KanjiListView: View {
         }
         .paperBackground()
         .navigationTitle("Kanji")
-        .navigationSubtitle(KanjiDisplay.listSummary(sections.reduce(0) { $0 + $1.entries.count }, filter: filter))
+        #if os(iOS)
+        // Search's own bar is inline, and a pushed page would inherit that.
+        .navigationBarTitleDisplayMode(.large)
+        #endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Picker("Layout", selection: $layout) {

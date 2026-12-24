@@ -59,3 +59,11 @@ test("the preview's red pen has furigana, the typed readings included", () => {
 	expect(html).toMatch(/<del[^>]*><ruby lang="ja">学校<rt>がっこう/);
 	expect(html).toMatch(/<ins[^>]*><ruby lang="ja">会社<rt>かいしゃ/);
 });
+
+test('when the form replaces the card, the preview comes first', () => {
+	const current = { en: 'I ate bread.' };
+	const after = render(SuggestForm, { props: { ...base, current } }).body;
+	expect(after.indexOf('class="preview')).toBeGreaterThan(after.indexOf('<label'));
+	const first = render(SuggestForm, { props: { ...base, current, previewFirst: true } }).body;
+	expect(first.indexOf('class="preview')).toBeLessThan(first.indexOf('<label'));
+});

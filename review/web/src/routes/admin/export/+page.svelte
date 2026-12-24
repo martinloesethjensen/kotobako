@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The owner's export desk. Above: entries and verb examples ready for a stamp. Below: accepted work and
 	// stamps waiting for `make review-pull`; after its PR merges, tick what it carried and mark it exported.
+	import BackLink from '#lib/BackLink.svelte';
 	import { onMount } from 'svelte';
 	import {
 		getCourses,
@@ -119,7 +120,8 @@
 	<title>Export · Kotobako review</title>
 </svelte:head>
 
-<p class="back"><a href="/admin">Back to admin</a></p>
+<div class="column">
+<BackLink href="/admin" label="Admin" />
 <h1>Export</h1>
 
 {#if failure}
@@ -269,6 +271,7 @@
 		{/if}
 	</section>
 {/if}
+</div>
 
 <style>
 	h1 {

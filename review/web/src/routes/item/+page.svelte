@@ -1,6 +1,7 @@
 <script lang="ts">
 	// One entry with every authored field. The address is /item?dataset=…&id=…: prerendering can't
 	// see the query, so it is read once the page is in the browser.
+	import BackLink from '#lib/BackLink.svelte';
 	import Tip from '#lib/Tip.svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -78,6 +79,7 @@
 	<title>{title || 'Item'} · Kotobako review</title>
 </svelte:head>
 
+<div class="column">
 {#snippet bar(kind: string, id: string, value: Json, extra: Record<string, string> = {})}
 	{#if review && dataset}
 		<ReviewBar {review} {kind} {id} {value} fields={fieldTable[`${dataset}/${kind}`] ?? []} {readings} {forms} {extra} />
@@ -160,14 +162,14 @@
 {#if failure}
 	<p class="notice" role="alert">{failure}</p>
 {:else if missing && dataset}
-	<p class="back"><a href="/browse/{dataset}">Back to {DATASET_TITLES[dataset].toLowerCase()}</a></p>
+	<BackLink href={`/browse/${dataset}`} label={DATASET_TITLES[dataset]} />
 	<p class="notice">This item is no longer in the loaded data.</p>
 	{#if reviewFailure}<p class="notice" role="alert">Reviews couldn't be loaded: {reviewFailure}</p>{/if}
 	{@render leftOver()}
 {:else if !response || !dataset}
 	<p class="quiet">Loading…</p>
 {:else}
-	<p class="back"><a href="/browse/{dataset}">Back to {DATASET_TITLES[dataset].toLowerCase()}</a></p>
+	<BackLink href={`/browse/${dataset}`} label={DATASET_TITLES[dataset]} />
 	<header class="item-header">
 		<h1><Japanese text={title} {readings} /></h1>
 		<LevelPill level={item.jlpt} />
@@ -274,18 +276,15 @@
 	{/if}
 	{@render leftOver()}
 {/if}
+</div>
 
 <style>
-	.back {
-		margin: 0 0 1rem;
-	}
-
 	.item-header {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: 0.5rem 1rem;
-		max-width: 42rem;
+		max-width: 100%;
 	}
 
 	h1 {
@@ -316,7 +315,7 @@
 	}
 
 	.card {
-		max-width: 42rem;
+		max-width: 100%;
 		margin-bottom: 1.25rem;
 		padding: 1.25rem 1.5rem;
 		background: var(--card);

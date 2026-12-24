@@ -1,6 +1,7 @@
 <script lang="ts">
 	// A sheet over the page: a native modal <dialog>, so focus stays inside and Esc works. "bottom" rises
-	// from the bottom edge (lists, menus); "full" covers the screen (forms on a phone). The parent owns
+	// from the bottom edge (lists, menus); "full" covers the screen (forms on a phone);
+	// "dialog" is centred on a computer and a bottom sheet on a phone. The parent owns
 	// `open`; Esc, the backdrop and Cancel ask it to close through `onclose`.
 	import type { Snippet } from 'svelte';
 
@@ -13,7 +14,7 @@
 	}: {
 		open: boolean;
 		title: string;
-		variant?: 'bottom' | 'full';
+		variant?: 'bottom' | 'full' | 'dialog';
 		onclose: () => void;
 		children: Snippet;
 	} = $props();
@@ -85,6 +86,31 @@
 		border-radius: var(--radius) var(--radius) 0 0;
 	}
 
+	.dialog {
+		inset: auto 0 0 0;
+		width: 100%;
+		max-height: 85dvh;
+		border-radius: var(--radius) var(--radius) 0 0;
+	}
+
+	@media (min-width: 960px) {
+		.dialog {
+			inset: 0;
+			margin: auto;
+			width: 32rem;
+			height: fit-content;
+			border-radius: var(--radius);
+		}
+
+		.sheet.dialog[open] {
+			animation-name: card-fade;
+		}
+
+		.dialog .grab {
+			display: none;
+		}
+	}
+
 	.full {
 		inset: 0;
 		width: 100%;
@@ -99,7 +125,8 @@
 		height: 100%;
 	}
 
-	.bottom .inner {
+	.bottom .inner,
+	.dialog .inner {
 		max-height: 85dvh;
 		padding: 0.5rem 16px calc(1rem + env(safe-area-inset-bottom));
 	}

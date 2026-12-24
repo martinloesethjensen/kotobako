@@ -21,7 +21,8 @@
 		onskip,
 		onnext,
 		onchange,
-		docked = false
+		docked = false,
+		byOwner = false
 	}: {
 		item: QueueItem;
 		/** The item's entry, or null when it left the data. */
@@ -38,7 +39,11 @@
 		onchange?: () => void;
 		/** In a queue: on a phone the actions sit in a fixed bar at the bottom. */
 		docked?: boolean;
+		/** The viewer is the site's owner, who wrote the queue's question. */
+		byOwner?: boolean;
 	} = $props();
+
+	let editing = $state(false);
 
 	const value = $derived(entry ? partOf(entry, item.kind, item.item_id) : undefined);
 	const owner = $derived(entry ? entryTitle(item.dataset, entry) : item.title);
@@ -62,13 +67,15 @@
 			<svg class="bubble" viewBox="0 0 20 20" aria-hidden="true"
 				><path d="M4 4h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 16 14H9l-4 3v-3H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 4z" /></svg
 			>
-			<span><strong>Martin asks:</strong> {item.note}</span>
+			<span><strong>{byOwner ? 'You asked:' : 'Martin asks:'}</strong> {item.note}</span>
 		</p>
 	{/if}
 	{#if value}
-		<div data-tour="item">
-			<PartView dataset={item.dataset} kind={item.kind} {value} {readings} {forms} />
-		</div>
+		{#if !editing}
+			<div data-tour="item">
+				<PartView dataset={item.dataset} kind={item.kind} {value} {readings} {forms} />
+			</div>
+		{/if}
 		<ReviewBar
 			{review}
 			kind={item.kind}
@@ -83,6 +90,8 @@
 			{onnext}
 			{onchange}
 			{docked}
+			bind:editing
+			replaces
 		/>
 	{:else}
 		<p class="gone">No longer in the data: {item.title}</p>

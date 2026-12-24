@@ -85,3 +85,14 @@ test('no replies, no section', () => {
 	expect(body).not.toContain('New replies');
 	expect(body).not.toContain('new repl');
 });
+
+test('the owner is not told about themselves, and an empty home offers to create a queue', () => {
+	const base = { name: 'Martin', files: [], next: undefined, readings: {}, owner: true };
+	const some = render(HomeView, { props: { ...base, queues: [q(1, 0, 4)] } }).body;
+	expect(some).toContain('You have 1 queue.');
+	expect(some).not.toContain('Martin has');
+	const none = render(HomeView, { props: { ...base, queues: [] } }).body;
+	expect(none).toContain('No queues yet.');
+	expect(none).not.toContain('Martin will add');
+	expect(none).toMatch(/href="\/admin\/queues"[^>]*>Create a queue</);
+});

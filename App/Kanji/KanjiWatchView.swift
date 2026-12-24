@@ -189,10 +189,10 @@ struct KanjiWatchView: View {
         VStack(alignment: .leading, spacing: 12) {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 6) {
                 if !entry.on.isEmpty {
-                    readingRow("On", entry.on.joined(separator: "・"))
+                    readingRow("On", KanjiDisplay.joined(entry.on))
                 }
                 if !entry.kun.isEmpty {
-                    readingRow("Kun", entry.kun.map(KanjiReading.display).joined(separator: "・"))
+                    readingRow("Kun", KanjiDisplay.joined(entry.kun))
                 }
             }
             if !verbs.isEmpty {
@@ -233,7 +233,8 @@ struct KanjiWatchView: View {
             Text(label)
                 .font(.footnote)
                 .foregroundStyle(palette.muted)
-            Text(value)
+            // Interpolated, as a `Text` made straight from the string sets a gap before "(".
+            Text("\(value)")
                 .font(.body)
                 .foregroundStyle(palette.ink)
                 .environment(\.locale, Locale(identifier: "ja"))

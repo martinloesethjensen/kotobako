@@ -17,6 +17,7 @@ struct KotobakoApp: App {
     @State private var courseCatalogue: CourseCatalogueStore
     @State private var dataSyncStatus: DataSyncStatus
     @State private var quizHistory: QuizHistoryStore
+    @State private var reviews: ReviewStore
     @State private var quizSessions = QuizSessionStore()
     @State private var wordBank: WordBankStore
     @State private var wordBankTransfer: WordBankTransferHub
@@ -126,6 +127,7 @@ struct KotobakoApp: App {
         _quizHistory = State(initialValue: QuizHistoryStore(
             persisting: SwiftDataQuizHistoryPersisting(modelContext: context)
         ))
+        _reviews = State(initialValue: ReviewStore(persisting: SwiftDataReviewCardPersisting(modelContext: context)))
         let wordBankStore = WordBankStore(persisting: SwiftDataWordBankPersisting(modelContext: context))
         _wordBank = State(initialValue: wordBankStore)
         _wordBankTransfer = State(initialValue: WordBankTransferHub(store: wordBankStore))
@@ -143,6 +145,7 @@ struct KotobakoApp: App {
                 .environment(courseCatalogue)
                 .environment(dataSyncStatus)
                 .environment(quizHistory)
+                .environment(reviews)
                 .environment(quizSessions)
                 .environment(wordBank)
                 .environment(wordBankTransfer)

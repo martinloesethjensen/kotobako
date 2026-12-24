@@ -124,6 +124,9 @@ Run `make` for the full list. Common ones:
 | `Route`, `Route+URL`, `QuizLink` | Navigation and deep links (`kotobako://`, including `course/<id>`); `QuizLink.weakSpots` is `kotobako://quiz/weak` |
 | `StudyReminderPlan`, `StudyReminderSettings`, `StudyReminderKind` | Which Review and Streak keeper notifications to schedule (wording in App's `StudyReminderText`; spec: `docs/superpowers/specs/2026-11-25-study-reminders-design.md`) |
 | `FavouriteVerbs`, `FavouriteKanji` | Persisted favourite verb ids and kanji |
+| `ReviewStore`, `ReviewCard`, `ReviewSchedule`, `ReviewDeck` | Reviews at growing intervals, for any deck (only `.kanji` so far): learning adds a card due the next day, a pass moves it a step up, a miss two back and due tomorrow. Deck raw values are stored (spec: `docs/superpowers/specs/2026-12-24-kanji-practice-design.md`) |
+| `KanjiPracticeModel`, `KanjiAnswerChecker`, `KanjiPracticeSummary` | A round of typed meanings and readings (missed questions come back), judging what was typed, and what the practice page shows; answers go into history as `.kanji` |
+| `Romaji.typing(_:)`, `Romaji.finished(_:)` | Romaji to kana while it is typed in a field, and only when all of it converts; `toHiragana` is for searching |
 | `KanjiListFilter`, `KanjiUses` | The kanji list's filters and grade sections; the verbs, counters and counted words written with a kanji |
 | `FolderTree` | Word Bank folder queries (descendants, paths, moves) |
 | `WordBankArchive`, `WordBankImportPlanner`, `WordBankTransfer`, `WordBankEntryCombiner`, `WordBankSmartFolder`, `WordBankBackupStore` | Import/export/merge/backup logic |
@@ -182,6 +185,7 @@ Run `make` for the full list. Common ones:
 | `Font.headword(_:scale:)` / `Font.sentence(_:)` | Hiragino Mincho W6 for Japanese headwords, W3 for example sentences and phrases; both scale with Dynamic Type |
 | `themedRoot()`, `ThemePickerView` | Root palette/appearance wiring (once, in `RootView`) and Settings › Theme |
 | `KanjiListView`, `KanjiPageView` | The kanji list (tiles or rows, by school grade, with filters) and a kanji's page, pushed in the Search tab (`KanjiPlace`) |
+| `KanjiPracticeHome`, `kanjiPracticeCover(_:)`, `KanjiPracticeRound`, `KanjiPracticeCard`, `KanjiReadingRows` | Kanji practice: its page in the Search tab, a learn/review round over any page, a kanji page's practice card, and a kanji's readings with speak buttons |
 | `KanjiTile`, `KanjiRowLabel` | A kanji as a tile, and as a row with its meanings and readings (also search results) |
 | `kanjiSheet(_:)`, `KanjiSheetRequest` | The kanji stroke-order sheet (Watch/Trace); the text menus, a kanji's page, the verb page's Kanji section and Word Bank kanji chips open it |
 | `KanjiStrokeCanvas`, `KanjiStrokeShape` | A kanji's strokes up to a step in the 109-unit box (ink, red current stroke, faint rest, numbers, start dot), scaled to any square |

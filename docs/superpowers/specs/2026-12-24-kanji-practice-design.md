@@ -1,0 +1,59 @@
+# Kanji practice
+
+Learn a few kanji at a time by typing their meaning and reading, then review them at growing intervals. Only
+kanji the learner picks: there are no levels, radicals or mnemonics.
+
+## Where
+
+- Search tab, before typing: "Practise kanji" under the kanji list's card, with what waits there.
+- The kanji list's pencil button, and its *Practising* filter.
+- A kanji's page: "Practise this kanji", or its stage, next review and *Stop*.
+
+The practice page shows the reviews ready now, up to three favourites to learn next, and how many kanji are
+at each stage.
+
+## Schedule (`VerbKit/Reviews`)
+
+A `ReviewCard` has a deck, a subject, a step and a due date. The schedule knows nothing about kanji, so verb
+forms (#39) and the other quizzes (#116) can add a `ReviewDeck` each.
+
+| Step | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|---|
+| Days until the next review | 1 | 3 | 7 | 14 | 30 | 90 | 180 |
+| Stage | New | Learning | Learning | Getting there | Getting there | Known | Known |
+
+- Learned: step 0, due the next day.
+- Passed: one step up.
+- Missed: two steps back, and due the next day whatever the step.
+- Due dates are starts of days, so a day's reviews are all ready in the morning.
+- A card that isn't due can't be reviewed; practising it early changes nothing.
+
+Cards are `ReviewCardEntity` rows in `VerbKit.sqlite`, beside quiz history. *Reset quiz history* leaves them;
+*Stop* on a kanji's page deletes one. They are not in Word Bank backups.
+
+## A round (`KanjiPracticeModel`)
+
+- One card per kanji, two questions: meaning and reading. The kanji passes when both are right the first time.
+- Kanji are asked in groups of five, shuffled inside a group, so leaving early leaves few half done.
+- A missed question comes back after three others until it is answered.
+- The card is updated as soon as the kanji is settled: at its first miss, or when both answers were right.
+  Leaving a round keeps what is settled; a half-asked kanji stays due.
+- *Learn* shows each new kanji first and adds it whatever the answers were.
+- *Practise missed* on the results changes no card.
+- The first answer to each question goes into quiz history as a `.kanji` attempt (`formID` `meaning` or
+  `reading`), so kanji practice counts for the streak.
+
+## Judging an answer (`KanjiAnswerChecker`)
+
+- **Reading**: any on or kun reading, in kana or romaji (converted while typing). A kun reading counts with or
+  without its okurigana (たべる, た). づ/ず and ぢ/じ are the same, as romaji doesn't tell them apart.
+- **Meaning**: any of the kanji's meanings, without "to" or an article. One wrong letter is forgiven from five
+  letters, two from nine, unless what was typed is another kanji's meaning ("light" for "right").
+- Text that can't be an answer (English or half-typed romaji for a reading; a reading for a meaning) gets a
+  hint, not a miss.
+- *Count as right* overrules a missed meaning, as the data lists at most three.
+- A wrong reading that belongs to another kanji the learner practises names that kanji.
+
+## Not yet
+
+A reminder or widget for due kanji (#29), decks for verb forms and the other quizzes, and syncing between devices.

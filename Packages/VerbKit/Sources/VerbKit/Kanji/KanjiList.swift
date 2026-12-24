@@ -15,29 +15,41 @@ public struct KanjiListFilter: Equatable, Sendable {
     public var grade: Int?
     /// Only starred kanji. These show whether or not the app uses them: `appOnly` is ignored.
     public var favouritesOnly: Bool
+    /// Only kanji the learner reviews. Like favourites, whether or not the app uses them.
+    public var practisingOnly: Bool
 
-    public init(appOnly: Bool = true, grade: Int? = nil, favouritesOnly: Bool = false) {
+    /// Whether `appOnly` counts: a kanji the learner chose shows either way.
+    public var usesAppOnly: Bool { !favouritesOnly && !practisingOnly }
+
+    public init(appOnly: Bool = true, grade: Int? = nil, favouritesOnly: Bool = false, practisingOnly: Bool = false) {
         self.appOnly = appOnly
         self.grade = grade
         self.favouritesOnly = favouritesOnly
+        self.practisingOnly = practisingOnly
     }
 
     /// The matching kanji by grade, in the order of `entries` (which come in school order).
     public func sections(
-        of entries: [KanjiEntry], appKanji: Set<Character>, favourites: FavouriteKanji
+        of entries: [KanjiEntry], appKanji: Set<Character>, favourites: FavouriteKanji,
+        practising: Set<Character> = []
     ) -> [KanjiListSection] {
         var order: [Int?] = []
         var byGrade: [Int?: [KanjiEntry]] = [:]
-        for entry in entries where matches(entry, appKanji: appKanji, favourites: favourites) {
+        for entry in entries
+            where matches(entry, appKanji: appKanji, favourites: favourites, practising: practising) {
             if byGrade[entry.grade] == nil { order.append(entry.grade) }
             byGrade[entry.grade, default: []].append(entry)
         }
         return order.map { KanjiListSection(grade: $0, entries: byGrade[$0] ?? []) }
     }
 
-    private func matches(_ entry: KanjiEntry, appKanji: Set<Character>, favourites: FavouriteKanji) -> Bool {
+    private func matches(
+        _ entry: KanjiEntry, appKanji: Set<Character>, favourites: FavouriteKanji, practising: Set<Character>
+    ) -> Bool {
         if let grade, entry.grade != grade { return false }
-        return favouritesOnly ? favourites.contains(entry.character) : !appOnly || appKanji.contains(entry.character)
+        if favouritesOnly, !favourites.contains(entry.character) { return false }
+        if practisingOnly, !practising.contains(entry.character) { return false }
+        return !usesAppOnly || !appOnly || appKanji.contains(entry.character)
     }
 }
 

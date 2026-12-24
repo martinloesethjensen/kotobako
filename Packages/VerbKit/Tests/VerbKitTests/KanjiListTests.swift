@@ -34,6 +34,13 @@ final class KanjiListTests: XCTestCase {
         XCTAssertEqual(sections(KanjiListFilter(favouritesOnly: true)), [])
     }
 
+    func testPractisingShowsEvenWhenTheAppDoesNotUseThem() {
+        let shown = KanjiListFilter(practisingOnly: true).sections(
+            of: entries, appKanji: ["食"], favourites: FavouriteKanji(), practising: ["嘱", "食"]
+        )
+        XCTAssertEqual(shown.flatMap(\.entries).map(\.character), ["食", "嘱"])
+    }
+
     func testFavouriteKanjiRoundTrip() {
         var favourites = FavouriteKanji(rawValue: nil)
         XCTAssertTrue(favourites.isEmpty)

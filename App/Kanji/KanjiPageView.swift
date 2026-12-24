@@ -22,6 +22,7 @@ struct KanjiPageView: View {
                     VStack(alignment: .leading, spacing: 20) {
                         header(entry)
                         if !entry.on.isEmpty || !entry.kun.isEmpty { readings(entry) }
+                        KanjiPracticeCard(entry: entry)
                         uses(KanjiUses(of: character, verbs: verbStore.verbs, counters: countersStore.counters))
                         Text(KanjiDisplay.credit)
                             .font(.caption2)
@@ -104,26 +105,7 @@ struct KanjiPageView: View {
     private func readings(_ entry: KanjiEntry) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader("Readings")
-            VStack(alignment: .leading, spacing: 10) {
-                if !entry.on.isEmpty { readingRow("On", entry.on) }
-                if !entry.on.isEmpty && !entry.kun.isEmpty { Divider().overlay(palette.rule) }
-                if !entry.kun.isEmpty { readingRow("Kun", entry.kun) }
-            }
-            .paperCard(cornerRadius: 14)
-        }
-    }
-
-    private func readingRow(_ label: String, _ readings: [String]) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(label)
-                .font(.footnote)
-                .foregroundStyle(palette.muted)
-                .frame(minWidth: 28, alignment: .leading)
-            Text("\(KanjiDisplay.joined(readings))")
-                .foregroundStyle(palette.ink)
-                .environment(\.locale, Locale(identifier: "ja"))
-                .frame(maxWidth: .infinity, alignment: .leading)
-            SpeakButton(text: KanjiDisplay.spoken(readings))
+            KanjiReadingRows(entry: entry).paperCard(cornerRadius: 14)
         }
     }
 

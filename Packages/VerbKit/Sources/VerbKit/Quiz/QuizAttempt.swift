@@ -11,7 +11,7 @@ public enum QuizOutcome: String, Sendable, Codable {
 
 public struct QuizAttempt: Equatable, Sendable, Identifiable {
     public let id: UUID
-    /// A `Verb.id` for a verb question, a `Counter.id` for a counter question.
+    /// A `Verb.id` for a verb question, a `Counter.id` for a counter question; `QuizQuestionKind` says what the others use.
     public var subject: String
     public var formID: String
     public var kind: QuizQuestionKind

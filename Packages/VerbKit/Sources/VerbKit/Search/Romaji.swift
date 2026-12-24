@@ -7,9 +7,32 @@ import Foundation
 public enum Romaji {
     /// nil when the text has no Latin letter or nothing converts.
     public static func toHiragana(_ text: String) -> String? {
+        guard let result = convert(text), result.converted else { return nil }
+        return result.kana
+    }
+
+    /// `text` in hiragana when all of it converts, or as it is without romaji; nil for anything half-typed or
+    /// not romaji ("tabes", "eat").
+    public static func finished(_ text: String) -> String? {
+        guard let result = convert(text), result.rest.isEmpty else { return nil }
+        return result.kana
+    }
+
+    /// For a field that turns romaji into kana while it is typed: `text` with each finished syllable
+    /// converted ("tab" → たb). A final n waits for the next letter, which may be a vowel (な) or not (ん).
+    /// Text that is not romaji is left alone.
+    public static func typing(_ text: String) -> String {
+        // "nn" waits too, so "konna" is こんな; a third n finishes it ("konnna", as input methods want it).
+        let run = text.reversed().prefix { $0 == "n" || $0 == "N" }.count
+        let held = run > 2 ? 1 : run
+        guard let result = convert(String(text.dropLast(held))), result.converted else { return text }
+        return result.kana + result.rest + text.suffix(held)
+    }
+
+    /// `rest` is a half-typed ending. nil when a letter fits no syllable.
+    private static func convert(_ text: String) -> (kana: String, rest: String, converted: Bool)? {
         let chars = Array(normalized(text))
         var output = ""
-        var sawLatin = false
         var convertedAny = false
         var i = 0
 
@@ -20,7 +43,6 @@ public enum Romaji {
                 i += 1
                 continue
             }
-            sawLatin = true
             let next: Character? = i + 1 < chars.count ? chars[i + 1] : nil
 
             if c == "n" {
@@ -60,15 +82,15 @@ public enum Romaji {
             if matched { continue }
 
             let rest = String(chars[i...])
-            if table.keys.contains(where: { $0.hasPrefix(rest) }) { break }   // half-typed ending
+            if table.keys.contains(where: { $0.hasPrefix(rest) }) { return (output, rest, convertedAny) }
             return nil
         }
-        return sawLatin && convertedAny ? output : nil
+        return (output, "", convertedAny)
     }
 
     private static func normalized(_ text: String) -> String {
         var result = text.lowercased()
-        for (macron, plain) in [("ā", "aa"), ("ī", "ii"), ("ū", "uu"), ("ē", "ee"), ("ō", "ou")] {
+        for (macron, plain) in [("’", "'"), ("ā", "aa"), ("ī", "ii"), ("ū", "uu"), ("ē", "ee"), ("ō", "ou")] {
             result = result.replacingOccurrences(of: macron, with: plain)
         }
         return result

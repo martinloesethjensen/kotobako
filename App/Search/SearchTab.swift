@@ -56,7 +56,13 @@ struct SearchTab: View {
                 .toolbar(removing: .title)
                 #endif
                 // On the root, not the stack, so the field stays off the kanji pages.
+                #if os(iOS)
+                // Always shown: the automatic field stays hidden after coming back from a kanji page.
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                            prompt: "Search everything")
+                #else
                 .searchable(text: $query, prompt: "Search everything")
+                #endif
                 .onSubmit(of: .search) { record() }
                 .navigationDestination(for: KanjiPlace.self) { place in
                     switch place {

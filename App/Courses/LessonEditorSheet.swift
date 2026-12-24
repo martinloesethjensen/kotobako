@@ -73,7 +73,7 @@ struct LessonEditorSheet: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Name").font(.caption).foregroundStyle(palette.muted)
-                            JapaneseText(lesson.name).breaksOnlyAfter("・").foregroundStyle(palette.ink)
+                            JapaneseText(lesson.name).breaksBetweenPhrases().foregroundStyle(palette.ink)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         Text("Rename…")
@@ -99,7 +99,7 @@ struct LessonEditorSheet: View {
                 Button("Add grammar…") { addingGrammar = true }
                     .disabled(verbStore.grammarPoints.isEmpty)
             } header: {
-                Text("In teaching order")
+                LessonGroupHeader(title: "In teaching order")
             }
             .paperRow()
             if !removed.isEmpty {
@@ -117,7 +117,7 @@ struct LessonEditorSheet: View {
                         }
                     }
                 } header: {
-                    Text("Removed")
+                    LessonGroupHeader(title: "Removed")
                 }
                 .paperRow()
             }

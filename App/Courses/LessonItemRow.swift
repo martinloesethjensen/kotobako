@@ -171,7 +171,7 @@ struct LessonItemRow: View {
                 headword(counter.headwordUnits, level: counter.jlpt, detail: counter.meaning)
             }
         case let .verbExample(example, verb):
-            numbered { VerbExampleRow(example: example, verb: verb).speakOnTap(example.jp) }
+            numbered { VerbExampleRow(example: example, verb: verb, hidesEnglish: true) }
         case let .grammarExample(example, highlight):
             numbered { ExampleRow(example: example, highlight: highlight) }
         case let .counterExample(example, counter):

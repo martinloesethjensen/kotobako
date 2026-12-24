@@ -18,13 +18,19 @@ struct JapaneseText: View {
     private var emphasisStyle = EmphasisStyle.underlined
     /// True when the units say where the text may wrap, so it is laid out by them even without readings.
     private var hasOwnBreaks = false
-    /// When set, the text wraps only after this character (a lesson title's ・).
-    private var breakSeparator: Character?
+    /// Where the text may wrap, when it says so itself.
+    private var breaks: Breaks?
     @Environment(\.furiganaEnabled) private var enabled
     @Environment(\.furiganaDictionary) private var dictionary
     @Environment(\.multilineTextAlignment) private var alignment
     @Environment(\.lineLimit) private var lineLimit
     @Environment(\.palette) private var palette
+
+    private enum Breaks {
+        /// Only after this character (a lesson title's ・).
+        case after(Character)
+        case betweenPhrases
+    }
 
     /// How the emphasised characters are drawn.
     private enum EmphasisStyle {
@@ -74,8 +80,18 @@ struct JapaneseText: View {
     /// This text wrapping only after `separator`, so a title such as 〜でしょう・〜と思う breaks
     /// between its patterns. A part too wide for a line still wraps inside.
     func breaksOnlyAfter(_ separator: Character) -> JapaneseText {
+        breaking(.after(separator))
+    }
+
+    /// This text wrapping only between phrases, so an author's title never breaks inside a word such as
+    /// コース. A part too wide for a line still wraps inside.
+    func breaksBetweenPhrases() -> JapaneseText {
+        breaking(.betweenPhrases)
+    }
+
+    private func breaking(_ breaks: Breaks) -> JapaneseText {
         var copy = self
-        copy.breakSeparator = separator
+        copy.breaks = breaks
         copy.hasOwnBreaks = true
         return copy
     }
@@ -86,7 +102,11 @@ struct JapaneseText: View {
         // breaking would cut 〜てくれる in the middle.
         let looked = hasOwnBreaks && !annotated.contains { $0.reading != nil } ? plainUnits : annotated
         let emphasized = emphasis.map { TextUnit.emphasizing(looked, characters: $0) } ?? looked
-        let units = breakSeparator.map { TextUnit.breakingOnlyAfter(emphasized, separator: $0) } ?? emphasized
+        let units = switch breaks {
+        case let .after(separator): TextUnit.breakingOnlyAfter(emphasized, separator: separator)
+        case .betweenPhrases: TextUnit.breakingBetweenPhrases(emphasized)
+        case nil: emphasized
+        }
         if hasOwnBreaks || units.contains(where: { $0.reading != nil }) {
             let flow = RubyFlowLayout(glue: units.map(\.glueToPrevious), alignment: alignment, maxLines: lineLimit,
                                       overhangs: Self.overhangs(units)) {

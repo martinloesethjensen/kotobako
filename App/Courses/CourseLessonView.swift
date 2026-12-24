@@ -239,11 +239,12 @@ struct CourseLessonView: View {
         VStack(alignment: .leading, spacing: 6) {
             if let origin = shown.origin {
                 JapaneseText(origin)
+                    .breaksBetweenPhrases()
                     .font(.subheadline)
                     .foregroundStyle(palette.muted)
             }
             JapaneseText(shown.name)
-                .breaksOnlyAfter("・")
+                .breaksBetweenPhrases()
                 .font(.title.weight(.bold))
                 .foregroundStyle(palette.ink)
                 .accessibilityAddTraits(.isHeader)

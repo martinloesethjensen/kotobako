@@ -58,6 +58,7 @@ final class KanjiListTests: XCTestCase {
         XCTAssertEqual(KanjiDataFile.learnerMeanings(["capital", "10**16"]), ["capital"])
         XCTAssertEqual(KanjiDataFile.learnerMeanings(["root", "radical", "head (pimple)"]), ["root", "radical", "head (pimple)"])
         XCTAssertEqual(KanjiDataFile.learnerMeanings(["(kokuji)"]), ["(kokuji)"])
+        XCTAssertEqual(KanjiDataFile.learnerMeanings(["defeat", "-"]), ["defeat"])
     }
 
     /// On the bundled data: 出 is in several verbs and in the counted word 出口.

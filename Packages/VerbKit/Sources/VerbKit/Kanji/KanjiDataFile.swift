@@ -42,9 +42,16 @@ public struct KanjiDataFile: Equatable, Sendable {
             guard key.count == 1, let character = key.first, !value.strokes.isEmpty else { throw LoadError.malformed }
             entries[character] = KanjiEntry(
                 character: character, strokes: value.strokes, grade: value.grade,
-                on: value.on ?? [], kun: value.kun ?? [], meanings: value.meanings ?? []
+                on: value.on ?? [], kun: value.kun ?? [], meanings: Self.learnerMeanings(value.meanings ?? [])
             )
         }
         return KanjiDataFile(entries: entries)
+    }
+
+    /// The meanings without KANJIDIC2's notes for dictionary makers: radical numbers ("one radical (no.1)"),
+    /// powers of ten ("10**16") and "(kokuji)". All of them when nothing else is left.
+    static func learnerMeanings(_ meanings: [String]) -> [String] {
+        let kept = meanings.filter { !$0.contains("radical (no") && !$0.contains("**") && $0 != "(kokuji)" }
+        return kept.isEmpty ? meanings : kept
     }
 }

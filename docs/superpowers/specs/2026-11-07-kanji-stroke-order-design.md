@@ -20,7 +20,7 @@ the kanji chips on a Word Bank entry (which open Jisho for a kanji the data lack
 
 ## Finding a kanji
 
-The Search tab finds kanji too (`KanjiSearchIndex`), and a result opens this sheet:
+The Search tab finds kanji too (`KanjiSearchIndex`), and a result opens the kanji's page:
 
 - A query with kanji finds those kanji, in the order written (飲み会 → 飲, 会).
 - Kana, or romaji read as kana, matches a whole on or kun reading, a kun reading without its okurigana
@@ -30,6 +30,17 @@ The Search tab finds kanji too (`KanjiSearchIndex`), and a result opens this she
 - Romaji with a half-typed ending ("dog" → ど) counts only when it is longer than one kana and no meaning has the word.
 - Order: exact matches, then starts; in each, the kanji the app uses (those `furigana.json` has readings for)
   first, then by school grade. The level setting does not apply, as the data has no JLPT level per kanji.
+
+## The kanji list, pages and favourites
+
+The Search tab leads to a list of every kanji before anything is typed.
+
+- **List**: grouped by school grade, as tiles or rows (a switch in the toolbar, remembered). It starts with the kanji
+  the app uses; "All kanji", a grade and Favourites are filters. Favourites shows every starred kanji, whether or not
+  the app uses it.
+- **Page**: the kanji drawn, its meanings, readings (each row can be spoken), a button for this sheet, and the
+  verbs, counters and counted words written with it.
+- **Favourites**: starred kanji are kept in the shared defaults (`favouriteKanji`) as one string of the characters.
 
 ## Data: `data/kanji.json`
 
@@ -56,7 +67,8 @@ like `forms.json` (`docs/security/data-signing.md`). Schema: `schema/kanji.schem
 - `on`: katakana. `kun`: hiragana in KANJIDIC2 notation, `.` before the okurigana (`た.べる`, shown as
   `た(べる)`) and `-` for a prefix or suffix use (shown without it). KANJIDIC2's few katakana loan readings
   listed as kun (志 シリング) are dropped.
-- `meanings`: KANJIDIC2's English meanings, at most three.
+- `meanings`: KANJIDIC2's English meanings, at most three. A client leaves out its notes for dictionary makers
+  ("one radical (no.1)", "10**16", "(kokuji)") when another meaning remains.
 
 **Coverage**: every jōyō kanji (KANJIDIC2 grade 1–8, 2,136 kanji) plus every kanji in `data/verbs.json`,
 `grammar.json`, `counters.json`, `words.json`, `furigana.json` and `forms.json`. `make data` fails when a

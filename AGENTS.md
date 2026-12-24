@@ -123,7 +123,8 @@ Run `make` for the full list. Common ones:
 | `DataVersion.isOlder(_:than:)` | Reject replayed/older manifests |
 | `Route`, `Route+URL`, `QuizLink` | Navigation and deep links (`kotobako://`, including `course/<id>`); `QuizLink.weakSpots` is `kotobako://quiz/weak` |
 | `StudyReminderPlan`, `StudyReminderSettings`, `StudyReminderKind` | Which Review and Streak keeper notifications to schedule (wording in App's `StudyReminderText`; spec: `docs/superpowers/specs/2026-11-25-study-reminders-design.md`) |
-| `FavouriteVerbs` | Persisted favourite ids |
+| `FavouriteVerbs`, `FavouriteKanji` | Persisted favourite verb ids and kanji |
+| `KanjiListFilter`, `KanjiUses` | The kanji list's filters and grade sections; the verbs, counters and counted words written with a kanji |
 | `FolderTree` | Word Bank folder queries (descendants, paths, moves) |
 | `WordBankArchive`, `WordBankImportPlanner`, `WordBankTransfer`, `WordBankEntryCombiner`, `WordBankSmartFolder`, `WordBankBackupStore` | Import/export/merge/backup logic |
 | `TagSuggester`, `RecentSearches`, `DialectCatalogue` | Word Bank tag and search supporting logic; `TagSuggester.quickPicks` for the editor's tag chips |
@@ -180,10 +181,12 @@ Run `make` for the full list. Common ones:
 | `TypeLabel(_:teGroup:emphasis:title:)` | A verb type as a dot + ink label (shapes with Differentiate Without Color; filled pill in Pastel/Ice cream) |
 | `Font.headword(_:scale:)` / `Font.sentence(_:)` | Hiragino Mincho W6 for Japanese headwords, W3 for example sentences and phrases; both scale with Dynamic Type |
 | `themedRoot()`, `ThemePickerView` | Root palette/appearance wiring (once, in `RootView`) and Settings › Theme |
-| `kanjiSheet(_:)`, `KanjiSheetRequest` | The kanji stroke-order sheet (Watch/Trace); the text menus, the verb page's Kanji section and Word Bank kanji chips open it |
+| `KanjiListView`, `KanjiPageView` | The kanji list (tiles or rows, by school grade, with filters) and a kanji's page, pushed in the Search tab (`KanjiPlace`) |
+| `KanjiTile`, `KanjiRowLabel` | A kanji as a tile, and as a row with its meanings and readings (also search results) |
+| `kanjiSheet(_:)`, `KanjiSheetRequest` | The kanji stroke-order sheet (Watch/Trace); the text menus, a kanji's page, the verb page's Kanji section and Word Bank kanji chips open it |
 | `KanjiStrokeCanvas`, `KanjiStrokeShape` | A kanji's strokes up to a step in the 109-unit box (ink, red current stroke, faint rest, numbers, start dot), scaled to any square |
 | `Path(svg:)` | A SwiftUI `Path` from `SVGPathData.parse` elements (the seal and the kanji strokes) |
-| `SearchTab` | The Search tab (`Tab(role: .search)` in `MainTabView`): `GlobalSearch` over all four parts and the kanji (which open `kanjiSheet`), scope chips, recents (`search.recentQueries`), the hidden-levels row |
+| `SearchTab` | The Search tab (`Tab(role: .search)` in `MainTabView`): `GlobalSearch` over all four parts and the kanji, scope chips, recents (`search.recentQueries`), the hidden-levels row |
 | `LessonHeader`, `FormulaCard`, `LessonUsages`, `ExampleList`, `FormsTable`, `WrongForm(text:candidates:)`, `RightForm` | Grammar lesson pieces: header with formula and Practise; numbered usages; examples on a ruled card with the pattern underlined; Polite/Casual table; a wrong form marking only its wrong part |
 | `GivingQuizView`, `GivingScene.english` | The giving and receiving quiz screen, and a scene's English (shared with `GivingDiagram`) |
 | `GivingDiagram` | "Who gives to whom" card: verb and person chips over the picture and its sentence, drawn from `GivingScene`; the subject is the filled name; its verb is the formula card's ending (one `ending` in `GrammarDetailView`) |

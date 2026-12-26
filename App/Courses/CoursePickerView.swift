@@ -23,7 +23,7 @@ struct CoursePickerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Text("Pick where My course starts. You can rename, reorder and edit every lesson afterwards.")
+                Text(CourseWording.pickerIntro(isAdding: isAdding))
                     .foregroundStyle(palette.muted)
                 if !textbooks.isEmpty { textbookSection }
                 courseSection
@@ -34,11 +34,14 @@ struct CoursePickerView: View {
             .frame(maxWidth: .infinity)
         }
         .paperBackground()
-        .navigationTitle("Choose a course")
+        .navigationTitle(isAdding ? "Add lessons" : "Choose a course")
         // An overview marks its course opened; read that again on the way back.
         .onAppear { opened = OpenedCourses(defaults: .appGroup) }
         .onChange(of: selection) { opened = OpenedCourses(defaults: .appGroup) }
     }
+
+    /// There already is a course: what is picked is added to it, or replaces it.
+    private var isAdding: Bool { onStartEmpty == nil }
 
     // MARK: - Sections
 

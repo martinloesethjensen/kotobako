@@ -55,7 +55,7 @@ struct CourseLessonRow: View {
             layout {
                 VStack(alignment: .leading, spacing: 3) {
                     JapaneseText(lesson.name)
-                        .breaksOnlyAfter("・")
+                        .breaksBetweenPhrases()
                         .font(.headline)
                         .foregroundStyle(palette.ink)
                     // An author's name in the marker may be Japanese.
@@ -91,6 +91,7 @@ struct CourseSourceRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 JapaneseText(title)
+                    .breaksBetweenPhrases()
                     .font(.headline)
                     .foregroundStyle(palette.ink)
                 JapaneseText(detail)
@@ -120,6 +121,7 @@ struct LessonGroupHeader: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         layout {
             JapaneseText(title)
+                .breaksBetweenPhrases()
                 .font(.headline)
                 .foregroundStyle(palette.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)

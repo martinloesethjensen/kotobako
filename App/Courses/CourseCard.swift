@@ -14,6 +14,7 @@ struct CourseCard: View {
                 // Not a flow layout: a long title has to wrap inside its own width.
                 HStack(alignment: .top, spacing: 8) {
                     JapaneseText(course.title)
+                        .breaksBetweenPhrases()
                         .font(.headline)
                         .foregroundStyle(palette.ink)
                     if isNew { CoursePill.new }

@@ -92,8 +92,12 @@ struct MyCourseView: View {
                     } header: {
                         VStack(alignment: .leading, spacing: 4) {
                             if card.isFirst {
-                                LessonGroupHeader(title: title(of: group.kind, course: course, context: context),
-                                                  lessons: group.lessons)
+                                // A single group's title is already under "Started from".
+                                LessonGroupHeader(
+                                    title: groups.count == 1 && group.kind != .own
+                                        && course.baseBookIDs.count + course.courseIDs.count == 1
+                                        ? "Lessons" : title(of: group.kind, course: course, context: context),
+                                    lessons: group.lessons)
                             }
                             if let origin = card.origin {
                                 JapaneseText(CourseWording.origin(origin))

@@ -27,6 +27,12 @@ enum CourseWording {
         return alone.prefix(1).lowercased() + alone.dropFirst()
     }
 
+    static func pickerIntro(isAdding: Bool) -> String {
+        isAdding
+            ? "Pick what to add to My course. You can add it after your lessons or start over with it."
+            : "Pick where My course starts. You can rename, reorder and edit every lesson afterwards."
+    }
+
     static func lessonCount(_ count: Int) -> String {
         count == 1 ? "1 lesson" : "\(count) lessons"
     }
@@ -107,9 +113,9 @@ enum CourseWording {
             : "Its \(lessons) lessons go into My course, where you can edit them."
     }
 
-    static func addDetail(adding: Int, to lessons: Int) -> String {
+    static func addDetail(adding: Int, to lessons: Int, noun: String) -> String {
         let verb = adding == 1 ? "comes" : "come"
-        return "The course's \(lessonCount(adding)) \(verb) after your \(lessons). Nothing you have changes."
+        return "The \(noun)'s \(lessonCount(adding)) \(verb) after your \(lessonCount(lessons)). Nothing you have changes."
     }
 
     static func startOverDetail(_ lessons: Int) -> String {

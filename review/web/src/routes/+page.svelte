@@ -54,4 +54,4 @@
 
 {#if phoneWelcoming}<PhoneWelcome ondone={() => tour('done')} />{/if}
 <WelcomeDialog open={welcoming} onstart={() => tour('welcomed')} onskip={() => tour('done')} />
-<HomeView name={session.me().display_name} {queues} {files} {next} {readings} replies={replies.list.filter((r) => r.unread)} />
+<HomeView owner={session.me().role === 'admin'} name={session.me().display_name} {queues} {files} {next} {readings} replies={replies.list.filter((r) => r.unread)} />

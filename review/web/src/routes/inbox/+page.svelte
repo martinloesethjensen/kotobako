@@ -144,6 +144,7 @@
 	<title>Suggestions · Kotobako review</title>
 </svelte:head>
 
+<div class="column wide">
 <h1>Suggestions</h1>
 
 {#if !allowed}
@@ -273,6 +274,7 @@
 	{/each}
 {/if}
 {/if}
+</div>
 
 <style>
 	h1 {

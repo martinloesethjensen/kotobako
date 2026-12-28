@@ -4,7 +4,7 @@
 		inbox:
 			'Each suggestion is decided on its own. Edit then accept fixes one before accepting it, and your reply goes to everyone in the thread.',
 		courses:
-			'Put the app’s verbs, words, grammar and counters into lessons, then send the course for review. A teacher or Martin approves it, and approved courses go out with the next data release.',
+			'Send a course for review when it’s ready. A teacher or Martin approves it, and it goes out with the next data release.',
 		thread: 'Reply under a suggestion to talk it through. Its author and everyone who replied are told.'
 	};
 </script>
@@ -31,9 +31,8 @@
 		gap: 1rem;
 		margin: 0 0 1rem;
 		padding: 0.6rem 0.9rem;
-		border: 1px solid var(--ink);
 		border-radius: var(--radius-input);
-		background: var(--card);
+		background: var(--well);
 	}
 
 	p {

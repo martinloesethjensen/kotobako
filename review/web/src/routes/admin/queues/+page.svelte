@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The owner's queue builder: pick items by dataset, kind, level and whether anyone approved them, or
 	// paste ids; preview; create. Below, the existing queues with their progress and per-item questions.
+	import BackLink from '#lib/BackLink.svelte';
 	import { onMount } from 'svelte';
 	import {
 		adminQueues,
@@ -134,7 +135,8 @@
 	<title>Queues · Kotobako review</title>
 </svelte:head>
 
-<p class="back"><a href="/admin">Back to admin</a></p>
+<div class="column">
+<BackLink href="/admin" label="Admin" />
 <h1>Queues</h1>
 
 <form class="card builder" onsubmit={create}>
@@ -247,12 +249,9 @@
 		{/each}
 	{/if}
 </section>
+</div>
 
 <style>
-	.back {
-		margin: 0 0 1rem;
-	}
-
 	h1 {
 		margin: 0 0 1rem;
 		font-weight: 500;
@@ -271,7 +270,7 @@
 	}
 
 	.card {
-		max-width: 42rem;
+		max-width: 100%;
 		margin-bottom: 1.25rem;
 		padding: 1.25rem 1.5rem;
 		background: var(--card);

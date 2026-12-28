@@ -162,6 +162,8 @@ Run `make` for the full list. Common ones:
 | Symbol | Use |
 |---|---|
 | `JapaneseText` | Any Japanese text that may need furigana. Use instead of `Text`; it styles like `Text` |
+| `JapaneseText.flushLeading()` | A lone word with a reading wider than its kanji starts at the leading edge, for words in a list |
+| `KanjiUsesSection` | "In Kotobako": the words written with a kanji, on its page and stroke sheet |
 | `JapaneseText(_:emphasizing:)` | The same with a character range underlined (and bold where the font has a bold face), furigana on or off |
 | `VerbExampleRow`, `VerbExampleCard` | A verb's example sentence with its form tag and the form underlined; the card puts rows on ruled paper |
 | `ThemeStamp` | A theme half's results stamp (quiz score card) |

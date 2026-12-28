@@ -2,7 +2,7 @@ import SwiftUI
 import VerbKit
 
 /// Watch: the strokes drawn in order with play/pause and step controls, a strip of frames, the
-/// readings and meanings, and the verbs in the app that use the kanji.
+/// readings and meanings, and the app's words written with the kanji.
 struct KanjiWatchView: View {
     let entry: KanjiEntry
     @Binding var step: Int
@@ -10,8 +10,6 @@ struct KanjiWatchView: View {
     private let strokes: [KanjiStroke]
     @State private var isPlaying = false
 
-    @Environment(VerbStore.self) private var verbStore: VerbStore?
-    @Environment(\.openRoute) private var openRoute
     @Environment(\.palette) private var palette
 
     /// How long a stroke stays before the next one while playing.
@@ -27,10 +25,6 @@ struct KanjiWatchView: View {
     private var shown: Int { min(max(step, 1), count) }
     private var character: String { String(entry.character) }
 
-    private var verbs: [Verb] {
-        Array((verbStore?.verbs ?? []).filter { $0.kanji?.contains(entry.character) == true }.prefix(5))
-    }
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -38,6 +32,7 @@ struct KanjiWatchView: View {
                 controls
                 frames
                 readings
+                KanjiUsesSection(character: entry.character)
                 Text(KanjiDisplay.credit)
                     .font(.caption2)
                     .foregroundStyle(palette.muted)
@@ -186,45 +181,15 @@ struct KanjiWatchView: View {
     // MARK: Readings
 
     private var readings: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 6) {
-                if !entry.on.isEmpty {
-                    readingRow("On", entry.on.joined(separator: "・"))
-                }
-                if !entry.kun.isEmpty {
-                    readingRow("Kun", entry.kun.map(KanjiReading.display).joined(separator: "・"))
-                }
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 6) {
+            if !entry.on.isEmpty {
+                readingRow("On", KanjiDisplay.joined(entry.on))
             }
-            if !verbs.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    if !entry.on.isEmpty || !entry.kun.isEmpty {
-                        Divider().overlay(palette.rule)
-                    }
-                    Text("In Kotobako")
-                        .font(.footnote)
-                        .foregroundStyle(palette.muted)
-                    ForEach(verbs) { verb in
-                        Button {
-                            openRoute(.verb(verb.id))
-                        } label: {
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                JapaneseText(verb.kanji ?? verb.dict)
-                                    .font(.headword(.body))
-                                    .foregroundStyle(palette.ink)
-                                Text(verb.meaning)
-                                    .font(.subheadline)
-                                    .foregroundStyle(palette.muted)
-                                Spacer(minLength: 0)
-                                RowChevron()
-                            }
-                            .frame(minHeight: 36)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+            if !entry.kun.isEmpty {
+                readingRow("Kun", KanjiDisplay.joined(entry.kun))
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .paperCard(cornerRadius: 14)
     }
 
@@ -233,7 +198,7 @@ struct KanjiWatchView: View {
             Text(label)
                 .font(.footnote)
                 .foregroundStyle(palette.muted)
-            Text(value)
+            Text("\(value)")
                 .font(.body)
                 .foregroundStyle(palette.ink)
                 .environment(\.locale, Locale(identifier: "ja"))

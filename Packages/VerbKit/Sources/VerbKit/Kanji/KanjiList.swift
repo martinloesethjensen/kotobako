@@ -22,7 +22,8 @@ public struct KanjiListFilter: Equatable, Sendable {
         self.favouritesOnly = favouritesOnly
     }
 
-    /// The matching kanji by grade, in the order of `entries` (which come in school order).
+    /// The matching kanji by grade, in the order of `entries` (which come in school order); within a grade,
+    /// fewest strokes first, so the simple ones (一, 二) lead.
     public func sections(
         of entries: [KanjiEntry], appKanji: Set<Character>, favourites: FavouriteKanji
     ) -> [KanjiListSection] {
@@ -32,7 +33,12 @@ public struct KanjiListFilter: Equatable, Sendable {
             if byGrade[entry.grade] == nil { order.append(entry.grade) }
             byGrade[entry.grade, default: []].append(entry)
         }
-        return order.map { KanjiListSection(grade: $0, entries: byGrade[$0] ?? []) }
+        return order.map { grade in
+            let numbered = (byGrade[grade] ?? []).enumerated().sorted {
+                ($0.element.strokes.count, $0.offset) < ($1.element.strokes.count, $1.offset)
+            }
+            return KanjiListSection(grade: grade, entries: numbered.map(\.element))
+        }
     }
 
     private func matches(_ entry: KanjiEntry, appKanji: Set<Character>, favourites: FavouriteKanji) -> Bool {

@@ -67,8 +67,8 @@ struct SearchTab: View {
                 .navigationDestination(for: KanjiPlace.self) { place in
                     switch place {
                     case .list:
-                        KanjiListView(open: { path.append(.page($0)) }, onPractise: { path.append(.practice) })
-                    case .practice: KanjiPracticeHome { path.append(.list) }
+                        KanjiListView(open: { path.append(.page($0)) }, onPractise: { go(to: .practice) })
+                    case .practice: KanjiPracticeHome { go(to: .list) }
                     case let .page(character): KanjiPageView(character: character)
                     }
                 }
@@ -136,6 +136,15 @@ struct SearchTab: View {
         } else {
             // The first search of this query is still running.
             Color.clear
+        }
+    }
+
+    /// Back to the page when it is already underneath, so the list and practice don't pile up.
+    private func go(to place: KanjiPlace) {
+        if let index = path.firstIndex(of: place) {
+            path.removeSubrange((index + 1)...)
+        } else {
+            path.append(place)
         }
     }
 

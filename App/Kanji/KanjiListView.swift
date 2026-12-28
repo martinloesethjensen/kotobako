@@ -84,6 +84,8 @@ struct KanjiListView: View {
                 .pickerStyle(.segmented)
                 .fixedSize()
             }
+            // The switch has its own outline, so it doesn't share a glass capsule with the button.
+            .sharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .primaryAction) {
                 Button("Practise", systemImage: "pencil", action: onPractise)
             }
@@ -93,54 +95,58 @@ struct KanjiListView: View {
     // MARK: Filters
 
     private var chips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Menu {
-                    Picker("Kanji", selection: $filter.appOnly) {
-                        Text(KanjiDisplay.scopeTitle(appOnly: true)).tag(true)
-                        Text(KanjiDisplay.scopeTitle(appOnly: false)).tag(false)
-                    }
-                } label: {
-                    FilterChip(KanjiDisplay.scopeTitle(appOnly: filter.appOnly),
-                               isOn: filter.appOnly && filter.usesAppOnly, showsChevron: true)
-                }
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
-                // Favourites and practised kanji show whether or not the app uses them.
-                .disabled(!filter.usesAppOnly)
-                .opacity(filter.usesAppOnly ? 1 : 0.45)
-
-                Menu {
-                    Picker("Grade", selection: $filter.grade) {
-                        Text("All grades").tag(Int?.none)
-                        ForEach([1, 2, 3, 4, 5, 6, 8], id: \.self) { grade in
-                            Text(KanjiDisplay.gradeTitle(grade)).tag(Int?.some(grade))
+        ScrollViewReader { scroller in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Menu {
+                        Picker("Kanji", selection: $filter.appOnly) {
+                            Text(KanjiDisplay.scopeTitle(appOnly: true)).tag(true)
+                            Text(KanjiDisplay.scopeTitle(appOnly: false)).tag(false)
                         }
+                    } label: {
+                        FilterChip(KanjiDisplay.scopeTitle(appOnly: filter.appOnly),
+                                   isOn: filter.appOnly && filter.usesAppOnly, showsChevron: true)
                     }
-                } label: {
-                    FilterChip(filter.grade.map(KanjiDisplay.gradeTitle) ?? "Grade", isOn: filter.grade != nil,
-                               showsChevron: true)
-                }
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    // Favourites and practised kanji show whether or not the app uses them.
+                    .disabled(!filter.usesAppOnly)
+                    .opacity(filter.usesAppOnly ? 1 : 0.45)
 
-                Button {
-                    filter.favouritesOnly.toggle()
-                } label: {
-                    FilterChip("Favourites", isOn: filter.favouritesOnly)
-                }
-                .buttonStyle(.plain)
+                    Menu {
+                        Picker("Grade", selection: $filter.grade) {
+                            Text("All grades").tag(Int?.none)
+                            ForEach([1, 2, 3, 4, 5, 6, 8], id: \.self) { grade in
+                                Text(KanjiDisplay.gradeTitle(grade)).tag(Int?.some(grade))
+                            }
+                        }
+                    } label: {
+                        FilterChip(filter.grade.map(KanjiDisplay.gradeTitle) ?? "Grade", isOn: filter.grade != nil,
+                                   showsChevron: true)
+                    }
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
 
-                Button {
-                    filter.practisingOnly.toggle()
-                } label: {
-                    FilterChip("Practising", isOn: filter.practisingOnly)
+                    Button {
+                        filter.favouritesOnly.toggle()
+                    } label: {
+                        FilterChip("Favourites", isOn: filter.favouritesOnly)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        filter.practisingOnly.toggle()
+                        withAnimation { scroller.scrollTo("practising") }
+                    } label: {
+                        FilterChip("Practising", isOn: filter.practisingOnly)
+                    }
+                    .buttonStyle(.plain)
+                    .id("practising")
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16)
+            .scrollClipDisabled()
         }
-        .scrollClipDisabled()
     }
 
     private var emptyState: some View {

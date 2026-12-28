@@ -28,6 +28,15 @@ struct KanjiPracticeCard: View {
                     Button("Stop") { confirmingStop = true }
                         .buttonStyle(.paperSecondaryInline)
                         .accessibilityLabel("Stop practising")
+                        .confirmationDialog(
+                            "Stop practising \(String(entry.character))?", isPresented: $confirmingStop,
+                                titleVisibility: .visible
+                        ) {
+                            Button("Stop practising", role: .destructive) { reviews.remove(.kanji(entry.character)) }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("Its progress is deleted. It stays in your favourites if it is one.")
+                        }
                 }
                 .paperCard(cornerRadius: 14)
             } else {
@@ -38,14 +47,6 @@ struct KanjiPracticeCard: View {
             }
         }
         .kanjiPracticeCover($round)
-        .confirmationDialog(
-            "Stop practising \(String(entry.character))?", isPresented: $confirmingStop, titleVisibility: .visible
-        ) {
-            Button("Stop practising", role: .destructive) { reviews.remove(.kanji(entry.character)) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Its progress is deleted. It stays in your favourites if it is one.")
-        }
     }
 }
 

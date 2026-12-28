@@ -204,15 +204,29 @@ private struct KanjiQuestionPage: View {
                                     .foregroundStyle(palette.ink)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            buttons
+                            buttons(question.ask)
                         }
+                        Color.clear.frame(height: 1).id("end")
                     }
                     .padding()
                 }
                 .scrollDismissesKeyboard(.interactively)
+                // Once "Next" and the keyboard have taken or left their room, which the scroll depends on.
+                .task(id: model.answer) {
+                    guard model.answer != nil else { return }
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard !Task.isCancelled else { return }
+                    withAnimation {
+                        if typeSize.isAccessibilitySize {
+                            // Taller than the screen: start at its first line.
+                            scroller.scrollTo("feedback", anchor: .top)
+                        } else {
+                            scroller.scrollTo("end", anchor: .bottom)
+                        }
+                    }
+                }
                 .onChange(of: model.answer) { _, answer in
                     guard let answer else { return }
-                    withAnimation { scroller.scrollTo("feedback", anchor: .bottom) }
                     AccessibilityNotification.Announcement(
                         answer.isRight ? "Correct" : KanjiDisplay.missTitle(answer, question)
                     ).post()
@@ -243,7 +257,8 @@ private struct KanjiQuestionPage: View {
                     .font(.caption)
                     .foregroundStyle(palette.muted)
                     .accessibilityHidden(true)
-                TextField(KanjiDisplay.fieldLabel(question.ask), text: typed(question.ask), prompt: Text(verbatim: ""))
+                TextField(KanjiDisplay.fieldLabel(question.ask), text: $text,
+                          prompt: Text(model.answer == nil ? "" : "No answer").foregroundStyle(palette.muted))
                     .textFieldStyle(.plain)
                     .font(.title2)
                     .foregroundStyle(palette.ink)
@@ -255,7 +270,8 @@ private struct KanjiQuestionPage: View {
                     .submitLabel(tone == nil ? .done : .next)
                     .environment(\.locale, Locale(identifier: question.ask == .reading ? "ja" : "en"))
                     .focused($isTyping)
-                    .onSubmit(submit)
+                    .onSubmit { submit(question.ask) }
+                    .onChange(of: text) { _, new in edited(new, question.ask) }
             }
             if let tone {
                 Image(systemName: tone == .correct ? "checkmark" : "xmark")
@@ -273,17 +289,20 @@ private struct KanjiQuestionPage: View {
         )
     }
 
-    /// The field's text: locked once answered, and kana while a reading is typed in romaji.
-    private func typed(_ ask: KanjiAsk) -> Binding<String> {
-        Binding(get: { text }, set: { new in
-            guard model.answer == nil, new != text else { return }
-            text = ask == .reading ? Romaji.typing(new) : new
-            model.edited()
-        })
+    /// Keeps the text as it was once answered, and turns romaji into kana while a reading is typed. In
+    /// `onChange` and not a custom binding, as the field doesn't redraw when a binding stores something else.
+    private func edited(_ new: String, _ ask: KanjiAsk) {
+        if let answer = model.answer {
+            if new != answer.text { text = answer.text }
+            return
+        }
+        let shown = ask == .reading ? Romaji.typing(new) : new
+        if shown != new { text = shown }
+        model.edited()
     }
 
     @ViewBuilder
-    private var buttons: some View {
+    private func buttons(_ ask: KanjiAsk) -> some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         layout {
@@ -293,28 +312,34 @@ private struct KanjiQuestionPage: View {
                 isTyping = false
             }
             .buttonStyle(.paperSecondary)
-            Button("Check", action: check)
+            Button("Check") { check(ask) }
                 .buttonStyle(.paper)
                 .disabled(isBlank)
         }
     }
 
     /// Return in the field: checks, or goes on after the answer.
-    private func submit() {
-        if model.answer == nil {
-            // Return takes the focus away, also when there is nothing to check.
-            isTyping = true
-            check()
-        } else {
-            next()
-        }
+    private func submit(_ ask: KanjiAsk) {
+        guard model.answer == nil else { return next() }
+        check(ask)
+        // Return can take the focus away by itself, after this.
+        if keepsKeyboard { Task { isTyping = true } }
     }
 
-    private func check() {
+    private func check(_ ask: KanjiAsk) {
         guard !isBlank else { return }
-        model.submit(text)
-        // The keyboard makes room for the answer; after a right one it stays for the next question.
-        if model.answer?.isRight == false { isTyping = false }
+        // A final n is an ん now.
+        let answer = ask == .reading ? Romaji.finished(text) ?? text : text
+        model.submit(answer)
+        if model.answer != nil { text = answer }
+        if !keepsKeyboard { isTyping = false }
+    }
+
+    /// The keyboard makes room for a miss's feedback, and for any at the largest text sizes. After a right
+    /// answer it stays, ready for the next question.
+    private var keepsKeyboard: Bool {
+        guard let answer = model.answer else { return true }
+        return answer.isRight && !typeSize.isAccessibilitySize
     }
 
     private func next() {
@@ -357,6 +382,7 @@ private struct KanjiPracticeResults: View {
     let onDone: () -> Void
     let onPractiseMissed: ([KanjiEntry]) -> Void
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var missed: [KanjiPracticeModel.Result] { model.results.filter { !$0.passed } }
     private var passed: [KanjiPracticeModel.Result] { model.results.filter(\.passed) }
@@ -410,22 +436,29 @@ private struct KanjiPracticeResults: View {
     }
 
     private func row(_ result: KanjiPracticeModel.Result) -> some View {
-        HStack(spacing: 12) {
+        let when = result.card.map { KanjiDisplay.when($0.due) }
+        return HStack(spacing: 12) {
             Text(String(result.entry.character))
                 .font(.headword(.title2))
                 .foregroundStyle(palette.ink)
                 .frame(minWidth: 36)
-            Text(result.entry.meanings.joined(separator: ", "))
-                .foregroundStyle(palette.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(result.entry.meanings.joined(separator: ", ")).foregroundStyle(palette.ink)
+                // Beside the meanings it would break inside a word.
+                if let when, typeSize.isAccessibilitySize {
+                    Text(when).font(.subheadline).foregroundStyle(palette.muted)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: result.passed ? "checkmark" : "xmark")
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(result.passed ? palette.good : palette.mark)
                 .accessibilityLabel(result.passed ? "Right" : "Missed")
-            if let card = result.card {
-                Text(KanjiDisplay.when(card.due))
+            if let when, !typeSize.isAccessibilitySize {
+                Text(when)
                     .font(.subheadline)
                     .foregroundStyle(palette.muted)
+                    .fixedSize()
             }
         }
         .padding(.vertical, 8)

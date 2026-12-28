@@ -214,14 +214,17 @@ private struct KanjiQuestionPage: View {
                 // Once "Next" and the keyboard have taken or left their room, which the scroll depends on.
                 .task(id: model.answer) {
                     guard model.answer != nil else { return }
-                    try? await Task.sleep(for: .milliseconds(350))
-                    guard !Task.isCancelled else { return }
-                    withAnimation {
-                        if typeSize.isAccessibilitySize {
-                            // Taller than the screen: start at its first line.
-                            scroller.scrollTo("feedback", anchor: .top)
-                        } else {
-                            scroller.scrollTo("end", anchor: .bottom)
+                    // Twice, as the keyboard can still be moving the first time.
+                    for delay in [350, 500] {
+                        try? await Task.sleep(for: .milliseconds(delay))
+                        guard !Task.isCancelled else { return }
+                        withAnimation {
+                            if typeSize.isAccessibilitySize {
+                                // Taller than the screen: start at its first line.
+                                scroller.scrollTo("feedback", anchor: .top)
+                            } else {
+                                scroller.scrollTo("end", anchor: .bottom)
+                            }
                         }
                     }
                 }
@@ -262,7 +265,7 @@ private struct KanjiQuestionPage: View {
                     .textFieldStyle(.plain)
                     .font(.title2)
                     .foregroundStyle(palette.ink)
-                    .strikethrough(tone == .wrong, color: palette.mark)
+                    .strikethrough(tone == .wrong && !text.isEmpty, color: palette.mark)
                     .autocorrectionDisabled()
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
@@ -271,8 +274,10 @@ private struct KanjiQuestionPage: View {
                     .environment(\.locale, Locale(identifier: question.ask == .reading ? "ja" : "en"))
                     .focused($isTyping)
                     .onSubmit { submit(question.ask) }
-                    .onChange(of: text) { _, new in edited(new, question.ask) }
+                    .onChange(of: text) { _, new in edited(new) }
+                if typeSize.isAccessibilitySize { kana(question.ask) }
             }
+            if !typeSize.isAccessibilitySize { kana(question.ask) }
             if let tone {
                 Image(systemName: tone == .correct ? "checkmark" : "xmark")
                     .font(.body.weight(.bold))
@@ -289,16 +294,28 @@ private struct KanjiQuestionPage: View {
         )
     }
 
-    /// Keeps the text as it was once answered, and turns romaji into kana while a reading is typed. In
-    /// `onChange` and not a custom binding, as the field doesn't redraw when a binding stores something else.
-    private func edited(_ new: String, _ ask: KanjiAsk) {
+    /// The kana for the romaji typed so far. Shown beside it, not written into the field: writing into a field
+    /// while someone types fast loses letters.
+    @ViewBuilder
+    private func kana(_ ask: KanjiAsk) -> some View {
+        let kana = Romaji.typing(text)
+        if ask == .reading, model.answer == nil, kana != text {
+            Text(kana)
+                .font(.title2)
+                .foregroundStyle(palette.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .environment(\.locale, Locale(identifier: "ja"))
+        }
+    }
+
+    /// Keeps the text as it was once answered.
+    private func edited(_ new: String) {
         if let answer = model.answer {
             if new != answer.text { text = answer.text }
-            return
+        } else {
+            model.edited()
         }
-        let shown = ask == .reading ? Romaji.typing(new) : new
-        if shown != new { text = shown }
-        model.edited()
     }
 
     @ViewBuilder
@@ -328,7 +345,7 @@ private struct KanjiQuestionPage: View {
 
     private func check(_ ask: KanjiAsk) {
         guard !isBlank else { return }
-        // A final n is an ん now.
+        // The answer shows as kana from here on, and a final n is an ん.
         let answer = ask == .reading ? Romaji.finished(text) ?? text : text
         model.submit(answer)
         if model.answer != nil { text = answer }

@@ -18,7 +18,7 @@ public enum Romaji {
         return result.kana
     }
 
-    /// For a field that turns romaji into kana while it is typed: `text` with each finished syllable
+    /// The kana to show beside romaji while it is typed: `text` with each finished syllable
     /// converted ("tab" → たb). A final n waits for the next letter, which may be a vowel (な) or not (ん).
     /// Text that is not romaji is left alone.
     public static func typing(_ text: String) -> String {

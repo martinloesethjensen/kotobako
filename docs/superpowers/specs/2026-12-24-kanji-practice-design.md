@@ -45,7 +45,8 @@ Cards are `ReviewCardEntity` rows in `VerbKit.sqlite`, beside quiz history. *Res
 
 ## Judging an answer (`KanjiAnswerChecker`)
 
-- **Reading**: any on or kun reading, in kana or romaji (converted while typing). A kun reading counts with or
+- **Reading**: any on or kun reading, in kana or romaji. The kana shows beside romaji while
+  it is typed, and replaces it once checked; writing it into the field while typing lost letters. A kun reading counts with or
   without its okurigana (たべる, た). づ/ず and ぢ/じ are the same, as romaji doesn't tell them apart.
 - **Meaning**: any of the kanji's meanings, without "to" or an article. One wrong letter is forgiven from five
   letters, two from nine, unless what was typed is another kanji's meaning ("light" for "right").

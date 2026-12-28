@@ -2,6 +2,7 @@
 	// A course in review, or an approved one, for anyone but its author to read: the steps it goes through, the
 	// approval checks, each lesson with its items and comments, and (for a teacher or the owner who isn't the
 	// author) Approve and Ask for changes. The address is /courses/review?id=…, read in the browser.
+	import BackLink from '#lib/BackLink.svelte';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import {
@@ -117,7 +118,7 @@
 	<title>{course ? `${course.title} · ` : ''}Course review · Kotobako review</title>
 </svelte:head>
 
-<a class="back" href="/courses">← Courses</a>
+<BackLink href="/courses" label="Courses" />
 
 <ErrorLine message={failure} />
 
@@ -230,13 +231,6 @@
 {/if}
 
 <style>
-	.back {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		color: var(--muted);
-	}
-
 	h1 {
 		margin: 0 0 0.25rem;
 		font-size: 34px;

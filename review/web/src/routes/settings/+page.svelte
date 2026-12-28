@@ -10,20 +10,19 @@
 	const { me, update } = getSession();
 
 	let name = $state(me().display_name);
-	let busy = $state(false);
 	let saved = $state(false);
 	let failure = $state<string | null>(null);
 
 	let named = $state(me().public_name !== null);
 	let publicName = $state(me().public_name ?? '');
-	let creditBusy = $state(false);
 	let creditSaved = $state(false);
 	let creditFailure = $state<string | null>(null);
 	const roleWording = $derived(CREDIT_ROLES[me().public_role]);
 
-	async function saveCredit(event: SubmitEvent) {
-		event.preventDefault();
-		creditBusy = true;
+	async function saveCredit() {
+		// Nothing to save until a name is typed, or when it is already saved.
+		const wanted = named ? publicName.trim() : null;
+		if (wanted === '' || wanted === me().public_name) return;
 		creditSaved = false;
 		creditFailure = null;
 		try {
@@ -35,14 +34,11 @@
 		} catch (error) {
 			creditFailure =
 				error instanceof ApiError ? error.message : 'Something went wrong. Try again in a minute.';
-		} finally {
-			creditBusy = false;
 		}
 	}
 
-	async function save(event: SubmitEvent) {
-		event.preventDefault();
-		busy = true;
+	async function save() {
+		if (!name.trim() || name === me().display_name) return;
 		saved = false;
 		failure = null;
 		try {
@@ -53,8 +49,6 @@
 		} catch (error) {
 			failure =
 				error instanceof ApiError ? error.message : 'Something went wrong. Try again in a minute.';
-		} finally {
-			busy = false;
 		}
 	}
 
@@ -81,6 +75,7 @@
 	<title>Settings · Kotobako review</title>
 </svelte:head>
 
+<div class="column">
 <h1 class="page-title">Settings</h1>
 
 <h2 class="section-title" id="profile-heading">Profile</h2>
@@ -88,7 +83,7 @@
 <section class="card" aria-labelledby="name-heading">
 	<h3 id="name-heading">Your name</h3>
 	<p class="hint">This is how the other reviewers see you on this site.</p>
-	<form onsubmit={save}>
+	<form onsubmit={(event) => (event.preventDefault(), save())} onchange={save}>
 		<label>
 			<span>Name</span>
 			<input
@@ -105,7 +100,6 @@
 		{:else if saved}
 			<p role="status">Saved.</p>
 		{/if}
-		<button class="primary" type="submit" disabled={busy}>Save name</button>
 	</form>
 	<p class="email">Signed in as {me().email}</p>
 </section>
@@ -113,9 +107,10 @@
 <section class="card" aria-labelledby="credit-heading">
 	<h3 id="credit-heading">Name on published credits</h3>
 	<p class="hint">
-		When Martin publishes work you reviewed, the app's data and its public history on GitHub credit you this way.
+		{me().role === 'admin' ? 'When you publish' : 'When Martin publishes'} work you reviewed, the app's data and its public
+		history on GitHub credit you this way. Changes save as you make them.
 	</p>
-	<form onsubmit={saveCredit}>
+	<form onsubmit={(event) => (event.preventDefault(), saveCredit())} onchange={saveCredit}>
 		<fieldset>
 			<legend class="visually-hidden">Credit</legend>
 			<label class="choice">
@@ -144,7 +139,6 @@
 		{:else if creditSaved}
 			<p role="status">Saved.</p>
 		{/if}
-		<button class="primary" type="submit" disabled={creditBusy}>Save credit</button>
 	</form>
 </section>
 
@@ -181,10 +175,10 @@
 </section>
 
 <KeyboardHelp open={shortcutsOpen} onclose={() => (shortcutsOpen = false)} />
+</div>
 
 <style>
 	.card {
-		max-width: 28rem;
 		padding: 1.5rem;
 		background: var(--card);
 		border: 1px solid var(--rule);
@@ -263,9 +257,5 @@
 
 	form p {
 		margin: 0;
-	}
-
-	form button {
-		justify-self: start;
 	}
 </style>

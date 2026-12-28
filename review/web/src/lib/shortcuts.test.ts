@@ -95,3 +95,8 @@ describe('sending with the keyboard', () => {
 		expect(sendButton(null)).toBeNull();
 	});
 });
+
+test('the shortcuts help is a centred dialog on a computer', () => {
+	const { body } = render(KeyboardHelp, { props: { open: true, onclose: () => {} } });
+	expect(body).toMatch(/<dialog[^>]*class="sheet dialog/);
+});

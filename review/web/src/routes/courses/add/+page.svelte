@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Add to a lesson (the phone's way in; also works wide). The address is /courses/add?id=…&lesson=…, read in the
 	// browser. Adding or removing saves through the same builder as the course page, and leaving saves first.
+	import BackLink from '#lib/BackLink.svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
@@ -111,7 +112,7 @@
 <ErrorLine message={failure} />
 
 {#if course}
-	<a class="back" href={backHref}>← Back to the course</a>
+	<BackLink href={backHref} label="Course" />
 {/if}
 
 {#if course && lesson}
@@ -148,13 +149,6 @@
 {/if}
 
 <style>
-	.back {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		color: var(--muted);
-	}
-
 	header {
 		margin-bottom: 1rem;
 	}

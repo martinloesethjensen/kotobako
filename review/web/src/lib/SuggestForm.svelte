@@ -25,6 +25,7 @@
 		hint = "Spelling and ids can't change here. Leave a note if they're wrong.",
 		conflictIsStale = true,
 		askWhy = false,
+		previewFirst = false,
 		draft = $bindable(),
 		onsubmit,
 		oncancel
@@ -45,6 +46,8 @@
 		conflictIsStale?: boolean;
 		/** Ask for an optional reason, sent as the suggestion's comment. */
 		askWhy?: boolean;
+		/** The form stands where the item was, so the result shows above the fields. */
+		previewFirst?: boolean;
 		/** Bind it to keep what was typed when the form is rebuilt (crossing the phone breakpoint). */
 		draft?: SuggestDraft;
 		onsubmit: (edits: Record<string, string>, furigana: Record<string, string>, comment: string) => Promise<void>;
@@ -97,6 +100,13 @@
 		return value;
 	}
 
+	/** Where it replaces the item, bring the whole form into view and start in the text. */
+	function reveal(node: HTMLFormElement, replacing: boolean) {
+		if (!replacing) return;
+		node.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true });
+		node.scrollIntoView({ block: 'nearest' });
+	}
+
 	const undo = (name: string) => (form.values[name] = text(current[name]));
 	const isSentence = $derived(fields.some((f) => f.name === 'jp') && fields.some((f) => f.name === 'en'));
 
@@ -124,7 +134,29 @@
 	<button type="button" class="link" onclick={() => undo(name)}>Undo</button>
 {/snippet}
 
-<form class="suggest" onsubmit={submit}>
+{#snippet preview()}
+	<div class="preview" aria-label="Preview">
+		{#if isSentence}
+			<Sentence jp={proposed.jp} en={proposed.en} {readings} extra={{ ...extra, ...furigana }} />
+		{:else}
+			{#each fields as field (field.name)}
+				{#if form.values[field.name].trim()}
+					<p>
+						<span class="quiet">{fieldLabel(field.name)}:</span>
+						{#if JAPANESE_FIELDS.has(field.name)}<Japanese text={form.values[field.name]} readings={{ ...readings, ...furigana }} />
+						{:else}{field.input === 'choice' ? choiceLabel(field.name, form.values[field.name]) : form.values[field.name]}{/if}
+					</p>
+				{/if}
+			{/each}
+		{/if}
+		{#if comparing && Object.keys(edits).length}
+			<div class="pen"><RedPen before={current} after={{ ...current, ...edits }} names={Object.keys(edits)} {readings} beforeExtra={extra} afterExtra={{ ...extra, ...furigana }} /></div>
+		{/if}
+	</div>
+{/snippet}
+
+<form class="suggest" onsubmit={submit} use:reveal={previewFirst}>
+	{#if previewFirst}{@render preview()}{/if}
 	{#each fields as field (field.name)}
 		<div class={['field', { changed: changed(field.name) }]}>
 			<label for="{uid}-{field.name}">{fieldLabel(field.name)}{field.optional ? ' (optional)' : ''}</label>
@@ -176,24 +208,7 @@
 
 	<p class="quiet">{hint}</p>
 
-	<div class="preview" aria-label="Preview">
-		{#if isSentence}
-			<Sentence jp={proposed.jp} en={proposed.en} {readings} extra={{ ...extra, ...furigana }} />
-		{:else}
-			{#each fields as field (field.name)}
-				{#if form.values[field.name].trim()}
-					<p>
-						<span class="quiet">{fieldLabel(field.name)}:</span>
-						{#if JAPANESE_FIELDS.has(field.name)}<Japanese text={form.values[field.name]} readings={{ ...readings, ...furigana }} />
-						{:else}{field.input === 'choice' ? choiceLabel(field.name, form.values[field.name]) : form.values[field.name]}{/if}
-					</p>
-				{/if}
-			{/each}
-		{/if}
-		{#if comparing && Object.keys(edits).length}
-			<div class="pen"><RedPen before={current} after={{ ...current, ...edits }} names={Object.keys(edits)} {readings} beforeExtra={extra} afterExtra={{ ...extra, ...furigana }} /></div>
-		{/if}
-	</div>
+	{#if !previewFirst}{@render preview()}{/if}
 
 	<div class="buttons">
 		<button class="primary" disabled={busy || !Object.keys(edits).length}>{submitLabel}</button>
@@ -272,10 +287,15 @@
 		color: var(--muted);
 	}
 
+	/* Send stays on screen under a long form. */
 	.buttons {
+		position: sticky;
+		bottom: 0;
 		display: flex;
 		gap: 0.75rem;
 		align-items: center;
 		margin-top: 0.5rem;
+		padding: 0.5rem 0;
+		background: var(--card);
 	}
 </style>

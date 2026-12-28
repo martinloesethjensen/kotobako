@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The course builder. The address is /courses/edit?id=…: prerendering can't see the query, so it is read in the browser.
 	// A draft of yours is edited and saved as you go; any other course is shown read-only.
+	import BackLink from '#lib/BackLink.svelte';
 	import { beforeNavigate, goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, tick } from 'svelte';
@@ -348,7 +349,7 @@
 <ErrorLine message={failure} />
 
 {#if course}
-	<a class="back" href="/courses">← Back to courses</a>
+	<BackLink href="/courses" label="Courses" />
 	<header class="top">
 		<div class="who">
 			<h1><Japanese text={title} {readings} prose /></h1>
@@ -472,13 +473,6 @@
 {/if}
 
 <style>
-	.back {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		color: var(--muted);
-	}
-
 	.top {
 		display: flex;
 		flex-wrap: wrap;

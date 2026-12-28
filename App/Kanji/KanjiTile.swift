@@ -69,7 +69,7 @@ struct KanjiRowLabel: View {
     private var readings: Text {
         let others = KanjiDisplay.readings(entry, except: matched)
         guard let matched else { return Text("\(others)") }
-        let marked = Text("\(KanjiDisplay.unbroken(matched))").fontWeight(.semibold).foregroundStyle(palette.ink)
+        let marked = Text("\(KanjiReading.unbroken(matched))").fontWeight(.semibold).foregroundStyle(palette.ink)
         return others.isEmpty ? marked : Text("\(marked)・\(others)")
     }
 }

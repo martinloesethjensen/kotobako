@@ -48,10 +48,8 @@ public struct KanjiSearchIndex: Sendable {
     public let entries: [KanjiEntry]
 
     public init(entries: some Sequence<KanjiEntry>) {
-        // School order, then code point, so equally good matches always come in the same order.
-        let sorted = entries.sorted {
-            ($0.grade ?? 99, String($0.character)) < ($1.grade ?? 99, String($1.character))
-        }
+        // So equally good matches always come in the same order.
+        let sorted = Self.schoolOrder(entries)
         self.entries = sorted
         items = sorted.map { entry in
             let on = entry.on.map { Reading(display: $0, whole: JapaneseNormalizer.key($0), stem: JapaneseNormalizer.key($0)) }
@@ -65,6 +63,11 @@ public struct KanjiSearchIndex: Sendable {
             return Item(entry: entry, readings: on + kun, meanings: entry.meanings.map(Self.words))
         }
         positions = Dictionary(uniqueKeysWithValues: items.enumerated().map { ($1.entry.character, $0) })
+    }
+
+    /// By grade, those without one last, then by code point.
+    static func schoolOrder(_ entries: some Sequence<KanjiEntry>) -> [KanjiEntry] {
+        entries.sorted { ($0.grade ?? 99, String($0.character)) < ($1.grade ?? 99, String($1.character)) }
     }
 
     /// The matches, best first: exact ones before those that only start with the query, and in each the

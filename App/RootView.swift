@@ -1,6 +1,7 @@
 import SwiftUI
 import CoreSpotlight
 import VerbKit
+import WidgetKit
 
 struct RootView: View {
     @Environment(VerbStore.self) private var verbStore
@@ -22,6 +23,7 @@ struct RootView: View {
     @AppStorage(ReminderScheduler.kanjiEnabledKey, store: .appGroup) private var kanjiReminder = false
     @AppStorage(ReminderScheduler.kanjiMinutesKey, store: .appGroup) private var kanjiMinutes = StudyReminderSettings.kanjiDefaultMinutes
     @AppStorage(LevelSettings.defaultsKey, store: .appGroup) private var hiddenLevelsRaw = ""
+    @AppStorage(FavouriteKanji.defaultsKey, store: .appGroup) private var favouriteKanji = ""
     @Environment(\.scenePhase) private var scenePhase
     @State private var reminderRouter = ReminderRouter.shared
     /// The first-frame hand-off from the launch screen, once per cold launch (iOS).
@@ -212,6 +214,9 @@ struct RootView: View {
             guard scenePhase == .active else { return }
             await ReminderScheduler.refresh(verbs: verbStore.verbs, attempts: quizHistory.attempts, kanjiDue: kanjiDue)
         }
+        // The kanji widget goes through the favourites and the kanji in practice.
+        .onChange(of: favouriteKanji) { WidgetCenter.shared.reloadAllTimelines() }
+        .onChange(of: kanjiDue.count) { WidgetCenter.shared.reloadAllTimelines() }
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             if let url = SpotlightIndexer.url(from: activity) { open(url) }
         }

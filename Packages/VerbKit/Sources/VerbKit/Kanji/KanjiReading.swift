@@ -8,4 +8,31 @@ public enum KanjiReading {
         guard let dot = reading.firstIndex(of: ".") else { return reading }
         return reading[..<dot] + "(" + reading[reading.index(after: dot)...] + ")"
     }
+
+    /// `readings` as shown, each once: "く(う)・た(べる)". Draw it with an interpolated `Text("\(…)")`: one made
+    /// straight from the string sets a gap before "(".
+    public static func joined(_ readings: [String]) -> String {
+        distinct(readings.map(display)).map(unbroken).joined(separator: "・")
+    }
+
+    /// `readings` for the voice, whole and with a pause between: "くう、たべる".
+    public static func spoken(_ readings: [String]) -> String {
+        distinct(readings.map(plain)).joined(separator: "、")
+    }
+
+    /// The reading as a word, without KANJIDIC2's marks: `た.べる` → `たべる`.
+    static func plain(_ reading: String) -> String {
+        reading.filter { $0 != "." && $0 != "-" }
+    }
+
+    /// `text` with word joiners between its characters, so a line breaks after the ・ between readings and
+    /// never inside one (た(べ / る)). A `Text` can do this and still cut off with "…", unlike `JapaneseText`.
+    public static func unbroken(_ text: String) -> String {
+        text.map(String.init).joined(separator: "\u{2060}")
+    }
+
+    static func distinct(_ values: [String]) -> [String] {
+        var seen = Set<String>()
+        return values.filter { seen.insert($0).inserted }
+    }
 }

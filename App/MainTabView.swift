@@ -108,6 +108,9 @@ struct MainTabView<VerbsTab: View>: View {
             tab = .counters
         case let .course(id)?:
             onOpenCourse(id)
+        case let .kanji(character)?:
+            kanjiPath = [.page(character)]
+            tab = .search
         case .practice(.kanji)?:
             kanjiPath = [.practice]
             tab = .search

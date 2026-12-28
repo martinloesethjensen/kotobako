@@ -19,6 +19,16 @@ public struct BundledKanji: Sendable {
         var sha256: String
     }
 
+    /// The bytes to read: the cached synced copy when it is intact and newer than the bundled one.
+    public static func newest(cached: SyncedKanjiData?) -> Data? {
+        let bundled = load()
+        if let cached, sha256Hex(of: cached.data) == cached.manifest.sha256,
+           bundled.map({ DataVersion.isNewer(cached.manifest.version, than: $0.version) }) ?? true {
+            return cached.data
+        }
+        return bundled?.data
+    }
+
     /// The bundled copy, or nil when it or its sidecar is missing, unreadable or does not match its hash.
     public static func load() -> BundledKanji? {
         guard let dataURL = Bundle.module.url(forResource: "kanji", withExtension: "json"),

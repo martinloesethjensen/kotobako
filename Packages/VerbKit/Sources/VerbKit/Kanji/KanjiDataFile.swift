@@ -48,6 +48,31 @@ public struct KanjiDataFile: Equatable, Sendable {
         return KanjiDataFile(entries: entries)
     }
 
+    private struct RawFacts: Decodable {
+        struct Entry: Decodable {
+            let grade: Int?
+            let on: [String]?
+            let kun: [String]?
+            let meanings: [String]?
+        }
+        let kanji: [String: Entry]
+    }
+
+    /// The kanji in school order without their strokes, for the widget: the strokes are nearly all of the
+    /// file, and a widget has little memory. Empty for a file this build can't read.
+    public static func entriesWithoutStrokes(_ data: Data) -> [KanjiEntry] {
+        let decoder = JSONDecoder()
+        guard let header = try? decoder.decode(Header.self, from: data), header.schema <= supportedSchema,
+              let raw = try? decoder.decode(RawFacts.self, from: data) else { return [] }
+        return KanjiSearchIndex.schoolOrder(raw.kanji.compactMap { key, value in
+            guard key.count == 1, let character = key.first else { return nil }
+            return KanjiEntry(
+                character: character, strokes: [], grade: value.grade, on: value.on ?? [], kun: value.kun ?? [],
+                meanings: learnerMeanings(value.meanings ?? [])
+            )
+        })
+    }
+
     /// The meanings without KANJIDIC2's notes for dictionary makers: radical numbers ("one radical (no.1)"),
     /// powers of ten ("10**16"), "(kokuji)" and bare signs ("-" for 負). All of them when nothing else is left.
     static func learnerMeanings(_ meanings: [String]) -> [String] {

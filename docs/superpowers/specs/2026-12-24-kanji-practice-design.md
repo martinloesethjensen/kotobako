@@ -69,4 +69,4 @@ like the other study reminders (`StudyReminderPlan`; `2026-11-25-study-reminders
 
 ## Not yet
 
-A widget for due kanji (#29), decks for verb forms and the other quizzes, and syncing between devices.
+A widget that counts due kanji (#29; `2026-12-28-kanji-widget-design.md` shows one kanji a day), decks for verb forms and the other quizzes, and syncing between devices.

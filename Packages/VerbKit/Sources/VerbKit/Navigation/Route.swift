@@ -13,6 +13,8 @@ public enum Route: Hashable, Sendable {
     case counterGroup(String)
     /// `CatalogueCourse.id`.
     case course(String)
+    /// A kanji's page.
+    case kanji(Character)
     /// The practice page of a review deck.
     case practice(ReviewDeck)
 }
@@ -24,6 +26,8 @@ public enum RouteTarget: Equatable, Sendable {
     case counterGroup(CounterGroup)
     /// Just the id: an unknown or withdrawn course still opens, to say so.
     case course(String)
+    /// The page says so when there is no data for the kanji.
+    case kanji(Character)
     case practice(ReviewDeck)
 }
 
@@ -45,7 +49,7 @@ public extension Route {
 
     /// `nil` when the target doesn't exist locally (e.g. a grammar point
     /// that hasn't synced yet), so callers can hide the link instead of
-    /// navigating nowhere. A course always resolves (see `RouteTarget.course`), and so does a practice page. `counters` and `groups` default to empty so callers that only deal in
+    /// navigating nowhere. A course always resolves (see `RouteTarget.course`), and so do a kanji and a practice page. `counters` and `groups` default to empty so callers that only deal in
     /// verbs and grammar keep compiling.
     func resolve(
         verbs: [Verb], grammarPoints: [GrammarPoint], counters: [Counter] = [], groups: [CounterGroup] = []
@@ -61,6 +65,8 @@ public extension Route {
             return groups.first { $0.id == id }.map(RouteTarget.counterGroup)
         case let .course(id):
             return .course(id)
+        case let .kanji(character):
+            return .kanji(character)
         case let .practice(deck):
             return .practice(deck)
         }

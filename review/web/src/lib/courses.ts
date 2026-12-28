@@ -45,7 +45,9 @@ export function courseStatusLabel(course: { status: CourseStatus; approved: unkn
 export const lessonsBarLabel = (filled: number | undefined, lessons: number) =>
 	filled === undefined
 		? `${lessons} ${lessons === 1 ? 'lesson' : 'lessons'}`
-		: `${filled} of ${lessons} lessons have items`;
+		: lessons === 1
+			? `${filled} of 1 lesson has items`
+			: `${filled} of ${lessons} lessons have items`;
 
 /** The longest text the Worker takes for a title, goal, note or summary. */
 export const MAX_TEXT = 2000;

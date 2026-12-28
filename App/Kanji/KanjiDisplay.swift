@@ -22,6 +22,9 @@ enum KanjiDisplay {
         }
     }
 
+    /// Before a counted word's counter: "Counted with 週間".
+    static let countedWith = "Counted with"
+
     static func count(_ count: Int) -> String {
         "\(count.formatted()) kanji"
     }

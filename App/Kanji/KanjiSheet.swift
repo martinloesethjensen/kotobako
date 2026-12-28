@@ -12,7 +12,7 @@ struct KanjiSheetRequest: Identifiable {
     var mode: KanjiSheetMode = .watch
 }
 
-/// One kanji's stroke order: Watch (the strokes drawn in order, with readings and the verbs that
+/// One kanji's stroke order: Watch (the strokes drawn in order, with readings and the words that
 /// use it) and Trace (draw each stroke with a finger). Opened from text menus, the verb page's
 /// Kanji section and Word Bank kanji chips. A link out dismisses the sheet before it navigates.
 struct KanjiSheet: View {

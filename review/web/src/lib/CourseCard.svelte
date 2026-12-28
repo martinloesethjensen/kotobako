@@ -23,9 +23,10 @@
 		<span class="title"><Japanese text={course.title} {readings} prose /></span>
 		{#if course.summary}<span class="summary"><Japanese text={course.summary} {readings} prose /></span>{/if}
 		{#if course.lessons > 0}
-			<span class="bar" role="img" aria-label={lessonsBarLabel(course.filled_lessons, course.lessons)}>
+			<span class="bar" aria-hidden="true">
 				{#each segments as on, i (i)}<span class={['seg', { on }]}></span>{/each}
 			</span>
+			<span class="meta">{lessonsBarLabel(course.filled_lessons, course.lessons)}</span>
 		{/if}
 		<span class="meta">{courseMetaLine(course)}</span>
 	</a>

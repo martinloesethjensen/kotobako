@@ -18,6 +18,7 @@ struct JapaneseText: View {
     private var emphasisStyle = EmphasisStyle.underlined
     /// True when the units say where the text may wrap, so it is laid out by them even without readings.
     private var hasOwnBreaks = false
+    private var flushesLoneUnit = false
     /// Where the text may wrap, when it says so itself.
     private var breaks: Breaks?
     @Environment(\.furiganaEnabled) private var enabled
@@ -77,6 +78,14 @@ struct JapaneseText: View {
         hasOwnBreaks = true
     }
 
+    /// A lone word whose reading is wider than its kanji (出張 しゅっちょう) starts at the leading edge
+    /// instead of centring under the reading, so it lines up with the words above and below in a list.
+    func flushLeading() -> JapaneseText {
+        var copy = self
+        copy.flushesLoneUnit = true
+        return copy
+    }
+
     /// This text wrapping only after `separator`, so a title such as 〜でしょう・〜と思う breaks
     /// between its patterns. A part too wide for a line still wraps inside.
     func breaksOnlyAfter(_ separator: Character) -> JapaneseText {
@@ -109,7 +118,7 @@ struct JapaneseText: View {
         }
         if hasOwnBreaks || units.contains(where: { $0.reading != nil }) {
             let flow = RubyFlowLayout(glue: units.map(\.glueToPrevious), alignment: alignment, maxLines: lineLimit,
-                                      overhangs: Self.overhangs(units)) {
+                                      overhangs: Self.overhangs(units), flushesLoneUnit: flushesLoneUnit) {
                 ForEach(units.indices, id: \.self) { index in
                     UnitView(unit: units[index], style: emphasisStyle)
                 }

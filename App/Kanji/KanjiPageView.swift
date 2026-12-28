@@ -6,9 +6,6 @@ struct KanjiPageView: View {
     let character: Character
 
     @Environment(KanjiStore.self) private var store: KanjiStore?
-    @Environment(VerbStore.self) private var verbStore
-    @Environment(CountersStore.self) private var countersStore
-    @Environment(\.openRoute) private var openRoute
     @Environment(\.palette) private var palette
     @AppStorage(FavouriteKanji.defaultsKey, store: .appGroup) private var favouritesRaw = ""
     @State private var strokeOrder: KanjiSheetRequest?
@@ -23,7 +20,7 @@ struct KanjiPageView: View {
                         header(entry)
                         if !entry.on.isEmpty || !entry.kun.isEmpty { readings(entry) }
                         KanjiPracticeCard(entry: entry)
-                        uses(KanjiUses(of: character, verbs: verbStore.verbs, counters: countersStore.counters))
+                        KanjiUsesSection(character: character)
                         Text(KanjiDisplay.credit)
                             .font(.caption2)
                             .foregroundStyle(palette.muted)
@@ -106,58 +103,6 @@ struct KanjiPageView: View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader("Readings")
             KanjiReadingRows(entry: entry).paperCard(cornerRadius: 14)
-        }
-    }
-
-    // MARK: Uses
-
-    @ViewBuilder
-    private func uses(_ uses: KanjiUses) -> some View {
-        if !uses.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionHeader("In Kotobako")
-                VStack(spacing: 0) {
-                    ForEach(uses.verbs) { verb in
-                        useRow(.verb(verb.id), units: verb.dictionaryUnits, meaning: verb.meaning,
-                               isFirst: verb == uses.verbs.first)
-                    }
-                    ForEach(uses.counters) { counter in
-                        useRow(.counter(counter.id), units: counter.headwordUnits,
-                               meaning: "Counter: \(counter.shortMeaning)",
-                               isFirst: uses.verbs.isEmpty && counter == uses.counters.first)
-                    }
-                    ForEach(uses.things) { use in
-                        useRow(.counter(use.counterID),
-                               units: [TextUnit(text: use.thing.word, reading: use.thing.kana)],
-                               meaning: use.thing.meaning,
-                               isFirst: uses.verbs.isEmpty && uses.counters.isEmpty && use == uses.things.first)
-                    }
-                }
-                .paperCard(cornerRadius: 14)
-            }
-        }
-    }
-
-    private func useRow(_ route: Route, units: [TextUnit], meaning: String, isFirst: Bool) -> some View {
-        VStack(spacing: 0) {
-            if !isFirst { Divider().overlay(palette.rule) }
-            Button { openRoute(route) } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    JapaneseText(units: units)
-                        .font(.headword(.title3))
-                        .foregroundStyle(palette.ink)
-                        .fixedSize(horizontal: true, vertical: false)
-                    Text(meaning)
-                        .font(.subheadline)
-                        .foregroundStyle(palette.muted)
-                        .multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                    RowChevron()
-                }
-                .padding(.vertical, 8)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
         }
     }
 }

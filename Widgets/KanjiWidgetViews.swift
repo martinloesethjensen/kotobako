@@ -33,6 +33,8 @@ struct KanjiWidgetView: View {
                 headword(fact, showsReadings: false).frame(width: 116)
                 details(fact)
             }
+            // Two rows, a word and its meaning don't fit the fixed height at larger sizes.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
         #if os(iOS)
         case .accessoryRectangular:
             rectangular(fact)
@@ -58,8 +60,9 @@ struct KanjiWidgetView: View {
     }
 
     /// The reading to learn first: the example word's, or an on reading for a kanji without kun readings.
+    /// Without brackets (たべる): the inline widget sets a gap before "(".
     private func firstReading(_ fact: KanjiFact) -> String? {
-        (fact.kun.first ?? fact.entry.on.first).map(KanjiReading.display)
+        (fact.kun.first ?? fact.entry.on.first).map { KanjiReading.spoken([$0]) }
     }
 
     // MARK: Home Screen
@@ -109,10 +112,15 @@ struct KanjiWidgetView: View {
     }
 
     private func readings(_ values: [String], lines: Int) -> some View {
-        // Interpolated: see `KanjiReading.joined`.
-        Text("\(KanjiReading.joined(values))")
-            .lineLimit(lines)
-            .accessibilityLabel(KanjiReading.spoken(values))
+        // As many whole readings as fit, never one cut inside: た(べる)・く(…
+        ViewThatFits(in: .horizontal) {
+            ForEach((1...max(values.count, 1)).reversed(), id: \.self) { count in
+                // Interpolated: see `KanjiReading.joined`.
+                Text("\(KanjiReading.joined(Array(values.prefix(count))))").lineLimit(lines)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(KanjiReading.spoken(values))
     }
 
     // MARK: Lock Screen

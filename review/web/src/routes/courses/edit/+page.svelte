@@ -15,6 +15,7 @@
 		saveCourse,
 		submitCourse,
 		unsubmitCourse,
+		deleteCourse,
 		withdrawCourse,
 		withdrawSuggestion,
 		type Book,
@@ -238,6 +239,25 @@
 
 	/** Saves what is on screen, then withdraws; the editor is inert (busy) from the first moment, and stays so
 	 * until the withdrawn course is adopted. A failed save or withdrawal frees it again. */
+	/** Deleting a draft: let a save in flight finish first, then leave; there is nothing left to show. */
+	async function remove() {
+		if (!course) throw new Error('This course is not loaded.');
+		busy = true;
+		try {
+			await builder.flush();
+			await deleteCourse(course.id);
+		} catch (error) {
+			busy = false;
+			throw error instanceof ApiError ? new Error(error.message) : error;
+		}
+	}
+
+	function removed() {
+		builder.cancel();
+		leaving = true;
+		goto('/courses');
+	}
+
 	async function withdraw(): Promise<Course> {
 		if (!course) throw new Error('This course is not loaded.');
 		busy = true;
@@ -405,9 +425,6 @@
 			</div>
 		</section>
 	{/if}
-	{#if mayWithdraw(course, me().role)}
-		<WithdrawCourse {course} disabled={busy} call={withdraw} ondone={(done: Course) => ((sending = null), (confirmingEdit = false), adopt(done), (busy = false))} />
-	{/if}
 	{#if droppedLine}<p class="dropped" role="status">{droppedLine}</p>{/if}
 
 	{#if !editable}
@@ -470,6 +487,10 @@
 			{/if}
 		</aside>
 	</div>
+
+	{#if mayWithdraw(course, me().role)}
+		<WithdrawCourse {course} disabled={busy} call={withdraw} {remove} onremoved={removed} ondone={(done: Course) => ((sending = null), (confirmingEdit = false), adopt(done), (busy = false))} />
+	{/if}
 {/if}
 
 <style>
@@ -504,6 +525,7 @@
 
 	.actions {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 1rem;
 	}
@@ -536,6 +558,7 @@
 	.buttons button,
 	.actions button {
 		min-height: 44px;
+		white-space: nowrap;
 	}
 
 	.dropped {
@@ -550,6 +573,18 @@
 	.state {
 		margin: 0;
 		font-weight: 500;
+	}
+
+	/* Nothing to say yet: keep the live region, but don't let it take a gap beside the buttons. */
+	.state:empty {
+		position: absolute;
+	}
+
+	/* On a phone "Saved" goes under the buttons, so it never pushes one onto a second line. */
+	@media (max-width: 720px) {
+		.state {
+			order: 1;
+		}
 	}
 
 	.state.saved {

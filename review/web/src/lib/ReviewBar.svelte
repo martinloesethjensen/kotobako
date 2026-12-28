@@ -145,7 +145,7 @@
 	{#if loaded && inBar}
 		<div class="action-bar">
 			{#if approved && onnext}
-				<button type="button" class="primary wide" onclick={onnext}>Next item <span aria-hidden="true">→</span></button>
+				<button type="button" class="primary wide" onclick={onnext}>Next item</button>
 				<p class="bar-note">
 					You approved this.
 					<button type="button" class="link" disabled={busy} onclick={() => run(() => review.undo(kind, id), onchange)}>Undo</button>
@@ -171,7 +171,7 @@
 	{:else if loaded && mode !== 'change'}
 		<div class="actions">
 			{#if approved && onnext}
-				<button type="button" class="primary" onclick={onnext}>Next item <span aria-hidden="true">→</span></button>
+				<button type="button" class="primary" onclick={onnext}>Next item</button>
 				<span class="approved-note">You approved this.</span>
 				<button type="button" class="link" data-shortcut="undo" disabled={busy} onclick={() => run(() => review.undo(kind, id), onchange)}>Undo</button>
 			{:else if approved}

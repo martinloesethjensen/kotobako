@@ -42,15 +42,15 @@ test('each status has its own label and pill style', () => {
 
 test('the lessons bar says how many lessons have items, one segment per lesson', () => {
 	const { body } = render(CourseCard, { props: { course: course({ filled_lessons: 6 }) } });
-	expect(body).toContain('aria-label="6 of 10 lessons have items"');
+	expect(body).toContain('>6 of 10 lessons have items<');
 	expect(body.match(/class="seg on /g)).toHaveLength(6);
 	expect(body.match(/class="seg svelte/g)).toHaveLength(4);
 });
 
 test('the bar label counts filled lessons', () => {
 	const live = render(CourseCard, { props: { course: course({ status: 'approved', lessons: 3, filled_lessons: 3 }) } }).body;
-	expect(live).toContain('aria-label="3 of 3 lessons have items"');
-	expect(render(CourseCard, { props: { course: course() } }).body).toContain('aria-label="0 of 10 lessons have items"');
+	expect(live).toContain('>3 of 3 lessons have items<');
+	expect(render(CourseCard, { props: { course: course() } }).body).toContain('>0 of 10 lessons have items<');
 	expect(lessonsBarLabel(undefined, 1)).toBe('1 lesson');
 });
 
@@ -112,4 +112,9 @@ test('the page uses the well colour for Start, never green, and reads author_rol
 	expect(source).toContain('sourceCourse.author_role');
 	expect(source).toContain('getBooks');
 	expect(source).not.toContain('getCourse(');
+});
+
+test('the lessons bar says in words what it shows', () => {
+	const { body } = render(CourseCard, { props: { course: course() } });
+	expect(body).toMatch(/>0 of 10 lessons have items</);
 });

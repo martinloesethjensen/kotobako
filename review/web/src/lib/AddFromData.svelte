@@ -62,7 +62,7 @@
 		<span class="label">Search the data</span>
 		<input type="search" bind:value={query} oninput={run} placeholder="English, kana, kanji or romaji" autocomplete="off" />
 	</label>
-	<FilterChips label="Kind" options={SEARCH_KIND_OPTIONS} bind:value={kind} />
+	<FilterChips wrap label="Kind" options={SEARCH_KIND_OPTIONS} bind:value={kind} />
 	<ErrorLine message={failure} />
 	<p class="busy muted" role="status">{busy ? 'Searching…' : ''}</p>
 	<AddResults {results} {inLesson} {readings} {toggle} {full} {query} {kind} proposeHref={proposeHref?.(query)} {onpropose} {blocked}

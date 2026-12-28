@@ -99,3 +99,9 @@ test('Courses is marked as the current page on every courses page, and only ther
 	const other = render(SiteHeader, { props: { me: admin, path: '/contributions' } }).body;
 	expect(other).not.toContain('aria-current="page"');
 });
+
+test('Sign out sits in the account menu, not among the page links', () => {
+	const { body } = render(SiteHeader, { props: { me: admin } });
+	expect(body.match(/href="\/cdn-cgi\/access\/logout"/g)).toHaveLength(1);
+	expect(body.split('class="account-menu')[1]).toContain('Sign out');
+});

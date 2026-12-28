@@ -188,3 +188,14 @@ test('when the save fails nothing is withdrawn, and it says so', async () => {
 	await expect(withdrawAfterSave({ flush: () => builder.flush(), withdraw })).rejects.toThrow("couldn't be saved yet, so nothing was withdrawn");
 	expect(withdraw).not.toHaveBeenCalled();
 });
+
+test('a draft that was never approved is deleted, not withdrawn', () => {
+	const fns = { call: async () => ({}), ondone: () => {}, remove: async () => {}, onremoved: () => {} };
+	const draft = { id: 'abc123', status: 'draft' as const, exported_at: null, approved: null };
+	const body = render(WithdrawCourse, { props: { ...fns, course: draft } }).body;
+	expect(body).toContain('Delete draft');
+	expect(body).not.toContain('Withdraw this course');
+	for (const course of [{ ...draft, status: 'in_review' as const }, { ...draft, approved: {} }, { ...draft, exported_at: '2026-12-01T09:00:00Z' }]) {
+		expect(render(WithdrawCourse, { props: { ...fns, course } }).body).toContain('Withdraw this course');
+	}
+});

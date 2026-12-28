@@ -242,6 +242,7 @@ Run `make` for the full list. Common ones:
 | `openRoute` environment action | Navigate to a `Route` from any view in a tab |
 | `openFromSheet` environment action | The same from a page inside a sheet (My course and its lessons), where `openRoute` does nothing: closes the sheet, then opens the page |
 | `reportProblem` environment action, `feedbackHost()`, `ReportProblemButton` | Open the feedback sheet from any view, menu or toolbar; put `feedbackHost()` on the content of any sheet that shows a report button |
+| `keyboard(_:)`, `PaperField(keyboard:)` | Open a text field with the learner's Japanese keyboard, or with one that isn't Japanese (iOS; put it on the field itself). Every field for Japanese text needs `.japanese` |
 | `dismissOnLink(_:)` | Close a read-only sheet or popover when a `kotobako://` link opens a page (not for editors or quizzes) |
 
 ## Duplication: intentional vs. backlog

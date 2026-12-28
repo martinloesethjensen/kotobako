@@ -30,6 +30,7 @@ struct FormLookupSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     TextField("Kana, kanji or romaji", text: $text, axis: .vertical)
+                        .keyboard(.japanese)
                         .font(.title3)
                         .autocorrectionDisabled()
                         #if os(iOS)

@@ -32,6 +32,8 @@ struct MainTabView<VerbsTab: View>: View {
     @State private var counterColumn: NavigationSplitViewColumn = .sidebar
     @State private var wordBankSelection: UUID?
     @State private var wordBankColumn: NavigationSplitViewColumn = .sidebar
+    /// The kanji pages pushed in the Search tab.
+    @State private var kanjiPath: [KanjiPlace] = []
     let onSettings: () -> Void
     /// A course opens in a sheet `RootView` owns, not in a tab.
     let onOpenCourse: (String) -> Void
@@ -63,7 +65,7 @@ struct MainTabView<VerbsTab: View>: View {
                 WordBankTab(selection: $wordBankSelection, preferredColumn: $wordBankColumn, onSettings: onSettings)
             }
             Tab(value: AppTab.search, role: .search) {
-                SearchTab { id in
+                SearchTab(path: $kanjiPath) { id in
                     wordBankSelection = id
                     wordBankColumn = .detail
                     tab = .wordBank
@@ -106,6 +108,9 @@ struct MainTabView<VerbsTab: View>: View {
             tab = .counters
         case let .course(id)?:
             onOpenCourse(id)
+        case .practice(.kanji)?:
+            kanjiPath = [.practice]
+            tab = .search
         case nil:
             break
         }

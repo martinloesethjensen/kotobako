@@ -55,6 +55,18 @@ Cards are `ReviewCardEntity` rows in `VerbKit.sqlite`, beside quiz history. *Res
 - *Count as right* overrules a missed meaning, as the data lists at most three.
 - A wrong reading that belongs to another kanji the learner practises names that kanji.
 
+## Reminder
+
+Settings › Reminders has a **Kanji reviews** switch, off by default, at 08:00 unless changed. It is scheduled
+like the other study reminders (`StudyReminderPlan`; `2026-11-25-study-reminders-design.md`):
+
+- One on each of the next 14 days on which at least one practised kanji is due by then: "6 kanji to review".
+  The count is that day's, so it grows while nothing is reviewed.
+- It ignores the quiz history, and Review and Streak keeper ignore it. Each has its own switch.
+- Rescheduled as the others are, and whenever a kanji's due date changes.
+- A tap opens the practice page through `kotobako://practice/kanji`, a cross-platform link. The path is the
+  deck's raw value; an unknown deck is not a link.
+
 ## Not yet
 
-A reminder or widget for due kanji (#29), decks for verb forms and the other quizzes, and syncing between devices.
+A widget for due kanji (#29), decks for verb forms and the other quizzes, and syncing between devices.

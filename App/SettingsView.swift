@@ -25,6 +25,8 @@ struct SettingsView: View {
     @AppStorage(ReminderScheduler.reviewMinutesKey, store: .appGroup) private var reviewMinutes = StudyReminderSettings.reviewDefaultMinutes
     @AppStorage(ReminderScheduler.streakEnabledKey, store: .appGroup) private var streakReminder = false
     @AppStorage(ReminderScheduler.streakMinutesKey, store: .appGroup) private var streakMinutes = StudyReminderSettings.streakDefaultMinutes
+    @AppStorage(ReminderScheduler.kanjiEnabledKey, store: .appGroup) private var kanjiReminder = false
+    @AppStorage(ReminderScheduler.kanjiMinutesKey, store: .appGroup) private var kanjiMinutes = StudyReminderSettings.kanjiDefaultMinutes
     @State private var reminderDenied = false
     @State private var showingBackups = false
     /// Nil until listed in the background; the voice picker appears once there are voices.
@@ -176,18 +178,23 @@ struct SettingsView: View {
                 if streakReminder {
                     DatePicker("Streak keeper time", selection: reminderTime($streakMinutes), displayedComponents: .hourAndMinute)
                 }
+                Toggle("Kanji reviews", isOn: reminderToggle($kanjiReminder))
+                    .paperSwitch()
+                if kanjiReminder {
+                    DatePicker("Kanji reviews time", selection: reminderTime($kanjiMinutes), displayedComponents: .hourAndMinute)
+                }
             } header: {
                 Text("Reminders")
             } footer: {
                 Text(reminderDenied
                      ? "Notifications are turned off for this app. Allow them in \(settingsApp) > Notifications."
-                     : "Verb of the day: the verb the widget shows. Review: only when you have weak spots. Streak keeper: only on days you haven't practised yet.")
+                     : "Verb of the day: the verb the widget shows. Review: only when you have weak spots. Streak keeper: only on days you haven't practised yet. Kanji reviews: only on days when kanji you practise are due.")
             }
             .paperRow()
             // Notifications turned off in iOS Settings after a switch was turned on.
             .task {
                 let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
-                reminderDenied = status == .denied && (reminderEnabled || reviewReminder || streakReminder)
+                reminderDenied = status == .denied && (reminderEnabled || reviewReminder || streakReminder || kanjiReminder)
             }
             Section {
                 Toggle("Suggest while typing", isOn: $wordBankSuggestions)

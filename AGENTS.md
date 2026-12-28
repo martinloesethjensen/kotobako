@@ -122,8 +122,8 @@ Run `make` for the full list. Common ones:
 | `DialectCatalogue.furiganaReadings`, `DialectRecord.placeLine` | Readings for dialect, prefecture and region names (`RootView` fills them in); a dialect's "romaji · prefecture · region" line |
 | `SpeechText.spoken/clipName` | Clean text for TTS and the recorded-clip filename contract |
 | `DataVersion.isOlder(_:than:)` | Reject replayed/older manifests |
-| `Route`, `Route+URL`, `QuizLink` | Navigation and deep links (`kotobako://`, including `course/<id>`); `QuizLink.weakSpots` is `kotobako://quiz/weak` |
-| `StudyReminderPlan`, `StudyReminderSettings`, `StudyReminderKind` | Which Review and Streak keeper notifications to schedule (wording in App's `StudyReminderText`; spec: `docs/superpowers/specs/2026-11-25-study-reminders-design.md`) |
+| `Route`, `Route+URL`, `QuizLink` | Navigation and deep links (`kotobako://`, including `course/<id>` and `practice/kanji`); `QuizLink.weakSpots` is `kotobako://quiz/weak` |
+| `StudyReminderPlan`, `StudyReminderSettings`, `StudyReminderKind` | Which Review, Streak keeper and Kanji reviews notifications to schedule (wording in App's `StudyReminderText`; spec: `docs/superpowers/specs/2026-11-25-study-reminders-design.md`) |
 | `FavouriteVerbs`, `FavouriteKanji` | Persisted favourite verb ids and kanji |
 | `ReviewStore`, `ReviewCard`, `ReviewSchedule`, `ReviewDeck` | Reviews at growing intervals, for any deck (only `.kanji` so far): learning adds a card due the next day, a pass moves it a step up, a miss two back and due tomorrow. Deck raw values are stored (spec: `docs/superpowers/specs/2026-12-24-kanji-practice-design.md`) |
 | `KanjiPracticeModel`, `KanjiAnswerChecker`, `KanjiPracticeSummary` | A round of typed meanings and readings (missed questions come back), judging what was typed, and what the practice page shows; answers go into history as `.kanji` |

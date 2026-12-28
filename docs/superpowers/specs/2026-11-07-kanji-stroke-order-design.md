@@ -35,7 +35,7 @@ The Search tab finds kanji too (`KanjiSearchIndex`), and a result opens the kanj
 
 The Search tab leads to a list of every kanji before anything is typed.
 
-- **List**: grouped by school grade, as tiles or rows (a switch in the toolbar, remembered). It starts with the kanji
+- **List**: grouped by school grade, fewest strokes first within a grade, as tiles or rows (a switch in the toolbar, remembered). It starts with the kanji
   the app uses; "All kanji", a grade and Favourites are filters. Favourites shows every starred kanji, whether or not
   the app uses it.
 - **Page**: the kanji drawn, its meanings, readings (each row can be spoken), a button for this sheet, and the

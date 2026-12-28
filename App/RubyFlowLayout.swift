@@ -73,6 +73,8 @@ struct RubyFlowLayout: Layout {
     var alignment: TextAlignment
     var maxLines: Int?
     var overhangs: [(left: Bool, right: Bool)] = []
+    /// Treats a lone unit like the start of a line, for a word heading a list row.
+    var flushesLoneUnit = false
 
     /// The gap kept after a flush reading, as a share of its kanji's width.
     private static let readingGap: CGFloat = 0.1
@@ -101,9 +103,12 @@ struct RubyFlowLayout: Layout {
 
         /// How `line` starts. A reading never overhangs past the start of its line; in leading text
         /// the first kanji sits flush with the edge and its reading reaches right over the kana
-        /// after it. A lone unit (a chip, a headword) stays centred under its reading.
+        /// after it. A lone unit (a chip, a headword) stays centred under its reading unless
+        /// `flushesLoneUnit`.
         func start(of line: [Int]) -> (rightTrim: CGFloat, flush: Bool) {
-            guard let first = line.first, let last = line.last, line.count > 1 else { return (0, false) }
+            guard let first = line.first, let last = line.last, line.count > 1 || flushesLoneUnit else {
+                return (0, false)
+            }
             let right = baseTrims.right[first]
             let base = subviews[first].sizeThatFits(RubyPairLayout.baseWidthProposal).width
             let excess = sizes[first].width - base

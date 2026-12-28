@@ -38,10 +38,13 @@ struct KanjiListView: View {
         )
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
-                Text(KanjiDisplay.listSummary(sections.reduce(0) { $0 + $1.entries.count }, filter: filter))
-                    .font(.subheadline)
-                    .foregroundStyle(palette.muted)
-                    .padding(.horizontal, 16)
+                // With nothing to count, the empty state says it.
+                if !sections.isEmpty {
+                    Text(KanjiDisplay.listSummary(sections.reduce(0) { $0 + $1.entries.count }, filter: filter))
+                        .font(.subheadline)
+                        .foregroundStyle(palette.muted)
+                        .padding(.horizontal, 16)
+                }
                 chips
                 if sections.isEmpty {
                     if entries.isEmpty {

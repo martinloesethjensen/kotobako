@@ -22,6 +22,16 @@ final class KanjiListTests: XCTestCase {
         XCTAssertEqual(Set(shown.map(\.id)).count, shown.count)
     }
 
+    func testAGradeRunsFromFewestStrokes() {
+        func drawn(_ character: Character, _ strokes: Int) -> KanjiEntry {
+            KanjiEntry(character: character, strokes: Array(repeating: "M0,0", count: strokes), grade: 1)
+        }
+        let entries = [drawn("三", 3), drawn("上", 3), drawn("九", 2), drawn("二", 2), drawn("一", 1)]
+        let shown = KanjiListFilter(appOnly: false).sections(of: entries, appKanji: [], favourites: FavouriteKanji(characters: []))
+        // Equal counts keep the order they came in.
+        XCTAssertEqual(shown.first?.entries.map(\.character), ["一", "九", "二", "三", "上"])
+    }
+
     func testAllKanjiAndOneGrade() {
         XCTAssertEqual(sections(KanjiListFilter(appOnly: false)).map(\.grade), [1, 2, 8, nil])
         let second = sections(KanjiListFilter(appOnly: false, grade: 2))

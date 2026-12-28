@@ -108,6 +108,7 @@ Run `make` for the full list. Common ones:
 | `FormHighlight.range(of:for:in:)` | Where a kana form sits in an example sentence, spelled with the verb's kanji or in kana |
 | `TextUnit.emphasizing(_:characters:)` | Marks a character range of furigana units emphasised, splitting plain units and keeping ruby whole |
 | `TextUnit.breakingOnlyAfter(_:separator:)`, `TextUnit.plain(_:)` | Units that wrap only after a separator, and text without readings cut into units; `JapaneseText.breaksOnlyAfter("・")` uses both for lesson titles (put it on every lesson title) |
+| `TextUnit.breakingBetweenPhrases(_:)` | Units that wrap only between phrases; `JapaneseText.breaksBetweenPhrases()` draws course titles and course lesson titles (put it on every author-written title) |
 | `Verb.units(for:)` / `Verb.dictionaryUnits` | A kana form (or the dictionary form) as ruby units spelled with the verb's kanji stem |
 | `Verb.writtenForm(_:comparedWith:)` | A kana form as form tables write it: kanji stem, changed ending emphasised, wrapping only before a polite or past ending; draw it with `JapaneseText(form:)` (`FormCell` does) |
 | `AttachmentRule.writtenExamples` | A rule's written examples, with the pointless "花 →" before a whole sentence dropped |

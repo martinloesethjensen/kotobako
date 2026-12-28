@@ -49,6 +49,14 @@ private struct CourseStartBar: ViewModifier {
         let adding: Int
     }
 
+    /// What the source is called on screen.
+    private var noun: String {
+        switch source {
+        case .course: "course"
+        case .book: "textbook"
+        }
+    }
+
     private var context: CourseContext {
         .current(verbStore: verbStore, wordsStore: wordsStore, countersStore: countersStore, catalogue: catalogue)
     }
@@ -60,7 +68,7 @@ private struct CourseStartBar: ViewModifier {
         content
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 6) {
-                    Button(step == .open ? "Open in My course" : "Start this course") {
+                    Button(step == .open ? "Open in My course" : "Start this \(noun)") {
                         tapped(step, adding: adding, context: context)
                     }
                     .buttonStyle(.paper)
@@ -76,7 +84,8 @@ private struct CourseStartBar: ViewModifier {
                 .courseBar()
             }
             .sheet(item: $question, onDismiss: applyChoice) { question in
-                StartCourseSheet(lessons: question.lessons, sources: question.sources, adding: question.adding) {
+                StartCourseSheet(lessons: question.lessons, sources: question.sources, adding: question.adding,
+                                 noun: noun) {
                     choice = $0
                     self.question = nil
                 }
@@ -139,6 +148,8 @@ struct StartCourseSheet: View {
     let sources: String
     /// Lessons the new source brings.
     let adding: Int
+    /// "course" or "textbook".
+    var noun = "course"
     let onChoose: (Choice) -> Void
 
     @Environment(\.palette) private var palette
@@ -153,8 +164,8 @@ struct StartCourseSheet: View {
                     JapaneseText("You already have My course, with \(CourseWording.lessonCount(lessons)) from \(sources). What should happen to them?")
                         .foregroundStyle(palette.ink)
                     option(.add, title: "Add after your lessons",
-                           detail: CourseWording.addDetail(adding: adding, to: lessons))
-                    option(.startOver, title: "Start over with this course",
+                           detail: CourseWording.addDetail(adding: adding, to: lessons, noun: noun))
+                    option(.startOver, title: "Start over with this \(noun)",
                            detail: CourseWording.startOverDetail(lessons))
                 }
                 .frame(maxWidth: 640, alignment: .leading)
@@ -170,7 +181,7 @@ struct StartCourseSheet: View {
                     }
                 }
                 .buttonStyle(.paper)
-                .confirmationDialog("Start over with this course?", isPresented: $confirmingStartOver,
+                .confirmationDialog("Start over with this \(noun)?", isPresented: $confirmingStartOver,
                                     titleVisibility: .visible) {
                     Button("Start over", role: .destructive) { onChoose(.startOver) }
                     Button("Cancel", role: .cancel) {}

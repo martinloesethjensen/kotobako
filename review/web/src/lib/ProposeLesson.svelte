@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Propose a new grammar point from a lesson: the course and lesson at the top, what the lesson holds beside the
 	// form (above it on a phone), the suggest form, and after sending the confirmation. The page loads the course.
+	import BackLink from './BackLink.svelte';
 	import {
 		getCourse,
 		proposeGrammar,
@@ -97,7 +98,7 @@
 	}
 </script>
 
-<a class="back" href={backHref}>← Back to the lesson</a>
+<BackLink href={backHref} label="Lesson" />
 
 <header>
 	<h1><Japanese text={course.title} {readings} prose /></h1>
@@ -148,13 +149,6 @@
 {/if}
 
 <style>
-	.back {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		color: var(--muted);
-	}
-
 	header {
 		margin-bottom: 1rem;
 	}

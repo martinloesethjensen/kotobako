@@ -111,6 +111,8 @@ Strings are UTF-8 and NFC. No field holds HTML or Markdown.
 - `textbook_lesson` is set only when `follows` is, and lies within that book's lessons in `grammar.json`.
 - `revision` never goes down for a course id between releases (checked against the published copy, like
   the verb id guard).
+- Every kanji in a course's titles, summary, goals and notes has a reading in `furigana.json`, and kanji
+  written together are read by one key (会話, not 会 + 話). Author names are not checked.
 - Unreviewed counter numbers in a course are allowed; clients label them "unreviewed" as they do today.
 
 ## Manifest and sync

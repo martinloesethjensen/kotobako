@@ -111,7 +111,7 @@ struct WhatChangedSheet: View {
             // The status has its own line: after a title that wraps only after ・ it would stick to its end.
             VStack(alignment: .leading, spacing: 2) {
                 JapaneseText(lesson.heading)
-                    .breaksOnlyAfter("・")
+                    .breaksBetweenPhrases()
                     .font(.headline)
                     .foregroundStyle(palette.ink)
                 if let status = lesson.status {

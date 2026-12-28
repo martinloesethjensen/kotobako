@@ -70,6 +70,7 @@ import argparse
 import copy
 import datetime
 import hashlib
+import itertools
 import json
 import re
 import subprocess
@@ -798,6 +799,42 @@ def without_credit_names(value):
     if isinstance(out.get("author"), dict):
         out["author"] = {key: v for key, v in out["author"].items() if key != "name"}
     return out
+
+
+def course_strings(courses_doc):
+    """Every Japanese-capable string an author wrote in courses.json, with a readable location. Ids and
+    author names are left out: a name's reading is not the data's to guess."""
+    for c, course in enumerate(courses_doc.get("courses") or []):
+        path = f"courses[{c}]"
+        copied = course.get("copied_from") or {}
+        yield f"{path}/title", course.get("title")
+        yield f"{path}/summary", course.get("summary")
+        yield f"{path}/copied_from/title", copied.get("title")
+        for n, lesson in enumerate(course.get("lessons") or []):
+            for key in ("title", "goal", "note"):
+                yield f"{path}/lessons[{n}]/{key}", lesson.get(key)
+
+
+def check_course_furigana(courses_doc, readings):
+    """Problems with the readings of course text. Stricter than check_coverage, because nobody has
+    proofread these words against the dictionary: kanji written together must also be read by one key,
+    or 会話 passes on 会 (あ) and 話 (はな). Add the whole word to furigana.json."""
+    problems = []
+    for path, text in course_strings(courses_doc):
+        if not text:
+            continue
+        runs = itertools.groupby(scan(text, readings), key=lambda piece: all(map(is_kanji, piece[0])))
+        for kanji_run, pieces in runs:
+            if not kanji_run:
+                continue
+            pieces = list(pieces)
+            word = "".join(piece for piece, _ in pieces)
+            if any(reading is None for _, reading in pieces):
+                problems.append(f"{path}: no reading for {word}")
+            elif len(pieces) > 1:
+                parts = ", ".join(reading for _, reading in pieces)
+                problems.append(f"{path}: {word} would be read a piece at a time ({parts}); add the whole word")
+    return problems
 
 
 def check_courses(courses_doc, docs, books, published_doc):
@@ -2400,6 +2437,9 @@ def run(data_dir, check=False, verbs_version=None, grammar_version=None, furigan
                              grammar_doc.get("books"), published_courses)
     if problems:
         return 1, capped("courses.json is invalid:", problems)
+    problems = check_course_furigana(courses_doc, readings)
+    if problems:
+        return 1, capped("course text without the right readings in furigana.json:", problems)
 
     written = {"verbs": verbs_bytes, "words": words_bytes, "counters": counters_bytes, "grammar": grammar_bytes,
                "furigana": furigana_bytes, "forms": forms_bytes, "kanji": kanji_bytes,

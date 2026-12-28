@@ -1416,6 +1416,39 @@ class CoursesTests(unittest.TestCase):
     def check(self, doc, published=None):
         return ud.check_courses(doc, self.docs(), self.BOOKS, published)
 
+    COURSE_READINGS = {"会": "あ", "話": "はな", "学": "まな", "会話": "かいわ"}
+
+    def furigana_problems(self, **fields):
+        course = self.course([self.lesson(**{k: v for k, v in fields.items() if k in ("goal", "note")})],
+                             **{k: v for k, v in fields.items() if k not in ("goal", "note")})
+        return ud.check_course_furigana(self.doc([course]), self.COURSE_READINGS)
+
+    def test_course_text_with_readings_has_no_furigana_problems(self):
+        self.assertEqual(self.furigana_problems(title="会話", goal="話す。学ぶ。", note=None), [])
+
+    def test_a_kanji_without_a_reading_in_course_text_is_reported_with_its_location(self):
+        problems = self.furigana_problems(summary="生きる")
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("courses[0]/summary", problems[0])
+        self.assertIn("生", problems[0])
+
+    def test_a_compound_read_a_kanji_at_a_time_is_reported(self):
+        problems = self.furigana_problems(goal="話会をする。")
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("lessons[0]/goal", problems[0])
+        self.assertIn("話会", problems[0])
+        self.assertIn("はな", problems[0])
+
+    def test_every_authored_course_string_is_checked(self):
+        copied = {"title": "猫", "author": {"name": "犬", "role": "teacher"}}
+        problems = self.furigana_problems(title="猫", summary="猫", goal="猫", note="猫", copied_from=copied)
+        self.assertEqual(len(problems), 5, problems)
+
+    def test_author_names_and_item_ids_need_no_reading(self):
+        self.assertEqual(self.furigana_problems(author={"name": "山田", "role": "teacher"}), [])
+        course = self.course([self.lesson([{"kind": "verb", "id": "きる:切る"}])])
+        self.assertEqual(ud.check_course_furigana(self.doc([course]), self.COURSE_READINGS), [])
+
     def test_empty_courses_file_is_valid(self):
         self.assertEqual(self.check(EMPTY_COURSES), [])
 

@@ -142,6 +142,7 @@ struct CourseOverviewView: View {
                 .textCase(.uppercase)
                 .foregroundStyle(palette.muted)
             JapaneseText(course.title)
+                .breaksBetweenPhrases()
                 .font(.title.weight(.bold))
                 .foregroundStyle(palette.ink)
                 .accessibilityAddTraits(.isHeader)
@@ -166,8 +167,10 @@ struct CourseOverviewView: View {
         // Five columns don't fit accessibility sizes: one row per kind there.
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 4))
+        // A kind the course has none of is left out, not shown as 0.
+        let present = cells.filter { course.count(of: $0.0, knownTo: known) > 0 }
         return layout {
-            ForEach(cells, id: \.0) { kind, label in
+            ForEach(present, id: \.0) { kind, label in
                 let count = course.count(of: kind, knownTo: known)
                 VStack(spacing: 2) {
                     Text("\(count)")
@@ -193,7 +196,7 @@ struct CourseOverviewView: View {
                 .foregroundStyle(palette.muted)
             VStack(alignment: .leading, spacing: 4) {
                 JapaneseText(lesson.title)
-                    .breaksOnlyAfter("・")
+                    .breaksBetweenPhrases()
                     .font(.headline)
                     .foregroundStyle(palette.ink)
                 JapaneseText(lesson.goal)

@@ -128,7 +128,7 @@ private enum KeyboardInputModes {
         NotificationCenter.default.addObserver(
             forName: UITextInputMode.currentInputModeDidChangeNotification, object: nil, queue: .main
         ) { notification in
-            nonisolated(unsafe) let mode = notification.object as? UITextInputMode
+            let mode = notification.object as? UITextInputMode
             MainActor.assumeIsolated {
                 if let mode, let language = language(of: mode) { lastUsed[language] = mode }
             }

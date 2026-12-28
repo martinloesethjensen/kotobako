@@ -36,7 +36,7 @@
 {/if}
 
 {#if rest.length || commentable}
-	<details open>
+	<details open={!asked}>
 		<summary>Comments{rest.length ? ` (${rest.length})` : ''}</summary>
 		<CourseThread comments={rest} {lessonIds} {readings} canComment={commentable} onsend={(text) => onsend(text)} />
 		{#each lessons as lesson, i (lesson.id ?? `new-${i}`)}

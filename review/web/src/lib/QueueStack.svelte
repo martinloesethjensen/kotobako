@@ -21,7 +21,7 @@
 		{#if queue.description}<span class="description">{queue.description}</span>{/if}
 		<span class="count">{finished ? 'All done, thank you' : `${queue.done} of ${queue.total} done`}</span>
 		<Progress total={queue.total} done={queue.done} flagged={queue.with_suggestion} />
-		{#if featured}<span class="button-look">Continue reviewing <span aria-hidden="true">→</span></span>{/if}
+		{#if featured}<span class="button-look">Continue reviewing</span>{/if}
 	</span>
 	{#if children}{@render children()}{/if}
 </a>

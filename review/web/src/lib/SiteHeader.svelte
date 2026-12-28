@@ -44,27 +44,22 @@
 				{/if}
 				<a href="/courses" aria-current={onCourses ? 'page' : undefined}>Courses</a>
 				<a href="/contributions">Your contributions</a>
-				<a class="who" href="/settings" title="Settings">
-					<span class="initial" aria-hidden="true">{initial}</span>
-					<span class="who-name">{me.display_name}</span>
-				</a>
-				<!-- Cloudflare Access's own endpoint: ends the sign-in for this hostname (reviewer and admin). -->
-				<a href="/cdn-cgi/access/logout" data-sveltekit-reload>Sign out</a>
 			</nav>
 			<details class="account-menu" bind:open={menuOpen} bind:this={menu}>
 				<summary aria-label="Account: {me.display_name}">
 					<span class="initial" aria-hidden="true">{initial}</span>
+					<span class="who-name">{me.display_name}</span>
 				</summary>
 				<div class="panel">
 					<p class="panel-name">{me.display_name}</p>
 					{#if canDecide(me.role)}
-						<a href="/inbox" data-sveltekit-reload>Inbox</a>
+						<a class="narrow" href="/inbox" data-sveltekit-reload>Inbox</a>
 					{/if}
-					<a href="/courses" aria-current={onCourses ? 'page' : undefined}>Courses</a>
-					<a href="/contributions">Your contributions</a>
+					<a class="narrow" href="/courses" aria-current={onCourses ? 'page' : undefined}>Courses</a>
+					<a class="narrow" href="/contributions">Your contributions</a>
 					<a href="/settings">Settings</a>
 					{#if me.role === 'admin'}
-						<a href="/admin" data-sveltekit-reload>Reviewers</a>
+						<a class="narrow" href="/admin" data-sveltekit-reload>Reviewers</a>
 					{/if}
 					<a href="/cdn-cgi/access/logout" data-sveltekit-reload>Sign out</a>
 				</div>
@@ -149,15 +144,6 @@
 		text-underline-offset: 0.25em;
 	}
 
-	.who {
-		gap: 0.5rem;
-		text-decoration: none;
-	}
-
-	.who:hover .who-name {
-		text-decoration: underline;
-	}
-
 	.who-name {
 		max-width: 12rem;
 		white-space: nowrap;
@@ -179,15 +165,16 @@
 	}
 
 	.account-menu {
-		display: none;
 		position: relative;
 	}
 
 	.account-menu summary {
-		display: grid;
-		place-items: center;
-		width: 44px;
-		height: 44px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		min-width: 44px;
+		min-height: 44px;
 		list-style: none;
 		cursor: pointer;
 		border-radius: 999px;
@@ -233,13 +220,17 @@
 		background: var(--well);
 	}
 
-	@media (max-width: 720px) {
-		.links {
+	/* On a computer the bar shows the pages, so the menu keeps only the account's own entries. */
+	@media (min-width: 721px) {
+		.panel .narrow {
 			display: none;
 		}
+	}
 
-		.account-menu {
-			display: block;
+	@media (max-width: 720px) {
+		.links,
+		summary .who-name {
+			display: none;
 		}
 	}
 </style>

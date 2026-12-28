@@ -19,9 +19,11 @@ enum KanjiListLayout: String, CaseIterable {
 /// tab; a kanji opens its page.
 struct KanjiListView: View {
     let open: (Character) -> Void
+    let onPractise: () -> Void
 
     @Environment(KanjiStore.self) private var store: KanjiStore?
     @Environment(FuriganaStore.self) private var furigana
+    @Environment(ReviewStore.self) private var reviews
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(FavouriteKanji.defaultsKey, store: .appGroup) private var favouritesRaw = ""
@@ -34,7 +36,8 @@ struct KanjiListView: View {
         let favourites = favourites
         let entries = store?.searchIndex?.entries ?? []
         let sections = filter.sections(
-            of: entries, appKanji: furigana.dictionary?.kanji ?? [], favourites: favourites
+            of: entries, appKanji: furigana.dictionary?.kanji ?? [], favourites: favourites,
+            practising: Set(reviews.cards(in: .kanji).compactMap(\.id.subject.first))
         )
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
@@ -84,53 +87,69 @@ struct KanjiListView: View {
                 .pickerStyle(.segmented)
                 .fixedSize()
             }
+            // The switch has its own outline, so it doesn't share a glass capsule with the button.
+            .sharedBackgroundVisibility(.hidden)
+            ToolbarItem(placement: .primaryAction) {
+                Button("Practise", systemImage: "pencil", action: onPractise)
+            }
         }
     }
 
     // MARK: Filters
 
     private var chips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Menu {
-                    Picker("Kanji", selection: $filter.appOnly) {
-                        Text(KanjiDisplay.scopeTitle(appOnly: true)).tag(true)
-                        Text(KanjiDisplay.scopeTitle(appOnly: false)).tag(false)
-                    }
-                } label: {
-                    FilterChip(KanjiDisplay.scopeTitle(appOnly: filter.appOnly),
-                               isOn: filter.appOnly && !filter.favouritesOnly, showsChevron: true)
-                }
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
-                // Favourites show whether or not the app uses them.
-                .disabled(filter.favouritesOnly)
-                .opacity(filter.favouritesOnly ? 0.45 : 1)
-
-                Menu {
-                    Picker("Grade", selection: $filter.grade) {
-                        Text("All grades").tag(Int?.none)
-                        ForEach([1, 2, 3, 4, 5, 6, 8], id: \.self) { grade in
-                            Text(KanjiDisplay.gradeTitle(grade)).tag(Int?.some(grade))
+        ScrollViewReader { scroller in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Menu {
+                        Picker("Kanji", selection: $filter.appOnly) {
+                            Text(KanjiDisplay.scopeTitle(appOnly: true)).tag(true)
+                            Text(KanjiDisplay.scopeTitle(appOnly: false)).tag(false)
                         }
+                    } label: {
+                        FilterChip(KanjiDisplay.scopeTitle(appOnly: filter.appOnly),
+                                   isOn: filter.appOnly && filter.usesAppOnly, showsChevron: true)
                     }
-                } label: {
-                    FilterChip(filter.grade.map(KanjiDisplay.gradeTitle) ?? "Grade", isOn: filter.grade != nil,
-                               showsChevron: true)
-                }
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    // Favourites and practised kanji show whether or not the app uses them.
+                    .disabled(!filter.usesAppOnly)
+                    .opacity(filter.usesAppOnly ? 1 : 0.45)
 
-                Button {
-                    filter.favouritesOnly.toggle()
-                } label: {
-                    FilterChip("Favourites", isOn: filter.favouritesOnly)
+                    Menu {
+                        Picker("Grade", selection: $filter.grade) {
+                            Text("All grades").tag(Int?.none)
+                            ForEach([1, 2, 3, 4, 5, 6, 8], id: \.self) { grade in
+                                Text(KanjiDisplay.gradeTitle(grade)).tag(Int?.some(grade))
+                            }
+                        }
+                    } label: {
+                        FilterChip(filter.grade.map(KanjiDisplay.gradeTitle) ?? "Grade", isOn: filter.grade != nil,
+                                   showsChevron: true)
+                    }
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+
+                    Button {
+                        filter.favouritesOnly.toggle()
+                    } label: {
+                        FilterChip("Favourites", isOn: filter.favouritesOnly)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        filter.practisingOnly.toggle()
+                        withAnimation { scroller.scrollTo("practising") }
+                    } label: {
+                        FilterChip("Practising", isOn: filter.practisingOnly)
+                    }
+                    .buttonStyle(.plain)
+                    .id("practising")
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16)
+            .scrollClipDisabled()
         }
-        .scrollClipDisabled()
     }
 
     private var emptyState: some View {
@@ -138,6 +157,9 @@ struct KanjiListView: View {
             if filter.favouritesOnly && favourites.isEmpty {
                 PaperEmptyState("No favourite kanji yet", message: "Tap the star on a kanji to keep it here.",
                                 glyph: "星")
+            } else if filter.practisingOnly && reviews.cards(in: .kanji).isEmpty {
+                PaperEmptyState("No kanji in practice yet", message: "Open a kanji and tap Practise this kanji.",
+                                glyph: "練")
             } else {
                 PaperEmptyState("No kanji here", message: "Try another grade, or show all kanji.", glyph: "無")
             }

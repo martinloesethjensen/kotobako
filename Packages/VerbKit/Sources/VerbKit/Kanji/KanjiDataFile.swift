@@ -49,9 +49,12 @@ public struct KanjiDataFile: Equatable, Sendable {
     }
 
     /// The meanings without KANJIDIC2's notes for dictionary makers: radical numbers ("one radical (no.1)"),
-    /// powers of ten ("10**16") and "(kokuji)". All of them when nothing else is left.
+    /// powers of ten ("10**16"), "(kokuji)" and bare signs ("-" for 負). All of them when nothing else is left.
     static func learnerMeanings(_ meanings: [String]) -> [String] {
-        let kept = meanings.filter { !$0.contains("radical (no") && !$0.contains("**") && $0 != "(kokuji)" }
+        let kept = meanings.filter {
+            !$0.contains("radical (no") && !$0.contains("**") && $0 != "(kokuji)"
+                && $0.contains { $0.isLetter || $0.isNumber }
+        }
         return kept.isEmpty ? meanings : kept
     }
 }

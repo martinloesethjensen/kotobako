@@ -198,6 +198,7 @@ struct KanjiWatchView: View {
             Text(label)
                 .font(.footnote)
                 .foregroundStyle(palette.muted)
+            // Interpolated, as a `Text` made straight from the string sets a gap before "(".
             Text("\(value)")
                 .font(.body)
                 .foregroundStyle(palette.ink)

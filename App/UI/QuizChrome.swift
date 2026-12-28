@@ -19,7 +19,8 @@ enum QuizSound {
 struct QuizHeader: View {
     let index: Int
     let count: Int
-    let score: Int
+    /// nil leaves the score out, before the first question.
+    let score: Int?
     /// Shows the speaker button. Only quizzes that speak (the verb quiz) pass true.
     var showsSoundToggle = false
     let onQuit: () -> Void
@@ -50,8 +51,10 @@ struct QuizHeader: View {
                 .accessibilityValue(soundOn ? "On" : "Off")
                 .accessibilityHint("Speaks each answer after you give it")
             }
-            Label("\(score)", systemImage: "star.fill")
-                .accessibilityLabel("Score \(score)")
+            if let score {
+                Label("\(score)", systemImage: "star.fill")
+                    .accessibilityLabel("Score \(score)")
+            }
         }
     }
 }

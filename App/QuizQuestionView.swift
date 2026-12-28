@@ -73,7 +73,7 @@ struct QuizQuestionView: View {
                             .foregroundStyle(palette.muted)
                             .multilineTextAlignment(.center)
                     }
-                case .connect, .counterChoice, .counterReading, .counterAsk, .spotMistake, .particle, .verbPair, .giving:
+                case .connect, .counterChoice, .counterReading, .counterAsk, .spotMistake, .particle, .verbPair, .giving, .kanji:
                     // Never shown here: connection and counter questions have their own screens.
                     EmptyView()
                 case .identify:

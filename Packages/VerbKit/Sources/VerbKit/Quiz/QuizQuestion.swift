@@ -39,6 +39,10 @@ public enum QuizQuestionKind: String, CaseIterable, Codable, Sendable {
     /// what was asked as the form id ("kureru.received"). Builds on old kinds' history: an older app
     /// build skips an attempt of this kind. It is neither a verb nor a counter question.
     case giving
+    /// Kanji practice (`KanjiPracticeModel`): a kanji's typed meaning or reading. Only recorded in quiz
+    /// history, with the kanji as the subject and `KanjiAsk`'s raw value as the form id. Builds on old
+    /// kinds' history: an older app build skips an attempt of this kind.
+    case kanji
 
     /// A counter question, which verb code (the verb quiz, weak spots, the widget) never handles.
     public var isCounter: Bool { self == .counterChoice || self == .counterReading || self == .counterAsk }

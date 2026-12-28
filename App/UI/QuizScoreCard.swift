@@ -2,8 +2,9 @@ import SwiftUI
 import VerbKit
 
 /// The top of a results screen: the score inside the theme half's results stamp (Light: a
-/// teacher's red circle; canvas board "Theme personality"), beside "Quiz complete" and a few muted lines. On ruled genkō paper.
+/// teacher's red circle; canvas board "Theme personality"), beside the title and a few muted lines. On ruled genkō paper.
 struct QuizScoreCard: View {
+    var title = "Quiz complete"
     let score: Int
     let count: Int
     let lines: [String]
@@ -24,7 +25,7 @@ struct QuizScoreCard: View {
         layout {
             stamp
             VStack(alignment: .leading, spacing: 4) {
-                Text("Quiz complete")
+                Text(title)
                     .font(.title2.weight(.bold))
                     .foregroundStyle(palette.ink)
                 ForEach(lines, id: \.self) { line in
@@ -37,7 +38,7 @@ struct QuizScoreCard: View {
         }
         .paperCard(cornerRadius: 16, ruled: true)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((["Score \(score) out of \(count)"] + lines).joined(separator: ", "))
+        .accessibilityLabel(([title, "Score \(score) out of \(count)"] + lines).joined(separator: ", "))
         .onAppear {
             if reduceMotion {
                 drawn = 1

@@ -151,13 +151,13 @@ struct SettingsView: View {
                 }
                 Button("Reset quiz history", role: .destructive) { confirmingReset = true }
                     .confirmationDialog(
-                        "Delete all saved quiz results? This clears your streak, weak spots and verb reviews. Kanji practice stays.",
+                        "Delete all saved quiz results? This clears your streak, weak spots and reviews. Kanji practice stays.",
                         isPresented: $confirmingReset,
                         titleVisibility: .visible
                     ) {
                         Button("Reset", role: .destructive) {
                             quizHistory.reset()
-                            reviews.removeAll(in: .verbs)
+                            ReviewDeck.quizDecks.forEach(reviews.removeAll(in:))
                             WidgetCenter.shared.reloadAllTimelines()
                         }
                         Button("Cancel", role: .cancel) {}
@@ -190,7 +190,7 @@ struct SettingsView: View {
             } footer: {
                 Text(reminderDenied
                      ? "Notifications are turned off for this app. Allow them in \(settingsApp) > Notifications."
-                     : "Verb of the day: the verb the widget shows. Review: only when verb forms are due or you have weak spots. Streak keeper: only on days you haven't practised yet. Kanji reviews: only on days when kanji you practise are due.")
+                     : "Verb of the day: the verb the widget shows. Review: only when reviews are due or you have weak spots. Streak keeper: only on days you haven't practised yet. Kanji reviews: only on days when kanji you practise are due.")
             }
             .paperRow()
             // Notifications turned off in iOS Settings after a switch was turned on.

@@ -7,7 +7,7 @@ scheduled on the device, like today's reminder.
 A fourth, Kanji reviews, came with kanji practice (`2026-12-24-kanji-practice-design.md`). With every switch
 on, a day can bring three: Verb of the day, Kanji reviews and one of the two below.
 
-Since verb reviews (`2027-01-02-verb-reviews-design.md`), Review counts the verb forms due that day and opens
+Since verb reviews (`2027-01-02-verb-reviews-design.md`), Review counts the quiz reviews due that day and opens
 them; the weak spots below are what it falls back to on a day when none is due.
 
 ## Owner's choices
@@ -36,6 +36,9 @@ them; the weak spots below are what it falls back to on a day when none is due.
 
 The current streak and "practised today" use `QuizProgress` (any quiz kind counts, as for the streak
 today) and the device calendar.
+
+Since the Today card, one missed day in any seven is a rest day, so a streak can also have ended the day before
+yesterday and still be going.
 
 ## Rescheduling
 

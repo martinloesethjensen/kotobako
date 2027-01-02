@@ -52,9 +52,13 @@ struct QuizProgressView: View {
                 }
                 .paperRow()
             }
-            Section("Streak") {
+            Section {
                 LabeledContent("Current", value: days(progress.currentStreak))
                 LabeledContent("Best", value: days(progress.bestStreak))
+            } header: {
+                Text("Streak")
+            } footer: {
+                Text("One day off a week doesn’t break it.")
             }
             .paperRow()
             Section("Overall") {

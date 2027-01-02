@@ -1,12 +1,19 @@
 import Foundation
 
-/// What a review card is about. The other quizzes (#116) can each add a deck and use the same schedule. Raw values are stored, and in
+/// What a review card is about. Raw values are stored, and in
 /// `kotobako://practice/<deck>` links: never rename one.
 public enum ReviewDeck: String, CaseIterable, Sendable {
     /// `subject` is the kanji itself.
     case kanji
     /// A form of a verb, from the verb quiz; `subject` is `ReviewCard.ID.verbForm(verb:form:)`'s.
     case verbs
+    /// A counter question from the counter quiz; see `ReviewCard.ID.counter`.
+    case counters
+    /// A word joined to a grammar pattern, from the connection quiz; see `ReviewCard.ID.connection`.
+    case connections
+
+    /// The decks that quiz answers fill (`ReviewStore.record`), in the order Today starts them.
+    public static let quizDecks: [ReviewDeck] = [.verbs, .counters, .connections]
 }
 
 /// How far along a card is, for showing progress.

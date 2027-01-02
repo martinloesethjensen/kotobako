@@ -38,6 +38,7 @@ struct CountersTab: View {
     let onSettings: () -> Void
     @Environment(CountersStore.self) private var store
     @Environment(QuizHistoryStore.self) private var quizHistory
+    @Environment(ReviewStore.self) private var reviews
     @AppStorage("quizQuestionCount", store: .appGroup) private var quizQuestionCount = 10
     @AppStorage(LevelSettings.defaultsKey, store: .appGroup) private var hiddenLevelsRaw = ""
     @State private var showingQuizSheet = false
@@ -112,7 +113,10 @@ struct CountersTab: View {
 
     @ViewBuilder private var quizScreen: some View {
         if let quizQuestions {
-            CounterQuizView(questions: quizQuestions, recorder: { quizHistory.record($0) }, onDone: { self.quizQuestions = nil })
+            CounterQuizView(questions: quizQuestions, recorder: {
+                quizHistory.record($0)
+                reviews.record($0)
+            }, onDone: { self.quizQuestions = nil })
         }
     }
 

@@ -15,6 +15,7 @@ struct GrammarDetailView: View {
     @Environment(\.openRoute) private var openRoute
     @Environment(WordsStore.self) private var wordsStore
     @Environment(QuizHistoryStore.self) private var quizHistory
+    @Environment(ReviewStore.self) private var reviews
     @AppStorage("quizQuestionCount", store: .appGroup) private var quizQuestionCount = 10
     @State private var connectionQuestions: [ConnectionQuestion]?
     @State private var particleQuestions: [ParticleQuestion]?
@@ -99,7 +100,10 @@ struct GrammarDetailView: View {
             .frame(maxWidth: .infinity)
         }
         .quizCover($connectionQuestions) { questions in
-            ConnectionQuizView(questions: questions, recorder: { quizHistory.record($0) },
+            ConnectionQuizView(questions: questions, recorder: {
+                quizHistory.record($0)
+                reviews.record($0)
+            },
                                onDone: { self.connectionQuestions = nil })
         }
         .quizCover($particleQuestions) { questions in

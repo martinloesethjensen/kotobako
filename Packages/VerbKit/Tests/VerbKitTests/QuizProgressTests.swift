@@ -129,8 +129,18 @@ final class QuizProgressTests: XCTestCase {
         XCTAssertEqual(p.currentStreak, 2)
     }
 
-    func testNoStreakWhenNeitherTodayNorYesterday() {
-        let p = progress([attempt(daysAgo: 3), attempt(daysAgo: 2)])
+    func testOneMissedDayAWeekIsARestDay() {
+        func streak(_ days: [Int]) -> Int { progress(days.map { attempt(daysAgo: $0) }).currentStreak }
+        XCTAssertEqual(streak([4, 3, 1, 0]), 4, "the missed day itself doesn't count")
+        XCTAssertEqual(streak([3, 2]), 2, "yesterday missed: still going until today ends")
+        XCTAssertEqual(streak([5, 3, 1]), 1, "a second missed day within the week breaks it")
+        XCTAssertEqual(streak([9, 7, 6, 5, 4, 3, 2, 0]), 8, "a week after the last one, another is free")
+        XCTAssertEqual(streak([8, 6, 5, 4, 3, 2, 0]), 1)
+        XCTAssertEqual(streak([5, 3, 2]), 0)
+    }
+
+    func testNoStreakAfterTwoMissedDays() {
+        let p = progress([attempt(daysAgo: 4), attempt(daysAgo: 3)])
         XCTAssertEqual(p.currentStreak, 0)
         XCTAssertEqual(p.bestStreak, 2)
     }

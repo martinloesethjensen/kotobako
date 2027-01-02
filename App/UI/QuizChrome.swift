@@ -243,13 +243,21 @@ struct QuizResultsSummary<Missed: View>: View {
     let hasMissed: Bool
     let onPractiseMissed: () -> Void
     let onDone: () -> Void
+    /// The quiz's answers are scheduled for review, so say when the missed ones come back.
+    var schedulesMissed = false
     @ViewBuilder var missed: Missed
+    @Environment(\.palette) private var palette
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 QuizScoreCard(score: score, count: count, lines: [subtitle])
                 missed
+                if hasMissed && schedulesMissed {
+                    Text("They come back in your reviews tomorrow.")
+                        .font(.footnote)
+                        .foregroundStyle(palette.muted)
+                }
             }
             .padding()
         }

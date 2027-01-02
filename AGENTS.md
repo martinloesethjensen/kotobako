@@ -122,11 +122,12 @@ Run `make` for the full list. Common ones:
 | `DialectCatalogue.furiganaReadings`, `DialectRecord.placeLine` | Readings for dialect, prefecture and region names (`RootView` fills them in); a dialect's "romaji · prefecture · region" line |
 | `SpeechText.spoken/clipName` | Clean text for TTS and the recorded-clip filename contract |
 | `DataVersion.isOlder(_:than:)` | Reject replayed/older manifests |
-| `Route`, `Route+URL`, `QuizLink` | Navigation and deep links (`kotobako://`, including `course/<id>`, `kanji/<character>`, `practice/kanji` and `practice/verbs`); `QuizLink.weakSpots` is `kotobako://quiz/weak` |
+| `Route`, `Route+URL`, `QuizLink` | Navigation and deep links (`kotobako://`, including `course/<id>`, `kanji/<character>`, `practice/<deck>` and `today`); `QuizLink.weakSpots` is `kotobako://quiz/weak` |
 | `StudyReminderPlan`, `StudyReminderSettings`, `StudyReminderKind` | Which Review, Streak keeper and Kanji reviews notifications to schedule (wording in App's `StudyReminderText`; spec: `docs/superpowers/specs/2026-11-25-study-reminders-design.md`) |
 | `FavouriteVerbs`, `FavouriteKanji` | Persisted favourite verb ids and kanji |
-| `ReviewStore`, `ReviewCard`, `ReviewSchedule`, `ReviewDeck` | Reviews at growing intervals, for any deck (`.kanji`, `.verbs`): learning adds a card due the next day, a pass moves it a step up, a miss two back and due tomorrow. Deck raw values are stored (spec: `docs/superpowers/specs/2026-12-24-kanji-practice-design.md`) |
-| `ReviewStore.record(_:)`, `VerbReview` | The verb quiz's reviews: put `record` beside `quizHistory.record` wherever a `QuizView` runs (a missed form joins the `.verbs` deck); the verb forms in review among some verbs, and which are due (spec: `docs/superpowers/specs/2027-01-02-verb-reviews-design.md`) |
+| `ReviewStore`, `ReviewCard`, `ReviewSchedule`, `ReviewDeck` | Reviews at growing intervals, for any deck (`.kanji`, `.verbs`, `.counters`, `.connections`): learning adds a card due the next day, a pass moves it a step up, a miss two back and due tomorrow. Deck raw values are stored (spec: `docs/superpowers/specs/2026-12-24-kanji-practice-design.md`) |
+| `ReviewStore.record(_:)`, `VerbReview` | Reviews from quiz answers: put `record` beside `quizHistory.record` wherever a verb, counter or connection quiz runs (what is missed joins its deck); the verb forms in review among some verbs, and which are due (spec: `docs/superpowers/specs/2027-01-02-verb-reviews-design.md`) |
+| `ReviewQueue`, `TodayLesson`, `TodayProgress` | What is due over every deck, as questions ready to ask; the Today card's new lesson, and which were opened from it (spec: `docs/superpowers/specs/2027-01-02-today-design.md`) |
 | `KanjiPracticeModel`, `KanjiAnswerChecker`, `KanjiPracticeSummary` | A round of typed meanings and readings (missed questions come back), judging what was typed, and what the practice page shows; answers go into history as `.kanji` |
 | `Romaji.typing(_:)`, `Romaji.finished(_:)` | The kana to show while romaji is typed (never write it back into the field, which loses letters), and the kana only when all of it converts; `toHiragana` is for searching |
 | `DailyPick`, `KanjiPick`, `KanjiFact`, `KanjiDataFile.entriesWithoutStrokes` | What a widget shows today (or each part of the day) and when it changes; the kanji widget's pool, a kanji with its example word first, and the kanji without their strokes, as a widget has little memory (spec: `docs/superpowers/specs/2026-12-28-kanji-widget-design.md`) |
@@ -167,6 +168,7 @@ Run `make` for the full list. Common ones:
 | Symbol | Use |
 |---|---|
 | `JapaneseText` | Any Japanese text that may need furigana. Use instead of `Text`; it styles like `Text` |
+| `TodayCard`, `TodayContent` | The day's plan at the top of the Verbs tab; `RootView` works out the content and runs its rounds |
 | `JapaneseText.flushLeading()` | A lone word with a reading wider than its kanji starts at the leading edge, for words in a list |
 | `KanjiUsesSection` | "In Kotobako": the words written with a kanji, on its page and stroke sheet |
 | `JapaneseText(_:emphasizing:)` | The same with a character range underlined (and bold where the font has a bold face), furigana on or off |

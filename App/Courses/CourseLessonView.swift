@@ -425,9 +425,15 @@ struct CourseLessonView: View {
         case let .particles(questions):
             ParticleQuizView(questions: questions, recorder: { quizHistory.record($0) }, onDone: { self.quiz = nil })
         case let .connections(questions):
-            ConnectionQuizView(questions: questions, recorder: { quizHistory.record($0) }, onDone: { self.quiz = nil })
+            ConnectionQuizView(questions: questions, recorder: {
+                quizHistory.record($0)
+                reviews.record($0)
+            }, onDone: { self.quiz = nil })
         case let .counters(questions):
-            CounterQuizView(questions: questions, recorder: { quizHistory.record($0) }, onDone: { self.quiz = nil })
+            CounterQuizView(questions: questions, recorder: {
+                quizHistory.record($0)
+                reviews.record($0)
+            }, onDone: { self.quiz = nil })
         }
     }
 

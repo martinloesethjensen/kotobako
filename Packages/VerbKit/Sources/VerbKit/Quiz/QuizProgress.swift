@@ -47,9 +47,11 @@ public struct WeakCounter: Equatable, Sendable {
 ///   form id ascending.
 ///
 /// Streak: a calendar day counts when it has at least one answered (correct or wrong)
-/// attempt. The current streak ends today, or yesterday when today has none yet.
+/// attempt. One missed day in any seven is a rest day: it doesn't count, and doesn't break the streak.
+/// The current streak ends today, or yesterday (or the day before, when yesterday was a rest day) when
+/// today has none yet.
 /// Attempts dated after `now` never extend the current streak (it is anchored on
-/// today/yesterday) but still count toward the best streak.
+/// today) but still count toward the best streak.
 public struct QuizProgress: Sendable {
     private static let window = 5
 
@@ -113,28 +115,8 @@ public struct QuizProgress: Sendable {
         var perDay: [Date: Int] = [:]
         for a in answered { perDay[calendar.startOfDay(for: a.date), default: 0] += 1 }
 
-        let sortedDays = perDay.keys.sorted()
-        var best = 0, run = 0
-        var previous: Date?
-        for day in sortedDays {
-            if let p = previous, Self.shifted(p, by: 1, calendar) == day {
-                run += 1
-            } else {
-                run = 1
-            }
-            best = max(best, run)
-            previous = day
-        }
-        bestStreak = best
-
         let today = calendar.startOfDay(for: now)
-        var cursor: Date? = perDay[today] != nil ? today : Self.shifted(today, by: -1, calendar)
-        var current = 0
-        while let day = cursor, perDay[day] != nil {
-            current += 1
-            cursor = Self.shifted(day, by: -1, calendar)
-        }
-        currentStreak = current
+        (currentStreak, bestStreak) = Self.streaks(days: perDay.keys.sorted(), today: today, calendar: calendar)
 
         last7Days = (0..<7).reversed().compactMap { back in
             Self.shifted(today, by: -back, calendar).map {
@@ -201,6 +183,37 @@ public struct QuizProgress: Sendable {
         if a.newest != b.newest { return a.newest > b.newest }
         if a.subject != b.subject { return a.subject < b.subject }
         return a.formID < b.formID
+    }
+
+    /// `days` is sorted and holds the starts of the days that count.
+    private static func streaks(days: [Date], today: Date, calendar: Calendar) -> (current: Int, best: Int) {
+        func canRest(on missed: Date, after rest: Date?) -> Bool {
+            guard let rest, let free = shifted(rest, by: 7, calendar) else { return true }
+            return free <= missed
+        }
+        var best = 0, run = 0
+        var previous: Date?, rest: Date?
+        // The run as it stood on the last day up to today.
+        var latest: (run: Int, day: Date, rest: Date?)?
+        for day in days {
+            let next = previous.flatMap { shifted($0, by: 1, calendar) }
+            if next == day {
+                run += 1
+            } else if let next, shifted(next, by: 1, calendar) == day, canRest(on: next, after: rest) {
+                run += 1
+                rest = next
+            } else {
+                run = 1
+                rest = nil
+            }
+            best = max(best, run)
+            previous = day
+            if day <= today { latest = (run, day, rest) }
+        }
+        guard let latest, let yesterday = shifted(today, by: -1, calendar) else { return (0, best) }
+        let isAlive = latest.day >= yesterday
+            || (shifted(latest.day, by: 1, calendar) == yesterday && canRest(on: yesterday, after: latest.rest))
+        return (isAlive ? latest.run : 0, best)
     }
 
     /// The start of the day `days` away from `day`. Re-anchored with `startOfDay` because

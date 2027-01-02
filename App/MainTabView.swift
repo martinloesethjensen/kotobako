@@ -114,8 +114,9 @@ struct MainTabView<VerbsTab: View>: View {
         case .practice(.kanji)?:
             kanjiPath = [.practice]
             tab = .search
-        // RootView starts the quiz on the forms that are due; only the tab is left to pick here.
-        case .practice(.verbs)?:
+        // RootView starts what is due; with nothing due, the Today card on the verb list says so.
+        case .today?, .practice?:
+            verbSelection = nil
             tab = .verbs
         case nil:
             break

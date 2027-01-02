@@ -92,6 +92,28 @@ public func buildCounterQuestions(
     return Array(pairs.compactMap { readItQuestion(for: $0.counter, number: $0.number) }.prefix(count))
 }
 
+/// The question of each card in the counters deck, in order. One the counters can't make any more (a
+/// counter that is gone or at a hidden level, a thing counted otherwise now) is left out.
+public func buildCounterQuestions(
+    reviewing cards: [ReviewCard], counters: [Counter], groups: [CounterGroup]
+) -> [CounterQuestion] {
+    let asked = cards.compactMap(\.id.counter)
+    guard !asked.isEmpty else { return [] }
+    let byID = Dictionary(counters.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    let choice = asked.contains { $0.kind == .counterChoice } ? whichCounterQuestions(counters: counters, groups: groups) : []
+    let ask = asked.contains { $0.kind == .counterAsk } ? askItQuestions(counters: counters, groups: groups) : []
+    return asked.compactMap { item in
+        switch item.kind {
+        case .counterReading:
+            guard let counter = byID[item.id], let number = CounterNumber(key: item.form) else { return nil }
+            return readItQuestion(for: counter, number: number)
+        case .counterChoice: return choice.first { $0.counterID == item.id && $0.formID == item.form }
+        case .counterAsk: return ask.first { $0.counterID == item.id && $0.formID == item.form }
+        default: return nil
+        }
+    }
+}
+
 /// Bigger numbers: Read it questions for the numbers above 10 that the counters have readings for, drawn
 /// without replacement and weighted: a number whose sound changed, or any number of an irregular counter,
 /// is four times as likely as a plain one. Same question kind as Read it, so history, weak spots and

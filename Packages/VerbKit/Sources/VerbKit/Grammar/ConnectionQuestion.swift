@@ -108,7 +108,9 @@ public struct ConnectionQuestion: Equatable, Sendable {
     }
 
     /// The form id quiz history records the answer under: one per pattern and slot.
-    public var attemptFormID: String { "connect:\(grammarID):\(slot.rawValue)" }
+    public var attemptFormID: String { Self.attemptFormID(grammarID: grammarID, slot: slot) }
+
+    static func attemptFormID(grammarID: String, slot: GrammarSlot) -> String { "connect:\(grammarID):\(slot.rawValue)" }
 }
 
 public extension GrammarPoint {
@@ -132,22 +134,7 @@ public func buildConnectionQuestions(
     guard count > 0 else { return [] }
     let sources = verbs.map(ConnectionSource.init) + words.map(ConnectionSource.init)
     let byClass = Dictionary(grouping: sources, by: \.wordClass)
-
-    var entries: [ConnectionEntry] = []
-    for point in points {
-        let rules = point.attachment.filter { $0.then != nil }
-        for rule in rules where byClass[rule.wordClass] != nil {
-            let candidates = Set(rules.filter { $0.wordClass == rule.wordClass && $0.then == rule.then }.flatMap(\.slots))
-            for slot in rule.slots {
-                let excluded = rule.wordClass == .verb
-                    ? Set(verbs.map(\.stableKey)).subtracting(rule.eligibleVerbs(slot, among: verbs).map(\.stableKey))
-                    : []
-                entries.append(ConnectionEntry(
-                    point: point, rule: rule, slot: slot, candidates: candidates, excludedVerbs: excluded
-                ))
-            }
-        }
-    }
+    let entries = connectionEntries(points: points, verbs: verbs, classes: Set(byClass.keys))
     guard !entries.isEmpty else { return [] }
 
     var questions: [ConnectionQuestion] = []
@@ -182,6 +169,50 @@ public func buildConnectionQuestions(
     return questions
 }
 
+/// The question of each card in the connections deck, in order. One whose lesson, word or form is gone or
+/// at a hidden level is left out.
+public func buildConnectionQuestions(
+    reviewing cards: [ReviewCard], points: [GrammarPoint], verbs: [Verb], words: [Word]
+) -> [ConnectionQuestion] {
+    let asked = cards.compactMap(\.id.connection)
+    guard !asked.isEmpty else { return [] }
+    let wanted = Set(asked.map(\.word))
+    let sources = (verbs.map(ConnectionSource.init) + words.map(ConnectionSource.init))
+        .filter { wanted.contains($0.slots.stableKey) }
+    let entries = connectionEntries(points: points, verbs: verbs, classes: Set(sources.map(\.wordClass)))
+    return asked.compactMap { item in
+        for entry in entries where entry.attemptFormID == item.form {
+            for source in sources where source.slots.stableKey == item.word && source.wordClass == entry.rule.wordClass
+                && !entry.excludedVerbs.contains(item.word) {
+                if let question = makeConnectionQuestion(entry, source) { return question }
+            }
+        }
+        return nil
+    }
+}
+
+/// Every (rule, slot) of `points` that can be asked about a word of `classes`.
+private func connectionEntries(
+    points: [GrammarPoint], verbs: [Verb], classes: Set<WordClass>
+) -> [ConnectionEntry] {
+    var entries: [ConnectionEntry] = []
+    for point in points {
+        let rules = point.attachment.filter { $0.then != nil }
+        for rule in rules where classes.contains(rule.wordClass) {
+            let candidates = Set(rules.filter { $0.wordClass == rule.wordClass && $0.then == rule.then }.flatMap(\.slots))
+            for slot in rule.slots {
+                let excluded = rule.wordClass == .verb
+                    ? Set(verbs.map(\.stableKey)).subtracting(rule.eligibleVerbs(slot, among: verbs).map(\.stableKey))
+                    : []
+                entries.append(ConnectionEntry(
+                    point: point, rule: rule, slot: slot, candidates: candidates, excludedVerbs: excluded
+                ))
+            }
+        }
+    }
+    return entries
+}
+
 private struct ConnectionEntry {
     let point: GrammarPoint
     let rule: AttachmentRule
@@ -190,6 +221,8 @@ private struct ConnectionEntry {
     let candidates: Set<GrammarSlot>
     /// `Verb.stableKey` of each verb that lacks the form this rule spells out in this slot.
     let excludedVerbs: Set<String>
+
+    var attemptFormID: String { ConnectionQuestion.attemptFormID(grammarID: point.id, slot: slot) }
 }
 
 /// A verb or a word, with what the prompt shows.

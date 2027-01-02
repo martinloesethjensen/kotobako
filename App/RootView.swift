@@ -10,6 +10,9 @@ struct RootView: View {
     @Environment(ReviewStore.self) private var reviews
     @Environment(WordsStore.self) private var wordsStore
     @Environment(CountersStore.self) private var countersStore
+    @Environment(KanjiStore.self) private var kanjiStore
+    @Environment(CourseStore.self) private var courseStore
+    @Environment(CourseCatalogueStore.self) private var courseCatalogue
     @Environment(DataSyncStatus.self) private var dataSyncStatus
     @Environment(FormCatalogueStore.self) private var formCatalogueStore
     @AppStorage("quizQuestionCount", store: .appGroup) private var quizQuestionCount = 10
@@ -56,6 +59,10 @@ struct RootView: View {
     @State private var pendingParticles: [ParticleQuestion]?
     @State private var verbPairQuestions: [VerbPairQuestion]?
     @State private var pendingVerbPairs: [VerbPairQuestion]?
+    /// Rounds the Today card starts; the other reviews use the quizzes above.
+    @State private var counterQuestions: [CounterQuestion]?
+    @State private var kanjiRound: KanjiPracticeRound?
+    @AppStorage(TodayProgress.defaultsKey, store: .appGroup) private var todayProgressRaw = ""
     @State private var incomingRoute: Route?
     /// A course link waiting for whatever it closed, then the sheet it opens.
     @State private var pendingCourse: CourseLink?
@@ -113,13 +120,13 @@ struct RootView: View {
             return
         }
         if !confirmed && (quiz != nil || connectionQuestions != nil || spotQuestions != nil || particleQuestions != nil
-            || verbPairQuestions != nil) {
+            || verbPairQuestions != nil || counterQuestions != nil) {
             linkLeavingQuiz = url
             return
         }
         // A quiz cover closing in this same update would swallow a sheet opened now.
         let quizWasShowing = quiz != nil || connectionQuestions != nil || spotQuestions != nil
-            || particleQuestions != nil || verbPairQuestions != nil
+            || particleQuestions != nil || verbPairQuestions != nil || counterQuestions != nil
         // Anything presented over the list would hide the page the link opens.
         examplesVerb = nil
         showingSettings = false
@@ -136,13 +143,14 @@ struct RootView: View {
         pendingParticles = nil
         verbPairQuestions = nil
         pendingVerbPairs = nil
+        counterQuestions = nil
         pendingCourse = nil
         courseLink = nil
         linkArrivals += 1
         let isReviewLink = route == .practice(.verbs)
         if isReviewLink || quizLink?.weakSpots == true {
-            // The Review reminder and the widget: the forms that are due or a Weak spots quiz, or the topic
-            // sheet when none are left.
+            // The widget and the Review reminder: the forms that are due or a Weak spots quiz, or the topic sheet
+            // when none are left.
             let verbs = verbStore.verbs.visible(in: LevelSettings.load())
             let selection: QuizSelection = isReviewLink ? .reviews : .weakSpots
             let questions = questions(for: selection, verbs: verbs)
@@ -163,6 +171,15 @@ struct RootView: View {
             }
         } else if case let .course(id) = route {
             pendingCourse = CourseLink(id: id)
+        } else if route == .today || route == .practice(.counters) || route == .practice(.connections) {
+            // The Review reminder: what is due, or the verb list with the Today card when nothing is.
+            let queue = reviewQueue
+            let deck = if case let .practice(deck) = route { deck } else { queue.decks.first }
+            if let deck, queue.count(deck) > 0 {
+                present(afterClosing: quizWasShowing || closingSheet) { startReviews(deck) }
+            } else {
+                incomingRoute = .today
+            }
         } else {
             incomingRoute = route
         }
@@ -204,7 +221,7 @@ struct RootView: View {
             open(url, confirmed: true, closingSheet: true)
         }
         // Keep the next days of reminders current: the picks depend on the verbs, the levels and
-        // the quiz history (weak spots, streak, whether today is practised), and when verb forms and kanji are due.
+        // the quiz history (weak spots, streak, whether today is practised), and when reviews are due.
         .task(id: ReminderRefresh(
             verbs: verbStore.verbs, enabled: reminderEnabled, minutes: reminderMinutes, hiddenLevels: hiddenLevelsRaw,
             study: StudyReminderSettings(
@@ -212,10 +229,10 @@ struct RootView: View {
                 streakEnabled: streakReminder, streakMinutes: streakMinutes,
                 kanjiEnabled: kanjiReminder, kanjiMinutes: kanjiMinutes
             ),
-            answers: quizHistory.attempts.count, formsDue: formsDue, kanjiDue: kanjiDue, phase: scenePhase == .active
+            answers: quizHistory.attempts.count, reviewsDue: reviewsDue, kanjiDue: kanjiDue, phase: scenePhase == .active
         )) {
             guard scenePhase == .active else { return }
-            await ReminderScheduler.refresh(verbs: verbStore.verbs, attempts: quizHistory.attempts, formsDue: formsDue, kanjiDue: kanjiDue)
+            await ReminderScheduler.refresh(verbs: verbStore.verbs, attempts: quizHistory.attempts, reviewsDue: reviewsDue, kanjiDue: kanjiDue)
         }
         // The kanji widget goes through the favourites and the kanji in practice.
         .onChange(of: favouriteKanji) { WidgetCenter.shared.reloadAllTimelines() }
@@ -249,7 +266,11 @@ struct RootView: View {
         }
         // Not over the first-run flow: the link waits for it to finish.
         .sheet(item: onboarding ? .constant(nil) : $courseLink) { link in
-            CourseLinkSheet(courseID: link.id)
+            if let lesson = link.lesson {
+                TodayLessonSheet(lesson: lesson)
+            } else {
+                CourseLinkSheet(courseID: link.id)
+            }
         }
         // Rebuilds only when the verb data's or the form catalogue's version changes (FormIndexCache).
         .onChange(of: verbStore.verbs, initial: true) { updateFormLookup() }
@@ -284,11 +305,14 @@ struct RootView: View {
     /// on the root instead, so the Grammar tab can open it too.
     @ViewBuilder
     private var verbsTab: some View {
+        let queue = reviewQueue
         NavigationSplitView {
             VerbListView(
                 selection: $selection,
                 showGuide: $showingGuide,
-                reviewsDue: verbReviews.due(at: .now).count,
+                reviewsDue: queue.verbs.count,
+                today: todayContent(queue),
+                onToday: open(today:),
                 onProgress: { showingProgress = true },
                 onRandomQuiz: { topicSheetVerbs = verbStore.verbs.visible(in: LevelSettings.load()) },
                 onSettings: { showingSettings = true }
@@ -416,6 +440,18 @@ struct RootView: View {
             }
         }
         #endif
+        .quizCover($counterQuestions) { questions in
+            CounterQuizView(
+                questions: questions,
+                recorder: {
+                    quizHistory.record($0)
+                    reviews.record($0)
+                },
+                onDone: { counterQuestions = nil }
+            )
+            .leaveQuizAlert(link: $linkLeavingQuiz) { open($0, confirmed: true) }
+        }
+        .kanjiPracticeCover($kanjiRound)
         // A saved quiz whose verbs or forms have since changed can't be resumed.
         .onChange(of: verbStore.verbs, initial: true) {
             quizSessions.discardIfStale(verbs: verbStore.verbs)
@@ -437,7 +473,10 @@ struct RootView: View {
     }
 
     private func connectionScreen(_ questions: [ConnectionQuestion]) -> some View {
-        ConnectionQuizView(questions: questions, recorder: { quizHistory.record($0) },
+        ConnectionQuizView(questions: questions, recorder: {
+            quizHistory.record($0)
+            reviews.record($0)
+        },
                            onDone: { connectionQuestions = nil })
             .leaveQuizAlert(link: $linkLeavingQuiz) { open($0, confirmed: true) }
     }
@@ -524,19 +563,79 @@ struct RootView: View {
         )
     }
 
-    /// The verb forms in review at the visible levels.
-    private var verbReviews: [VerbReview] {
-        VerbReview.reviews(
-            reviews.cards(in: .verbs), among: verbStore.verbs.visible(in: LevelSettings(rawValue: hiddenLevelsRaw))
+    /// What is due at the visible levels, over every deck.
+    private var reviewQueue: ReviewQueue {
+        let levels = LevelSettings(rawValue: hiddenLevelsRaw)
+        return ReviewQueue(
+            cards: { reviews.cards(in: $0) }, verbs: verbStore.verbs.visible(in: levels),
+            points: verbStore.grammarPoints.visible(in: levels), words: wordsStore.words.visible(in: levels),
+            counters: countersStore.counters.visible(in: levels), groups: countersStore.groups,
+            kanji: kanjiStore.searchIndex?.entries ?? [], now: .now
         )
+    }
+
+    /// Starts a round of what is due in a deck, the longest waiting first and no longer than a quiz.
+    private func startReviews(_ deck: ReviewDeck) {
+        let queue = reviewQueue
+        switch deck {
+        case .verbs:
+            let verbs = verbStore.verbs.visible(in: LevelSettings(rawValue: hiddenLevelsRaw))
+            let questions = questions(for: .reviews, verbs: verbs)
+            if !questions.isEmpty { quiz = QuizLaunch(questions: questions, topic: .reviews) }
+        case .counters:
+            if !queue.counters.isEmpty { counterQuestions = queue.counters.prefix(quizQuestionCount).shuffled() }
+        case .connections:
+            if !queue.connections.isEmpty { connectionQuestions = queue.connections.prefix(quizQuestionCount).shuffled() }
+        case .kanji:
+            if !queue.kanji.isEmpty { kanjiRound = KanjiPracticeRound(kind: .review, entries: queue.kanji) }
+        }
+    }
+
+    // MARK: Today
+
+    private func todayContent(_ queue: ReviewQueue) -> TodayContent {
+        let levels = LevelSettings(rawValue: hiddenLevelsRaw)
+        let progress = TodayProgress(rawValue: todayProgressRaw)
+        let course = courseStore.course.map {
+            $0.orderedLessons(in: .current(
+                verbStore: verbStore, wordsStore: wordsStore, countersStore: countersStore, catalogue: courseCatalogue
+            ))
+        } ?? []
+        let lesson = TodayLesson.pick(
+            course: course, points: verbStore.grammarPoints.visible(in: levels), progress: progress, now: .now
+        )
+        return TodayContent(
+            reviews: queue.decks.map { TodayContent.Reviews(deck: $0, count: queue.count($0)) },
+            nextDue: queue.nextDue, lesson: lesson,
+            lessonOpened: lesson != nil && lesson?.id == progress.openedID(on: .now),
+            verb: VerbPick.verbOfTheDay(verbs: verbStore.verbs.visible(in: levels), on: .now),
+            counter: DailyPick.element(of: countersStore.counters.visible(in: levels), on: .now)
+        )
+    }
+
+    private func open(today action: TodayAction) {
+        switch action {
+        case .reviews:
+            if let deck = reviewQueue.decks.first { startReviews(deck) }
+        case let .lesson(lesson):
+            var progress = TodayProgress(rawValue: todayProgressRaw)
+            progress.open(lesson)
+            todayProgressRaw = progress.rawValue
+            switch lesson {
+            case let .course(lesson): courseLink = CourseLink(id: "", lesson: lesson.id)
+            case let .grammar(point): incomingRoute = .grammar(point.id)
+            }
+        case let .verb(verb): incomingRoute = .verb(verb.id)
+        case let .counter(counter): incomingRoute = .counter(counter.id)
+        }
     }
 
     private func dueReviews(in verbs: [Verb]) -> [VerbReview] {
         VerbReview.reviews(reviews.cards(in: .verbs), among: verbs).due(at: .now)
     }
 
-    /// When each of those forms is due, for the Review reminder.
-    private var formsDue: [Date] { verbReviews.map(\.card.due) }
+    /// When each quiz review is due, for the Review reminder.
+    private var reviewsDue: [Date] { reviewQueue.quizDue }
 
     /// When each practised kanji is due, for its reminder.
     private var kanjiDue: [Date] { reviews.cards(in: .kanji).map(\.due) }
@@ -584,9 +683,10 @@ struct RootView: View {
     }
 }
 
-/// The course a `kotobako://course/<id>` link names.
+/// The course a `kotobako://course/<id>` link names, or the My course lesson the Today card opens.
 private struct CourseLink: Identifiable, Equatable {
     let id: String
+    var lesson: UUID?
 }
 
 /// A verb quiz to present: new, or resumed from a saved `QuizSession` with its progress.
@@ -605,7 +705,7 @@ private struct ReminderRefresh: Equatable {
     var hiddenLevels: String
     var study: StudyReminderSettings
     var answers: Int
-    var formsDue: [Date]
+    var reviewsDue: [Date]
     var kanjiDue: [Date]
     var phase: Bool
 }

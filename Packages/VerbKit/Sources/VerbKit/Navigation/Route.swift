@@ -15,8 +15,10 @@ public enum Route: Hashable, Sendable {
     case course(String)
     /// A kanji's page.
     case kanji(Character)
-    /// The practice page of a review deck; for verbs, a quiz on the forms that are due.
+    /// The practice page of a review deck; for a quiz deck, a quiz on what is due.
     case practice(ReviewDeck)
+    /// The Today card: starts what is due, or shows the card when nothing is.
+    case today
 }
 
 public enum RouteTarget: Equatable, Sendable {
@@ -29,6 +31,7 @@ public enum RouteTarget: Equatable, Sendable {
     /// The page says so when there is no data for the kanji.
     case kanji(Character)
     case practice(ReviewDeck)
+    case today
 }
 
 public extension Route {
@@ -69,6 +72,8 @@ public extension Route {
             return .kanji(character)
         case let .practice(deck):
             return .practice(deck)
+        case .today:
+            return .today
         }
     }
 }

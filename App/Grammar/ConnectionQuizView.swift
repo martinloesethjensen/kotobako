@@ -110,7 +110,8 @@ struct ConnectionQuizView: View {
             subtitle: missed.isEmpty ? "Every block in the right place." : "Worth another look:",
             hasMissed: !missed.isEmpty,
             onPractiseMissed: { model = ConnectionQuizModel(questions: missed, recorder: recorder) },
-            onDone: onDone
+            onDone: onDone,
+            schedulesMissed: true
         ) {
             ForEach(Array(missed.enumerated()), id: \.offset) { _, question in
                 QuizMissedCard {

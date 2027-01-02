@@ -5,7 +5,7 @@ public extension Route {
     static let urlScheme = "kotobako"
 
     /// `kotobako://verb/<id>`, `grammar/<id>`, `counter/<id>`, `counters/<id>` (a group),
-    /// `course/<id>`, `kanji/<character>` or `practice/<deck>` (a `ReviewDeck` raw value: `practice/kanji`, `practice/verbs`), with the id percent-encoded. A grammar route's pitfall anchor is in-app only and not
+    /// `course/<id>`, `kanji/<character>` or `practice/<deck>` (a `ReviewDeck` raw value: `practice/kanji`, `practice/verbs`) or `today`, with the id percent-encoded. A grammar route's pitfall anchor is in-app only and not
     /// part of the URL.
     var url: URL {
         var components = URLComponents()
@@ -32,6 +32,8 @@ public extension Route {
         case let .practice(deck):
             components.host = "practice"
             components.path = "/" + deck.rawValue
+        case .today:
+            components.host = "today"
         }
         return components.url!
     }
@@ -39,6 +41,10 @@ public extension Route {
     /// nil for anything that is not one of this app's links.
     init?(url: URL) {
         guard url.scheme?.lowercased() == Self.urlScheme, let host = url.host?.lowercased() else { return nil }
+        if host == "today" {
+            self = .today
+            return
+        }
         let path = url.path   // already percent-decoded
         guard path.hasPrefix("/"), path.count > 1 else { return nil }
         let id = String(path.dropFirst())

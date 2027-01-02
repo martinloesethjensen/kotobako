@@ -172,7 +172,8 @@ struct CounterQuizView: View {
             subtitle: missed.isEmpty ? "Every counter in its place." : "Worth another look:",
             hasMissed: !missed.isEmpty,
             onPractiseMissed: { model = CounterQuizModel(questions: missed, recorder: recorder) },
-            onDone: onDone
+            onDone: onDone,
+            schedulesMissed: true
         ) {
             ForEach(Array(missed.enumerated()), id: \.offset) { _, question in
                 QuizMissedCard {

@@ -29,7 +29,7 @@ answers to every verb quiz, whatever its topic and wherever it was started (`Rev
   It follows "Favourites only". A quiz takes the usual number of questions, the longest waiting first.
 - **Results**: says that the missed forms come back tomorrow.
 - **Progress**: how many forms are ready and in review.
-- **Review reminder**: on a day with due forms it counts those and opens them; otherwise weak spots, as before.
+- **Review reminder**: on a day with due reviews it counts those and opens them; otherwise weak spots, as before.
 - **Verb widget, medium**: "5 forms to review" under the forms, with its own link.
 
 `kotobako://practice/verbs` starts the reviews, or opens the quiz sheet when none are due. It is a
@@ -39,6 +39,6 @@ cross-platform link.
 
 They stay: weak spots are the forms missed lately, to drill at any time; reviews say when to come back.
 
-## Not yet
+## Later
 
-Counters, connections and the other quizzes in the same queue, and a Today card (#116).
+Counters and connections use the same rules, and a Today card starts all of them (`2027-01-02-today-design.md`).

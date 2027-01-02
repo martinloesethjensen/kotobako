@@ -11,6 +11,8 @@ struct VerbListView: View {
     @Binding var showGuide: Bool
     /// Verb forms ready to review, shown on the Quiz button.
     var reviewsDue = 0
+    var today: TodayContent?
+    var onToday: (TodayAction) -> Void = { _ in }
     var onProgress: () -> Void
     var onRandomQuiz: () -> Void
     var onSettings: () -> Void
@@ -28,6 +30,7 @@ struct VerbListView: View {
     @State private var scrolledAwayFromTop = false
     @State private var scrollToTop: (() -> Void)?
     @AppStorage(LevelSettings.defaultsKey, store: .appGroup) private var hiddenLevelsRaw = ""
+    @AppStorage(TodayCard.shownKey, store: .appGroup) private var showsToday = true
 
     private var settings: LevelSettings { LevelSettings(rawValue: hiddenLevelsRaw) }
     private var availableLevels: Set<JLPTLevel> {
@@ -91,6 +94,12 @@ struct VerbListView: View {
     var body: some View {
         ScrollViewReader { proxy in
             List(selection: $selection.keptWhileHidden(from: filtered)) {
+                if let today, showsToday, search.isEmpty, !hasFilters {
+                    Section {
+                        TodayCard(content: today, onAction: onToday)
+                    }
+                    .paperRow()
+                }
                 Section {
                     // The filters scroll with the list, so nothing is pinned over the rows.
                     TeFormFilter(type: $typeFilter, selection: $teFilter)
@@ -243,6 +252,7 @@ struct VerbListView: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu("More", systemImage: "ellipsis") {
                     Toggle("Favourites only", systemImage: "star", isOn: $favouritesOnly)
+                    Toggle("Show Today", systemImage: "sun.max", isOn: $showsToday)
                     if formLookup?.isReady == true {
                         Button("What form is this?", systemImage: "text.magnifyingglass") {
                             formLookupRequest = FormLookupRequest()

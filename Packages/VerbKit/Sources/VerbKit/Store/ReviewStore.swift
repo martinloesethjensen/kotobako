@@ -39,13 +39,12 @@ public final class ReviewStore {
         return keep(card.reviewed(passed: passed, at: now, calendar: calendar))
     }
 
-    /// Schedules a verb form from an answer in the verb quiz, whichever topic asked it. A form joins when it
+    /// Schedules what a verb, counter or connection question asked, whichever quiz asked it. It joins when it
     /// is missed (or timed out); one answered right without a card needs no review. A right answer counts
-    /// only when the card is due. A miss always counts, unless the form is back by tomorrow anyway, so missing
+    /// only when the card is due. A miss always counts, unless it is back by tomorrow anyway, so missing
     /// it again the same day takes nothing more away. Attempts of other kinds are ignored.
     public func record(_ attempt: QuizAttempt) {
-        guard attempt.kind.isVerbQuestion else { return }
-        let id = ReviewCard.ID.verbForm(verb: attempt.subject, form: attempt.formID)
+        guard let id = ReviewCard.ID(attempt) else { return }
         guard attempt.outcome.isMiss else {
             review(id, passed: true, now: attempt.date)
             return

@@ -196,6 +196,7 @@ struct KotobakoApp: App {
             .environment(verbStore)
             .environment(dataSyncStatus)
             .environment(quizHistory)
+            .environment(reviews)
             .environment(wordBank)
             .environment(wordBankTransfer)
             .environment(courseStore)

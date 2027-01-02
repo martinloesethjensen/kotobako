@@ -5,7 +5,7 @@ public extension Route {
     static let urlScheme = "kotobako"
 
     /// `kotobako://verb/<id>`, `grammar/<id>`, `counter/<id>`, `counters/<id>` (a group),
-    /// `course/<id>`, `kanji/<character>` or `practice/<deck>` (a `ReviewDeck` raw value: `practice/kanji`), with the id percent-encoded. A grammar route's pitfall anchor is in-app only and not
+    /// `course/<id>`, `kanji/<character>` or `practice/<deck>` (a `ReviewDeck` raw value: `practice/kanji`, `practice/verbs`), with the id percent-encoded. A grammar route's pitfall anchor is in-app only and not
     /// part of the URL.
     var url: URL {
         var components = URLComponents()

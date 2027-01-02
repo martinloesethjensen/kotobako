@@ -7,6 +7,7 @@ import VerbKit
 struct QuizProgressView: View {
     @Environment(\.palette) private var palette
     @Environment(QuizHistoryStore.self) private var quizHistory
+    @Environment(ReviewStore.self) private var reviews
     @Environment(VerbStore.self) private var verbStore
     @Environment(CountersStore.self) private var countersStore
     @Environment(\.dismiss) private var dismiss
@@ -39,6 +40,10 @@ struct QuizProgressView: View {
         #endif
     }
 
+    private var verbReviews: [VerbReview] {
+        VerbReview.reviews(reviews.cards(in: .verbs), among: verbStore.verbs.visible(in: LevelSettings.load()))
+    }
+
     private func content(_ progress: QuizProgress) -> some View {
         Form {
             if let confusion = progress.confusion {
@@ -57,6 +62,17 @@ struct QuizProgressView: View {
                 LabeledContent("Accuracy", value: progress.accuracy.map { "\(Int(($0 * 100).rounded()))%" } ?? "—")
             }
             .paperRow()
+            if !verbReviews.isEmpty {
+                Section {
+                    LabeledContent("Ready now", value: "\(verbReviews.due(at: .now).count)")
+                    LabeledContent("In review", value: "\(verbReviews.count)")
+                } header: {
+                    Text("Verb form reviews")
+                } footer: {
+                    Text("Forms you missed. Start them from Quiz › Reviews due.")
+                }
+                .paperRow()
+            }
             Section("Last 7 days") {
                 Chart(progress.last7Days, id: \.day) { item in
                     BarMark(

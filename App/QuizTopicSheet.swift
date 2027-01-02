@@ -5,6 +5,8 @@ import VerbKit
 enum QuizSelection {
     case topics(Set<QuizTopic>)
     case weakSpots
+    /// Verb forms missed before whose next review is due.
+    case reviews
     /// Grammar connections, built from the sheet's verbs and every word.
     case connections
     /// Common mistakes with a wrong form: pick the wrong one.
@@ -21,13 +23,14 @@ extension QuizSessionTopic {
     init(_ selection: QuizSelection) {
         switch selection {
         case .topics(let topics): self.init(topics: topics)
+        case .reviews: self = .reviews
         case .weakSpots, .connections, .spotMistake, .particles, .verbPairs: self = .weakSpots
         }
     }
 }
 
 /// Asks what to practise before a quiz starts. Rows are the topics the verbs in
-/// play have forms in, plus Everything and, first, Weak spots.
+/// play have forms in, plus Everything and, first, Reviews due and Weak spots.
 struct QuizTopicSheet: View {
     @Environment(\.palette) private var palette
     let verbs: [Verb]
@@ -40,6 +43,8 @@ struct QuizTopicSheet: View {
     let verbPairQuestions: Int
     /// Weak pairs among the given verbs, so the count follows "Favourites only".
     let weakSpotCount: ([Verb]) -> Int
+    /// Verb forms due for review among the given verbs.
+    let dueCount: ([Verb]) -> Int
     /// A saved quiz that can be picked up again, offered above the topics (issue #38).
     var resumable: QuizSession? = nil
     var onResume: () -> Void = {}
@@ -47,6 +52,7 @@ struct QuizTopicSheet: View {
     var onCancel: () -> Void
 
     private enum Choice: Hashable {
+        case reviews
         case weakSpots
         case connections
         case spotMistake
@@ -68,6 +74,13 @@ struct QuizTopicSheet: View {
 
     private var choices: [QuizTopicChoice] { QuizTopic.choices(for: quizVerbs) }
 
+    private var reviewsDue: Int { dueCount(quizVerbs) }
+
+    private var reviewsDetail: String {
+        if reviewsDue > 0 { return Self.formsText(reviewsDue) }
+        return favouritesOnly && dueCount(verbs) > 0 ? "None in favourites" : "None now"
+    }
+
     private var weakSpots: Int { weakSpotCount(quizVerbs) }
 
     private var weakSpotsDetail: String {
@@ -78,6 +91,7 @@ struct QuizTopicSheet: View {
     /// False when narrowing the verbs has left nothing behind `value`.
     private func isAvailable(_ value: Choice) -> Bool {
         switch value {
+        case .reviews: return reviewsDue > 0
         case .weakSpots: return weakSpots > 0
         case .connections: return connectionPatterns > 0
         case .spotMistake: return spotMistakeQuestions > 0
@@ -90,6 +104,7 @@ struct QuizTopicSheet: View {
 
     private var selection: QuizSelection {
         switch choice {
+        case .reviews: return .reviews
         case .weakSpots: return .weakSpots
         case .connections: return .connections
         case .spotMistake: return .spotMistake
@@ -125,7 +140,8 @@ struct QuizTopicSheet: View {
                     }
                     .paperRow()
                 }
-                Section("Practise") {
+                Section {
+                    row(title: "Reviews due", detail: reviewsDetail, choice: .reviews, enabled: reviewsDue > 0)
                     row(
                         title: "Weak spots",
                         detail: weakSpotsDetail,
@@ -136,6 +152,10 @@ struct QuizTopicSheet: View {
                         row(title: item.topic.title, detail: Self.formsText(item.count), choice: .topic(item.topic))
                     }
                     row(title: "Everything", detail: Self.formsText(choices.reduce(0) { $0 + $1.count }), choice: .everything)
+                } header: {
+                    Text("Practise")
+                } footer: {
+                    Text("Reviews due: forms you missed come back the next day, then after 3 days, a week and longer while you get them right.")
                 }
                 .paperRow()
                 Section {
@@ -188,6 +208,10 @@ struct QuizTopicSheet: View {
                     }
                     .paperRow()
                 }
+            }
+            // Reviews first, unless the quiz is about one verb.
+            .onAppear {
+                if verbs.count > 1 && reviewsDue > 0 { choice = .reviews }
             }
             .onChange(of: favouritesOnly) {
                 if !isAvailable(choice) { choice = .everything }

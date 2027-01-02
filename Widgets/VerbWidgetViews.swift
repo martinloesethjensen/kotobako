@@ -41,7 +41,10 @@ struct VerbWidgetView: View {
             HStack(alignment: .top, spacing: 14) {
                 // A fixed headword column leaves the forms room to breathe.
                 small(verb).frame(width: 116)
-                formsGrid(verb)
+                VStack(alignment: .leading, spacing: 6) {
+                    formsGrid(verb)
+                    if entry.reviewsDue > 0 { reviewsLink }
+                }
             }
         } else if isRectangular {
             VStack(alignment: .leading, spacing: 1) {
@@ -76,6 +79,16 @@ struct VerbWidgetView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// "5 forms to review", its own link beside the verb's.
+    private var reviewsLink: some View {
+        Link(destination: Route.practice(.verbs).url) {
+            Label(entry.reviewsDue == 1 ? "1 form to review" : "\(entry.reviewsDue) forms to review", systemImage: "arrow.counterclockwise")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(palette.ink)
+                .lineLimit(1)
+        }
     }
 
     private func typeLine(_ verb: Verb) -> String {

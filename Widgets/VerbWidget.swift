@@ -18,6 +18,8 @@ struct VerbEntry: TimelineEntry {
     /// nil while the app has not downloaded any verbs yet.
     let verb: Verb?
     var caption = "Verb of the day"
+    /// Verb forms ready to review at `date`, for the medium widget.
+    var reviewsDue = 0
 }
 
 struct VerbProvider: AppIntentTimelineProvider {
@@ -26,24 +28,25 @@ struct VerbProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: VerbWidgetIntent, in context: Context) async -> VerbEntry {
-        VerbEntry(date: .now, verb: await choose(for: configuration, at: .now), caption: caption(for: configuration))
+        VerbEntry(date: .now, verb: await choose(for: configuration, at: .now), caption: caption(for: configuration), reviewsDue: await reviewsDue(at: .now))
     }
 
     func timeline(for configuration: VerbWidgetIntent, in context: Context) async -> Timeline<VerbEntry> {
         let now = Date()
-        let entry = VerbEntry(date: now, verb: await choose(for: configuration, at: now), caption: caption(for: configuration))
+        let entry = VerbEntry(date: now, verb: await choose(for: configuration, at: now), caption: caption(for: configuration), reviewsDue: await reviewsDue(at: now))
         let calendar = Calendar.current
         switch configuration.mode {
         case .verbOfTheDay:
             let midnight = calendar.nextDate(after: now, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime) ?? now.addingTimeInterval(3600)
             let nextMidnight = calendar.nextDate(after: midnight, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime) ?? midnight.addingTimeInterval(24 * 3600)
             // The second entry lands exactly at midnight with the next day's verb.
-            let tomorrow = VerbEntry(date: midnight, verb: await choose(for: configuration, at: midnight))
+            let tomorrow = VerbEntry(date: midnight, verb: await choose(for: configuration, at: midnight), reviewsDue: await reviewsDue(at: midnight))
             return Timeline(entries: [entry, tomorrow], policy: .after(nextMidnight))
         case .random:
             return Timeline(entries: [entry], policy: .after(now.addingTimeInterval(3 * 3600)))
         case .pick:
-            return Timeline(entries: [entry], policy: .never)
+            // The verb stays; more forms can be due from the next midnight.
+            return Timeline(entries: [entry], policy: .after(calendar.startOfDay(for: now.addingTimeInterval(24 * 3600))))
         }
     }
 
@@ -54,6 +57,16 @@ struct VerbProvider: AppIntentTimelineProvider {
         // Nothing picked yet shows the verb of the day.
         case .pick: configuration.verb == nil ? "Verb of the day" : "Verb"
         }
+    }
+
+    /// How many verb forms at the visible levels are due by `date`.
+    @MainActor
+    private func reviewsDue(at date: Date) -> Int {
+        guard let container = try? VerbModelContainer.make() else { return 0 }
+        let cards = (try? SwiftDataReviewCardPersisting(modelContext: ModelContext(container)).loadAll()) ?? []
+        let due = cards.filter { $0.id.deck == .verbs && $0.isDue(at: date) }
+        guard !due.isEmpty else { return 0 }
+        return VerbReview.reviews(due, among: VerbLoader.verbs().visible(in: LevelSettings.load())).count
     }
 
     /// Verbs with at least one weak pair, in their original order; the full pool when off or nothing is weak.

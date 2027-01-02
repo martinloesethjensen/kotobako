@@ -127,6 +127,7 @@ Run `make` for the full list. Common ones:
 | `FavouriteVerbs`, `FavouriteKanji` | Persisted favourite verb ids and kanji |
 | `ReviewStore`, `ReviewCard`, `ReviewSchedule`, `ReviewDeck` | Reviews at growing intervals, for any deck (only `.kanji` so far): learning adds a card due the next day, a pass moves it a step up, a miss two back and due tomorrow. Deck raw values are stored (spec: `docs/superpowers/specs/2026-12-24-kanji-practice-design.md`) |
 | `KanjiPracticeModel`, `KanjiAnswerChecker`, `KanjiPracticeSummary` | A round of typed meanings and readings (missed questions come back), judging what was typed, and what the practice page shows; answers go into history as `.kanji` |
+| `KanjiReading.preview(_:)`, `KanjiReading.appVerbsFirst(_:verbs:)` | A short list of a kanji's readings, and the readings an app verb uses put first |
 | `Romaji.typing(_:)`, `Romaji.finished(_:)` | The kana to show while romaji is typed (never write it back into the field, which loses letters), and the kana only when all of it converts; `toHiragana` is for searching |
 | `DailyPick`, `KanjiPick`, `KanjiFact`, `KanjiDataFile.entriesWithoutStrokes` | What a widget shows today (or each part of the day) and when it changes; the kanji widget's pool, a kanji with its example word first, and the kanji without their strokes, as a widget has little memory (spec: `docs/superpowers/specs/2026-12-28-kanji-widget-design.md`) |
 | `KanjiListFilter`, `KanjiUses` | The kanji list's filters and grade sections; the verbs, counters and counted words written with a kanji |

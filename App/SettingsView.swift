@@ -188,7 +188,12 @@ struct SettingsView: View {
             } footer: {
                 Text(reminderDenied
                      ? "Notifications are turned off for this app. Allow them in \(settingsApp) > Notifications."
-                     : "Verb of the day: the verb the widget shows. Review: only when you have weak spots. Streak keeper: only on days you haven't practised yet. Kanji reviews: only on days when kanji you practise are due.")
+                     : """
+                     Verb of the day: the verb the widget shows.
+                     Review: only when you have weak spots.
+                     Streak keeper: only on days you haven't practised yet.
+                     Kanji reviews: only on days when kanji you practise are due.
+                     """)
             }
             .paperRow()
             // Notifications turned off in iOS Settings after a switch was turned on.

@@ -37,8 +37,12 @@ public final class KanjiPracticeModel {
 
     public let entries: [KanjiEntry]
     public let questionCount: Int
-    /// Questions answered right the first time.
-    public private(set) var score = 0
+    /// Questions answered right the first time, with the one on screen as soon as it is answered.
+    public var score: Int {
+        guard let question, answer?.isRight == true, !asked.contains(question) else { return rightCount }
+        return rightCount + 1
+    }
+    private var rightCount = 0
     /// Questions finished: answered right, at whichever try.
     public private(set) var doneCount = 0
     public private(set) var answer: Answer?
@@ -155,7 +159,7 @@ public final class KanjiPracticeModel {
         guard let answer, !isCommitted, let question else { return }
         isCommitted = true
         if asked.insert(question).inserted {
-            if answer.isRight { score += 1 }
+            if answer.isRight { rightCount += 1 }
             recorder(QuizAttempt(
                 subject: String(question.character), formID: question.ask.rawValue, kind: .kanji,
                 outcome: answer.isRight ? .correct : .wrong, date: now()

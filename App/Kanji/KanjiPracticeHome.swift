@@ -110,6 +110,9 @@ struct KanjiPracticeHome: View {
                          ? "Star the kanji you want to learn, and they wait here."
                          : "You practise all your favourites. Star more kanji to learn new ones.")
                         .foregroundStyle(palette.muted)
+                    Text("To star one, open it and tap the star, or press and hold it in the list.")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.muted)
                     Button("Pick kanji", action: onChoose).buttonStyle(.paperSecondaryInline)
                 }
                 .paperCard(cornerRadius: 14)

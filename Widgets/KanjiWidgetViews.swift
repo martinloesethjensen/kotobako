@@ -86,8 +86,9 @@ struct KanjiWidgetView: View {
 
     private func details(_ fact: KanjiFact) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if !fact.kun.isEmpty { row("Kun", fact.kun) }
-            if !fact.entry.on.isEmpty { row("On", fact.entry.on) }
+            // Without an example word the readings take its room, over two lines each.
+            if !fact.kun.isEmpty { row("Kun", fact.kun, lines: fact.word == nil ? 2 : 1) }
+            if !fact.entry.on.isEmpty { row("On", fact.entry.on, lines: fact.word == nil ? 2 : 1) }
             Spacer(minLength: 0)
             if let word = fact.word {
                 VStack(alignment: .leading, spacing: 1) {
@@ -103,10 +104,17 @@ struct KanjiWidgetView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func row(_ title: String, _ values: [String]) -> some View {
+    private func row(_ title: String, _ values: [String], lines: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title).font(.caption2).foregroundStyle(palette.muted)
-            readings(values, lines: 1).font(.callout).foregroundStyle(palette.ink)
+            if lines == 1 {
+                readings(values, lines: 1).font(.callout).foregroundStyle(palette.ink)
+            } else {
+                // `ViewThatFits` picks by one line's width, so wrapped readings are drawn whole.
+                Text("\(KanjiReading.joined(values))")
+                    .lineLimit(lines).font(.callout).foregroundStyle(palette.ink)
+                    .accessibilityLabel(KanjiReading.spoken(values))
+            }
         }
         .accessibilityElement(children: .combine)
     }

@@ -29,6 +29,21 @@ final class KanjiPickTests: XCTestCase {
         XCTAssertEqual(none.kun, ["しょく.する"])
     }
 
+    func testAWordFromTheWordListWhenNoVerbOrCounterHasTheKanji() throws {
+        let data = try Data(contentsOf: FormsJSON.repoRoot.appendingPathComponent("data/words.json"))
+        let words = try JSONDecoder().decode(WordsDataFile.self, from: data).words
+        let fact = KanjiFact(entry: entry("上", kun: ["うえ"]), verbs: [], counters: [], words: words)
+        XCTAssertEqual(fact.word?.text, "上手")
+        XCTAssertEqual(fact.word?.meaning, "skilful")
+        XCTAssertNil(KanjiFact(entry: entry("嘱"), verbs: [], counters: [], words: words).word)
+    }
+
+    func testAWordsReadingStopsWhereTheKanaBegin() {
+        XCTAssertEqual(KanjiFact.units(written: "大きい", kana: "おおきい"),
+                       [TextUnit(text: "大", reading: "おお"), TextUnit(text: "きい")])
+        XCTAssertEqual(KanjiFact.units(written: "上手", kana: "じょうず"), [TextUnit(text: "上手", reading: "じょうず")])
+    }
+
     func testDataWithoutStrokesHasEveryKanji() throws {
         let data = try Data(contentsOf: FormsJSON.repoRoot.appendingPathComponent("data/kanji.json"))
         let full = KanjiSearchIndex(entries: try KanjiDataFile.decode(data).entries.values).entries

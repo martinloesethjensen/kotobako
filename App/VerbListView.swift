@@ -231,10 +231,10 @@ struct VerbListView: View {
                             Text("\(reviewsDue)")
                                 .font(.caption.weight(.bold))
                                 .monospacedDigit()
-                                .foregroundStyle(palette.paper)
+                                .foregroundStyle(palette.onButton)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(palette.ink, in: Capsule())
+                                .background(palette.button, in: Capsule())
                         }
                     }
                 }

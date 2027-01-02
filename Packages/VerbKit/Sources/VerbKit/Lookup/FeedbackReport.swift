@@ -56,9 +56,12 @@ public struct FeedbackReport: Codable, Equatable, Sendable {
     /// True when there is something to send: a non-blank message, and an email that looks
     /// like one if any was typed.
     public var isSendable: Bool {
-        let normalized = normalized()
-        let typedEmail = !(email ?? "").trimmed.isEmpty
-        return !normalized.message.isEmpty && (!typedEmail || normalized.email != nil)
+        !normalized().message.isEmpty && hasUsableEmail
+    }
+
+    /// False when an email was typed that doesn't look like one.
+    public var hasUsableEmail: Bool {
+        (email ?? "").trimmed.isEmpty || normalized().email != nil
     }
 
     /// The report as it is sent: text trimmed, the message cut to `maxMessageLength`, and a

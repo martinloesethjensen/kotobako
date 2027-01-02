@@ -1,0 +1,40 @@
+# The app's feedback endpoint: POST https://feedback.kotobako.app/v1/reports. Public, unlike the review
+# site's Worker, so it has its own database and holds nothing but reports. Setup: README.md.
+name = "kotobako-feedback"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-12-22"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "feedback.kotobako.app", custom_domain = true }]
+
+[build]
+command = "./build.sh"
+
+[vars]
+GITHUB_API = "https://api.github.com"
+GITHUB_REPO = "martinloesethjensen/kotobako"
+
+[triggers]
+# Files reports GitHub didn't take the first time, and deletes old ones.
+crons = ["*/30 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kotobako-feedback"
+# From `npx wrangler d1 create kotobako-feedback` (README.md, step 1). Not a secret.
+database_id = "REPLACE_WITH_DATABASE_ID"
+migrations_dir = "migrations"
+
+# Per sender address, per Cloudflare location. The daily cap in src/app.rs is the limit for everyone.
+[[ratelimits]]
+name = "SENDER_LIMIT"
+namespace_id = "2701"
+simple = { limit = 5, period = 60 }
+
+[observability]
+enabled = true
+
+# Off, because these record each request's address and headers.
+[observability.logs]
+enabled = true
+invocation_logs = false

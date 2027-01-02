@@ -69,6 +69,7 @@ public final class ReviewStore {
         try? persisting.delete(id)
     }
 
+    @discardableResult
     private func keep(_ card: ReviewCard) -> ReviewCard {
         byID[card.id] = card
         try? persisting.save(card)

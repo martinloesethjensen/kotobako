@@ -23,7 +23,8 @@ answers to every verb quiz, whatever its topic and wherever it was started (`Rev
 
 ## Where
 
-- **Quiz button** on the Verbs tab: a badge with how many forms are due.
+- **Quiz button** on the Verbs tab: how many forms are due, in a pill beside the word. The system badge is
+  not used: at large text sizes it covers "Quiz".
 - **Quiz sheet**: "Reviews due", first, and picked when something is due (not in the quiz of one verb).
   It follows "Favourites only". A quiz takes the usual number of questions, the longest waiting first.
 - **Results**: says that the missed forms come back tomorrow.

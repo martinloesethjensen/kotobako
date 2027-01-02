@@ -4,6 +4,7 @@ import VerbKit
 private let githubSuggestVerbURL = IssueReportURL.suggestVerb()
 
 struct VerbListView: View {
+    @Environment(\.palette) private var palette
     @Environment(VerbStore.self) private var verbStore
     @Environment(FormLookupStore.self) private var formLookup: FormLookupStore?
     @Binding var selection: Verb?
@@ -225,11 +226,20 @@ struct VerbListView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "gamecontroller").accessibilityHidden(true)
                         Text("Quiz")
+                        // Drawn here: the system's `.badge` grows with the text size and covers the word.
+                        if reviewsDue > 0 {
+                            Text("\(reviewsDue)")
+                                .font(.caption.weight(.bold))
+                                .monospacedDigit()
+                                .foregroundStyle(palette.paper)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(palette.ink, in: Capsule())
+                        }
                     }
                 }
                 .accessibilityLabel(reviewsDue == 0 ? "Quiz" : "Quiz, \(reviewsDue) \(reviewsDue == 1 ? "review" : "reviews") due")
             }
-            .badge(reviewsDue)
             ToolbarItem(placement: .primaryAction) {
                 Menu("More", systemImage: "ellipsis") {
                     Toggle("Favourites only", systemImage: "star", isOn: $favouritesOnly)

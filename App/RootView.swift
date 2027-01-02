@@ -139,15 +139,18 @@ struct RootView: View {
         pendingCourse = nil
         courseLink = nil
         linkArrivals += 1
-        if let quizLink, quizLink.weakSpots {
-            // The Review reminder: a Weak spots quiz, or the topic sheet when none are left.
+        let isReviewLink = route == .practice(.verbs)
+        if isReviewLink || quizLink?.weakSpots == true {
+            // The Review reminder and the widget: the forms that are due or a Weak spots quiz, or the topic
+            // sheet when none are left.
             let verbs = verbStore.verbs.visible(in: LevelSettings.load())
-            let questions = questions(for: .weakSpots, verbs: verbs)
+            let selection: QuizSelection = isReviewLink ? .reviews : .weakSpots
+            let questions = questions(for: selection, verbs: verbs)
             if questions.isEmpty {
                 // Open the topic sheet once the quiz cover has finished closing.
                 present(afterClosing: quizWasShowing || closingSheet) { topicSheetVerbs = verbs }
             } else {
-                present(afterClosing: closingSheet) { quiz = QuizLaunch(questions: questions, topic: .weakSpots) }
+                present(afterClosing: closingSheet) { quiz = QuizLaunch(questions: questions, topic: QuizSessionTopic(selection)) }
             }
         } else if let quizLink {
             let verbs = verbStore.verbs.visible(in: LevelSettings.load())
@@ -201,7 +204,7 @@ struct RootView: View {
             open(url, confirmed: true, closingSheet: true)
         }
         // Keep the next days of reminders current: the picks depend on the verbs, the levels and
-        // the quiz history (weak spots, streak, whether today is practised), and when kanji are due.
+        // the quiz history (weak spots, streak, whether today is practised), and when verb forms and kanji are due.
         .task(id: ReminderRefresh(
             verbs: verbStore.verbs, enabled: reminderEnabled, minutes: reminderMinutes, hiddenLevels: hiddenLevelsRaw,
             study: StudyReminderSettings(
@@ -209,10 +212,10 @@ struct RootView: View {
                 streakEnabled: streakReminder, streakMinutes: streakMinutes,
                 kanjiEnabled: kanjiReminder, kanjiMinutes: kanjiMinutes
             ),
-            answers: quizHistory.attempts.count, kanjiDue: kanjiDue, phase: scenePhase == .active
+            answers: quizHistory.attempts.count, formsDue: formsDue, kanjiDue: kanjiDue, phase: scenePhase == .active
         )) {
             guard scenePhase == .active else { return }
-            await ReminderScheduler.refresh(verbs: verbStore.verbs, attempts: quizHistory.attempts, kanjiDue: kanjiDue)
+            await ReminderScheduler.refresh(verbs: verbStore.verbs, attempts: quizHistory.attempts, formsDue: formsDue, kanjiDue: kanjiDue)
         }
         // The kanji widget goes through the favourites and the kanji in practice.
         .onChange(of: favouriteKanji) { WidgetCenter.shared.reloadAllTimelines() }
@@ -285,6 +288,7 @@ struct RootView: View {
             VerbListView(
                 selection: $selection,
                 showGuide: $showingGuide,
+                reviewsDue: verbReviews.due(at: .now).count,
                 onProgress: { showingProgress = true },
                 onRandomQuiz: { topicSheetVerbs = verbStore.verbs.visible(in: LevelSettings.load()) },
                 onSettings: { showingSettings = true }
@@ -334,6 +338,7 @@ struct RootView: View {
                     particleQuestions: particleQuiz(count: .max).count,
                     verbPairQuestions: verbPairQuiz(count: .max).count,
                     weakSpotCount: { weakPairs(in: $0).count },
+                    dueCount: { dueReviews(in: $0).count },
                     resumable: quizSessions.resumable(verbs: verbStore.verbs) == nil ? nil : quizSessions.session,
                     onResume: resumeQuiz,
                     onStart: { verbs, selection in
@@ -420,7 +425,11 @@ struct RootView: View {
     private func quizScreen(_ launch: QuizLaunch) -> some View {
         QuizView(
             questions: launch.questions, progress: launch.progress, topic: launch.topic,
-            recorder: { quizHistory.record($0) }, onDone: { quiz = nil }
+            recorder: {
+                quizHistory.record($0)
+                reviews.record($0)
+            },
+            onDone: { quiz = nil }
         )
         // A quiz link during a quiz replaces it: a new identity gives the new quiz fresh state.
         .id(launch.id)
@@ -498,6 +507,10 @@ struct RootView: View {
         case .weakSpots:
             // Takes the first N buildable pairs in rank order, then shuffles the quiz.
             return buildQuestions(pairs: weakPairs(in: verbs), among: verbs, count: quizQuestionCount, kinds: QuizQuestionKind.verbKinds).shuffled()
+        case .reviews:
+            // The longest waiting first, then shuffled.
+            let pairs = dueReviews(in: verbs).map { (verb: $0.verb, form: $0.form) }
+            return buildQuestions(pairs: pairs, among: verbs, count: quizQuestionCount, kinds: QuizQuestionKind.verbKinds).shuffled()
         case .connections, .spotMistake, .particles, .verbPairs:
             return []  // started from onStart instead
         }
@@ -510,6 +523,20 @@ struct RootView: View {
             catalogue: catalogue, catalogueVersion: catalogue.version
         )
     }
+
+    /// The verb forms in review at the visible levels.
+    private var verbReviews: [VerbReview] {
+        VerbReview.reviews(
+            reviews.cards(in: .verbs), among: verbStore.verbs.visible(in: LevelSettings(rawValue: hiddenLevelsRaw))
+        )
+    }
+
+    private func dueReviews(in verbs: [Verb]) -> [VerbReview] {
+        VerbReview.reviews(reviews.cards(in: .verbs), among: verbs).due(at: .now)
+    }
+
+    /// When each of those forms is due, for the Review reminder.
+    private var formsDue: [Date] { verbReviews.map(\.card.due) }
 
     /// When each practised kanji is due, for its reminder.
     private var kanjiDue: [Date] { reviews.cards(in: .kanji).map(\.due) }
@@ -578,6 +605,7 @@ private struct ReminderRefresh: Equatable {
     var hiddenLevels: String
     var study: StudyReminderSettings
     var answers: Int
+    var formsDue: [Date]
     var kanjiDue: [Date]
     var phase: Bool
 }

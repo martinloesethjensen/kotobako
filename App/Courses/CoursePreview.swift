@@ -251,6 +251,7 @@ enum CoursePreview {
                     syncService: FormsSyncService(fetcher: fetcher, syncState: syncState),
                     persisting: SwiftDataFormCataloguePersisting(modelContext: context)))
                 .environment(QuizHistoryStore(persisting: SwiftDataQuizHistoryPersisting(modelContext: context)))
+                .environment(ReviewStore(persisting: SwiftDataReviewCardPersisting(modelContext: context)))
                 .environment(QuizSessionStore(defaults: defaults))
                 .task { await store.start() }
                 .task {

@@ -28,7 +28,9 @@ public struct StudyReminderSettings: Equatable, Sendable {
 
 /// What a study reminder says, without its wording (that lives in App).
 public enum StudyReminderKind: Equatable, Sendable {
-    /// "8 forms to review": the weak (verb, form) pairs at the visible levels.
+    /// "8 forms to review": the verb forms due by that day.
+    case formsDue(count: Int)
+    /// "8 forms to review", on a day no form is due: the weak (verb, form) pairs at the visible levels.
     case review(count: Int)
     /// "Keep your 5-day streak".
     case streak(days: Int)
@@ -41,7 +43,7 @@ public struct StudyReminderItem: Equatable, Sendable {
     /// Year, month, day, hour and minute of the delivery, in the calendar's time zone.
     public let fireDate: DateComponents
     public let identifier: String
-    /// What a tap opens: a Weak spots quiz for a review, a quiz on everything for a streak,
+    /// What a tap opens: the due forms or a Weak spots quiz for a review, a quiz on everything for a streak,
     /// the practice page for kanji.
     public let url: URL
 }
@@ -51,7 +53,8 @@ public struct StudyReminderItem: Equatable, Sendable {
 /// UserNotifications; the app calls it whenever it is active, a quiz answer is recorded or a
 /// setting changes, and replaces what is pending.
 ///
-/// - Review: each of the next `days` days while `weakCount > 0`, skipping a day already practised
+/// - Review: each of the next `days` days on which a verb form is due (with that day's count), or while
+///   `weakCount > 0`, skipping a day already practised
 ///   and the day of the streak keeper, so at most two of our notifications arrive on one day.
 /// - Streak keeper: one at most. Today when today has no answer yet and the streak ended
 ///   yesterday; tomorrow when today is practised. A streak that broke gets none.
@@ -60,7 +63,7 @@ public struct StudyReminderItem: Equatable, Sendable {
 /// "Practised" means an answered (not timed-out) quiz question, as for the streak itself.
 public enum StudyReminderPlan {
     public static func items(
-        attempts: [QuizAttempt], weakCount: Int, kanjiDue: [Date] = [], settings: StudyReminderSettings, now: Date,
+        attempts: [QuizAttempt], weakCount: Int, formsDue: [Date] = [], kanjiDue: [Date] = [], settings: StudyReminderSettings, now: Date,
         days: Int = DailyReminder.daysAhead, calendar: Calendar = .current
     ) -> [StudyReminderItem] {
         let today = calendar.startOfDay(for: now)
@@ -76,13 +79,18 @@ public enum StudyReminderPlan {
                 items.append(item(.streak(days: streak), fire: fire, prefix: "streak", url: QuizLink(topic: nil).url, calendar: calendar))
             }
         }
-        if settings.reviewEnabled, weakCount > 0 {
+        if settings.reviewEnabled, weakCount > 0 || !formsDue.isEmpty {
             for offset in 0..<max(days, 0) {
                 guard let day = calendar.date(byAdding: .day, value: offset, to: today),
                       !(offset == 0 && practisedToday), day != streakDay,
                       let fire = fire(on: day, minutes: settings.reviewMinutes, calendar: calendar), fire > now
                 else { continue }
-                items.append(item(.review(count: weakCount), fire: fire, prefix: "review", url: QuizLink.weakSpots.url, calendar: calendar))
+                let due = formsDue.filter { $0 <= fire }.count
+                if due > 0 {
+                    items.append(item(.formsDue(count: due), fire: fire, prefix: "review", url: Route.practice(.verbs).url, calendar: calendar))
+                } else if weakCount > 0 {
+                    items.append(item(.review(count: weakCount), fire: fire, prefix: "review", url: QuizLink.weakSpots.url, calendar: calendar))
+                }
             }
         }
         if settings.kanjiEnabled, !kanjiDue.isEmpty {

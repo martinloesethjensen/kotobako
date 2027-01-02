@@ -43,6 +43,9 @@ struct QuizResultsView: View {
                             }
                         }
                         .paperCard()
+                        Text("They come back in your reviews tomorrow.")
+                            .font(.footnote)
+                            .foregroundStyle(palette.muted)
                     }
                 }
             }

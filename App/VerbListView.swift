@@ -8,6 +8,8 @@ struct VerbListView: View {
     @Environment(FormLookupStore.self) private var formLookup: FormLookupStore?
     @Binding var selection: Verb?
     @Binding var showGuide: Bool
+    /// Verb forms ready to review, shown on the Quiz button.
+    var reviewsDue = 0
     var onProgress: () -> Void
     var onRandomQuiz: () -> Void
     var onSettings: () -> Void
@@ -225,7 +227,9 @@ struct VerbListView: View {
                         Text("Quiz")
                     }
                 }
+                .accessibilityLabel(reviewsDue == 0 ? "Quiz" : "Quiz, \(reviewsDue) \(reviewsDue == 1 ? "review" : "reviews") due")
             }
+            .badge(reviewsDue)
             ToolbarItem(placement: .primaryAction) {
                 Menu("More", systemImage: "ellipsis") {
                     Toggle("Favourites only", systemImage: "star", isOn: $favouritesOnly)

@@ -14,8 +14,8 @@ at each stage.
 
 ## Schedule (`VerbKit/Reviews`)
 
-A `ReviewCard` has a deck, a subject, a step and a due date. The schedule knows nothing about kanji, so verb
-forms (#39) and the other quizzes (#116) can add a `ReviewDeck` each.
+A `ReviewCard` has a deck, a subject, a step and a due date. The schedule knows nothing about kanji: verb
+forms are a second `ReviewDeck` (`2027-01-02-verb-reviews-design.md`), and the other quizzes (#116) can add theirs.
 
 | Step | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
 |---|---|---|---|---|---|---|---|
@@ -69,4 +69,4 @@ like the other study reminders (`StudyReminderPlan`; `2026-11-25-study-reminders
 
 ## Not yet
 
-A widget that counts due kanji (#29; `2026-12-28-kanji-widget-design.md` shows one kanji a day), decks for verb forms and the other quizzes, and syncing between devices.
+A widget that counts due kanji (#29; `2026-12-28-kanji-widget-design.md` shows one kanji a day), decks for the other quizzes, and syncing between devices.

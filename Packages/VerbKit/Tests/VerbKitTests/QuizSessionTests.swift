@@ -121,6 +121,7 @@ final class QuizSessionTests: XCTestCase {
 
     func testTitleAndSummary() {
         XCTAssertEqual(QuizSessionTopic.weakSpots.title, "Weak spots")
+        XCTAssertEqual(QuizSessionTopic.reviews.title, "Reviews")
         XCTAssertEqual(QuizSessionTopic.topics([.potential]).title, "Potential")
         XCTAssertEqual(QuizSessionTopic.topics([.basic, .potential]).title, "Everything")
         XCTAssertEqual(QuizSessionTopic(topics: [.otherForms, .basic]), .topics([.basic, .otherForms]))

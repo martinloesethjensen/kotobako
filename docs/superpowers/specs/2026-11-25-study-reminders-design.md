@@ -7,6 +7,9 @@ scheduled on the device, like today's reminder.
 A fourth, Kanji reviews, came with kanji practice (`2026-12-24-kanji-practice-design.md`). With every switch
 on, a day can bring three: Verb of the day, Kanji reviews and one of the two below.
 
+Since verb reviews (`2027-01-02-verb-reviews-design.md`), Review counts the verb forms due that day and opens
+them; the weak spots below are what it falls back to on a day when none is due.
+
 ## Owner's choices
 
 1. **Separate switches.** Settings › Reminders has three switches, each off by default with its own

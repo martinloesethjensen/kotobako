@@ -54,6 +54,7 @@ struct CourseLessonView: View {
     @Environment(CourseStore.self) private var courseStore
     @Environment(CourseCatalogueStore.self) private var catalogue
     @Environment(QuizHistoryStore.self) private var quizHistory
+    @Environment(ReviewStore.self) private var reviews
     @AppStorage("quizQuestionCount", store: .appGroup) private var quizQuestionCount = 10
 
     @State private var place: Place
@@ -417,7 +418,10 @@ struct CourseLessonView: View {
         switch quiz {
         case let .verbForms(questions):
             QuizView(questions: questions, topic: QuizSessionTopic(topics: Set(QuizTopic.allCases)),
-                     recorder: { quizHistory.record($0) }, onDone: { self.quiz = nil })
+                     recorder: {
+                         quizHistory.record($0)
+                         reviews.record($0)
+                     }, onDone: { self.quiz = nil })
         case let .particles(questions):
             ParticleQuizView(questions: questions, recorder: { quizHistory.record($0) }, onDone: { self.quiz = nil })
         case let .connections(questions):

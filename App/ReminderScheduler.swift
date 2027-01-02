@@ -35,10 +35,11 @@ enum ReminderScheduler {
     }
 
     /// Replaces our pending notifications: Verb of the day for the next few days (the verb widget's
-    /// pool, the verbs at the visible levels), then Review and Streak keeper from the quiz history
-    /// and Kanji reviews from `kanjiDue`, when each practised kanji is due.
+    /// pool, the verbs at the visible levels), then Review and Streak keeper from the quiz history and
+    /// `formsDue` (when each verb form in review at those levels is due) and Kanji reviews from `kanjiDue`,
+    /// when each practised kanji is due.
     /// Only removes them when the switches are off or notifications aren't allowed.
-    static func refresh(verbs: [Verb], attempts: [QuizAttempt], kanjiDue: [Date]) async {
+    static func refresh(verbs: [Verb], attempts: [QuizAttempt], formsDue: [Date], kanjiDue: [Date]) async {
         let center = UNUserNotificationCenter.current()
         let defaults = UserDefaults.appGroup
         let pending = await center.pendingNotificationRequests()
@@ -52,7 +53,7 @@ enum ReminderScheduler {
         let visible = verbs.visible(in: LevelSettings.load())
         let pool = visible.isEmpty ? verbs : visible
         // Weak spots count over the visible verbs only, as the Weak spots quiz the link opens does.
-        await scheduleStudyReminders(pool: visible, attempts: attempts, kanjiDue: kanjiDue, center: center)
+        await scheduleStudyReminders(pool: visible, attempts: attempts, formsDue: formsDue, kanjiDue: kanjiDue, center: center)
         // A newer refresh (a quiz answer, a setting) replaced this one: its adds must not land
         // after that refresh removed what was pending.
         guard defaults.bool(forKey: enabledKey), !Task.isCancelled else { return }
@@ -73,7 +74,7 @@ enum ReminderScheduler {
 extension ReminderScheduler {
     /// Review ("8 forms to review"), Streak keeper and Kanji reviews, per `StudyReminderPlan`.
     fileprivate static func scheduleStudyReminders(
-        pool: [Verb], attempts: [QuizAttempt], kanjiDue: [Date], center: UNUserNotificationCenter
+        pool: [Verb], attempts: [QuizAttempt], formsDue: [Date], kanjiDue: [Date], center: UNUserNotificationCenter
     ) async {
         let settings = studySettings
         guard settings.reviewEnabled || settings.streakEnabled || settings.kanjiEnabled else { return }
@@ -83,7 +84,8 @@ extension ReminderScheduler {
             .filter { forms.contains($0.formID) }
             .count
         let items = StudyReminderPlan.items(
-            attempts: attempts, weakCount: weakCount, kanjiDue: kanjiDue, settings: settings, now: .now
+            attempts: attempts, weakCount: weakCount, formsDue: formsDue, kanjiDue: kanjiDue,
+            settings: settings, now: .now
         )
         for item in items {
             if Task.isCancelled { return }
@@ -102,7 +104,7 @@ extension ReminderScheduler {
 enum StudyReminderText {
     static func title(_ kind: StudyReminderKind) -> String {
         switch kind {
-        case .review: "Time to review"
+        case .review, .formsDue: "Time to review"
         case let .streak(days): days == 1 ? "Keep your streak going" : "Keep your \(days)-day streak"
         case let .kanji(count): count == 1 ? "1 kanji to review" : "\(count) kanji to review"
         }
@@ -110,6 +112,7 @@ enum StudyReminderText {
 
     static func body(_ kind: StudyReminderKind) -> String {
         switch kind {
+        case let .formsDue(count): (count == 1 ? "1 form is" : "\(count) forms are") + " ready to review. Tap to start."
         case let .review(count): (count == 1 ? "1 form" : "\(count) forms") + " to review. Tap for a Weak spots quiz."
         case .streak: "One quick quiz keeps it going."
         case .kanji: "Type a meaning and a reading for each."

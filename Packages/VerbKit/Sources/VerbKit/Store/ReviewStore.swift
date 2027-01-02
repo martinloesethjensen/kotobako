@@ -39,12 +39,37 @@ public final class ReviewStore {
         return keep(card.reviewed(passed: passed, at: now, calendar: calendar))
     }
 
+    /// Schedules a verb form from an answer in the verb quiz, whichever topic asked it. A form joins when it
+    /// is missed (or timed out); one answered right without a card needs no review. A right answer counts
+    /// only when the card is due. A miss always counts, unless the form is back by tomorrow anyway, so missing
+    /// it again the same day takes nothing more away. Attempts of other kinds are ignored.
+    public func record(_ attempt: QuizAttempt) {
+        guard attempt.kind.isVerbQuestion else { return }
+        let id = ReviewCard.ID.verbForm(verb: attempt.subject, form: attempt.formID)
+        guard attempt.outcome.isMiss else {
+            review(id, passed: true, now: attempt.date)
+            return
+        }
+        guard let card = byID[id] else {
+            learn(id, now: attempt.date)
+            return
+        }
+        let missed = card.reviewed(passed: false, at: attempt.date, calendar: calendar)
+        if card.isDue(at: attempt.date) || missed.due < card.due { keep(missed) }
+    }
+
+    /// Forgets a whole deck.
+    public func removeAll(in deck: ReviewDeck) {
+        for card in cards(in: deck) { remove(card.id) }
+    }
+
     /// Stops reviewing it and forgets its progress.
     public func remove(_ id: ReviewCard.ID) {
         byID[id] = nil
         try? persisting.delete(id)
     }
 
+    @discardableResult
     private func keep(_ card: ReviewCard) -> ReviewCard {
         byID[card.id] = card
         try? persisting.save(card)

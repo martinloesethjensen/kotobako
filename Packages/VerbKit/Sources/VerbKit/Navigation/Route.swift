@@ -15,7 +15,7 @@ public enum Route: Hashable, Sendable {
     case course(String)
     /// A kanji's page.
     case kanji(Character)
-    /// The practice page of a review deck.
+    /// The practice page of a review deck; for verbs, a quiz on the forms that are due.
     case practice(ReviewDeck)
 }
 

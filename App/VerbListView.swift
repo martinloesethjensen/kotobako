@@ -4,10 +4,13 @@ import VerbKit
 private let githubSuggestVerbURL = IssueReportURL.suggestVerb()
 
 struct VerbListView: View {
+    @Environment(\.palette) private var palette
     @Environment(VerbStore.self) private var verbStore
     @Environment(FormLookupStore.self) private var formLookup: FormLookupStore?
     @Binding var selection: Verb?
     @Binding var showGuide: Bool
+    /// Verb forms ready to review, shown on the Quiz button.
+    var reviewsDue = 0
     var onProgress: () -> Void
     var onRandomQuiz: () -> Void
     var onSettings: () -> Void
@@ -223,8 +226,19 @@ struct VerbListView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "gamecontroller").accessibilityHidden(true)
                         Text("Quiz")
+                        // Drawn here: the system's `.badge` grows with the text size and covers the word.
+                        if reviewsDue > 0 {
+                            Text("\(reviewsDue)")
+                                .font(.caption.weight(.bold))
+                                .monospacedDigit()
+                                .foregroundStyle(palette.onButton)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(palette.button, in: Capsule())
+                        }
                     }
                 }
+                .accessibilityLabel(reviewsDue == 0 ? "Quiz" : "Quiz, \(reviewsDue) \(reviewsDue == 1 ? "review" : "reviews") due")
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu("More", systemImage: "ellipsis") {

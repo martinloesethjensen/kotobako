@@ -27,6 +27,8 @@ public struct QuizProgressState: Codable, Equatable, Sendable {
 public enum QuizSessionTopic: Codable, Equatable, Sendable {
     case topics([QuizTopic])
     case weakSpots
+    /// Verb forms that were due (`VerbReview`).
+    case reviews
 
     /// The topics in display order, so equal sets save alike.
     public init(topics: Set<QuizTopic>) {
@@ -36,6 +38,7 @@ public enum QuizSessionTopic: Codable, Equatable, Sendable {
     public var title: String {
         switch self {
         case .weakSpots: return "Weak spots"
+        case .reviews: return "Reviews"
         case .topics(let topics) where topics.count == 1: return topics[0].title
         case .topics: return "Everything"
         }

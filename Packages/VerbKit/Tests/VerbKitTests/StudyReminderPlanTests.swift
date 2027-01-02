@@ -99,6 +99,20 @@ final class StudyReminderPlanTests: XCTestCase {
         XCTAssertEqual(streaks(items).first?.fireDate.day, 25)
     }
 
+    func testReviewCountsDueFormsAndFallsBackToWeakSpots() {
+        let items = StudyReminderPlan.items(
+            attempts: practised(on: [24]), weakCount: 8, formsDue: [date(26, 0), date(27, 0)], settings: reviewOnly,
+            now: date(25, 9), calendar: calendar
+        )
+        XCTAssertEqual(items.prefix(3).map(\.kind), [.review(count: 8), .formsDue(count: 1), .formsDue(count: 2)])
+        XCTAssertEqual(items[1].url.absoluteString, "kotobako://practice/verbs")
+        XCTAssertEqual(items[1].identifier, "review-20261126")
+        let noWeak = StudyReminderPlan.items(
+            attempts: [], weakCount: 0, formsDue: [date(27, 0)], settings: reviewOnly, now: date(25, 9), calendar: calendar
+        )
+        XCTAssertEqual(noWeak.first?.fireDate.day, 27)
+    }
+
     private func kanjiItems(due: [Date], attempts: [QuizAttempt] = [], now: Date, minutes: Int = 8 * 60) -> [StudyReminderItem] {
         let settings = StudyReminderSettings(
             reviewEnabled: false, reviewMinutes: 0, streakEnabled: false, streakMinutes: 0,
@@ -133,6 +147,7 @@ final class StudyReminderPlanTests: XCTestCase {
 
     func testPracticeLinkRoundTrips() {
         XCTAssertEqual(Route(url: Route.practice(.kanji).url), .practice(.kanji))
+        XCTAssertEqual(Route(url: URL(string: "kotobako://practice/verbs")!), .practice(.verbs))
         XCTAssertNil(Route(url: URL(string: "kotobako://practice/nope")!))
         XCTAssertNil(Route(url: URL(string: "kotobako://practice")!))
         XCTAssertEqual(Route.practice(.kanji).resolve(verbs: [], grammarPoints: []), .practice(.kanji))

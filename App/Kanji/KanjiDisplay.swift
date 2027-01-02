@@ -52,23 +52,12 @@ enum KanjiDisplay {
 
     /// `readings` (KANJIDIC2 notation) as shown, each once: "く(う)・た(べる)".
     static func joined(_ readings: [String]) -> String {
-        distinct(readings.map(KanjiReading.display)).map(unbroken).joined(separator: "・")
+        KanjiReading.joined(readings)
     }
 
     /// `readings` for the voice, whole and with a pause between: "くう、たべる".
     static func spoken(_ readings: [String]) -> String {
-        distinct(readings.map { $0.filter { $0 != "." && $0 != "-" } }).joined(separator: "、")
-    }
-
-    /// `text` with word joiners between its characters, so a line breaks after the ・ between readings and
-    /// never inside one (た(べ / る)). A `Text` can do this and still cut off with "…", unlike `JapaneseText`.
-    static func unbroken(_ text: String) -> String {
-        text.map(String.init).joined(separator: "\u{2060}")
-    }
-
-    private static func distinct(_ values: [String]) -> [String] {
-        var seen = Set<String>()
-        return values.filter { seen.insert($0).inserted }
+        KanjiReading.spoken(readings)
     }
 
     // MARK: Practice

@@ -122,12 +122,13 @@ Run `make` for the full list. Common ones:
 | `DialectCatalogue.furiganaReadings`, `DialectRecord.placeLine` | Readings for dialect, prefecture and region names (`RootView` fills them in); a dialect's "romaji · prefecture · region" line |
 | `SpeechText.spoken/clipName` | Clean text for TTS and the recorded-clip filename contract |
 | `DataVersion.isOlder(_:than:)` | Reject replayed/older manifests |
-| `Route`, `Route+URL`, `QuizLink` | Navigation and deep links (`kotobako://`, including `course/<id>`); `QuizLink.weakSpots` is `kotobako://quiz/weak` |
-| `StudyReminderPlan`, `StudyReminderSettings`, `StudyReminderKind` | Which Review and Streak keeper notifications to schedule (wording in App's `StudyReminderText`; spec: `docs/superpowers/specs/2026-11-25-study-reminders-design.md`) |
+| `Route`, `Route+URL`, `QuizLink` | Navigation and deep links (`kotobako://`, including `course/<id>`, `kanji/<character>` and `practice/kanji`); `QuizLink.weakSpots` is `kotobako://quiz/weak` |
+| `StudyReminderPlan`, `StudyReminderSettings`, `StudyReminderKind` | Which Review, Streak keeper and Kanji reviews notifications to schedule (wording in App's `StudyReminderText`; spec: `docs/superpowers/specs/2026-11-25-study-reminders-design.md`) |
 | `FavouriteVerbs`, `FavouriteKanji` | Persisted favourite verb ids and kanji |
 | `ReviewStore`, `ReviewCard`, `ReviewSchedule`, `ReviewDeck` | Reviews at growing intervals, for any deck (only `.kanji` so far): learning adds a card due the next day, a pass moves it a step up, a miss two back and due tomorrow. Deck raw values are stored (spec: `docs/superpowers/specs/2026-12-24-kanji-practice-design.md`) |
 | `KanjiPracticeModel`, `KanjiAnswerChecker`, `KanjiPracticeSummary` | A round of typed meanings and readings (missed questions come back), judging what was typed, and what the practice page shows; answers go into history as `.kanji` |
 | `Romaji.typing(_:)`, `Romaji.finished(_:)` | The kana to show while romaji is typed (never write it back into the field, which loses letters), and the kana only when all of it converts; `toHiragana` is for searching |
+| `DailyPick`, `KanjiPick`, `KanjiFact`, `KanjiDataFile.entriesWithoutStrokes` | What a widget shows today (or each part of the day) and when it changes; the kanji widget's pool, a kanji with its example word first, and the kanji without their strokes, as a widget has little memory (spec: `docs/superpowers/specs/2026-12-28-kanji-widget-design.md`) |
 | `KanjiListFilter`, `KanjiUses` | The kanji list's filters and grade sections; the verbs, counters and counted words written with a kanji |
 | `FolderTree` | Word Bank folder queries (descendants, paths, moves) |
 | `WordBankArchive`, `WordBankImportPlanner`, `WordBankTransfer`, `WordBankEntryCombiner`, `WordBankSmartFolder`, `WordBankBackupStore` | Import/export/merge/backup logic |
@@ -241,6 +242,7 @@ Run `make` for the full list. Common ones:
 | `openRoute` environment action | Navigate to a `Route` from any view in a tab |
 | `openFromSheet` environment action | The same from a page inside a sheet (My course and its lessons), where `openRoute` does nothing: closes the sheet, then opens the page |
 | `reportProblem` environment action, `feedbackHost()`, `ReportProblemButton` | Open the feedback sheet from any view, menu or toolbar; put `feedbackHost()` on the content of any sheet that shows a report button |
+| `keyboard(_:)`, `PaperField(keyboard:)` | Open a text field with the learner's Japanese keyboard, or with one that isn't Japanese (iOS; put it on the field itself). Every field for Japanese text needs `.japanese` |
 | `dismissOnLink(_:)` | Close a read-only sheet or popover when a `kotobako://` link opens a page (not for editors or quizzes) |
 
 ## Duplication: intentional vs. backlog

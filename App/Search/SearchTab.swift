@@ -6,6 +6,8 @@ import VerbKit
 /// this search. Results open in their own tab; a kanji opens its page here. Before
 /// typing it also leads to the kanji list and kanji practice.
 struct SearchTab: View {
+    /// Owned by `MainTabView`, so a link can open a page here.
+    @Binding var path: [KanjiPlace]
     let openWordBankEntry: (UUID) -> Void
 
     @Environment(VerbStore.self) private var verbStore
@@ -24,7 +26,6 @@ struct SearchTab: View {
     @State private var levelScope: LevelScope = .mine
     /// The last finished search. It stays on screen while the next one runs, so typing doesn't flash.
     @State private var shown: ShownResults?
-    @State private var path: [KanjiPlace] = []
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var recents: RecentSearches { RecentSearches(rawValue: recentsRaw) }

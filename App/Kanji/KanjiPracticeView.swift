@@ -262,6 +262,7 @@ private struct KanjiQuestionPage: View {
                     .accessibilityHidden(true)
                 TextField(KanjiDisplay.fieldLabel(question.ask), text: $text,
                           prompt: Text(model.answer == nil ? "" : "No answer").foregroundStyle(palette.muted))
+                    .keyboard(question.ask == .reading ? .japanese : .other)
                     .textFieldStyle(.plain)
                     .font(.title2)
                     .foregroundStyle(palette.ink)

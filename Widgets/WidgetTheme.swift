@@ -1,7 +1,7 @@
 import SwiftUI
 import VerbKit
 
-/// What the three home screen widgets share: the app theme's palette, the text
+/// What the home screen widgets share: the app theme's palette, the text
 /// shown before the first sync, and the JLPT accent palette.
 enum WidgetTheme {
     /// The palette of the theme the app shows on `date`, read from the shared App Group.

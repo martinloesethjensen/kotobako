@@ -114,10 +114,11 @@ struct WordBankEditor: View {
     private var textSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             PaperFieldSection {
-                PaperField("Text", placeholder: "おおきに", text: $draft.text, font: .headword(.title2), axis: .vertical)
+                PaperField("Text", placeholder: "おおきに", text: $draft.text, font: .headword(.title2), axis: .vertical,
+                           keyboard: .japanese)
                     .autocorrectionDisabled()
                 PaperDivider()
-                PaperField("Reading", placeholder: "かな", text: optional($draft.reading))
+                PaperField("Reading", placeholder: "かな", text: optional($draft.reading), keyboard: .japanese)
                     .autocorrectionDisabled()
             }
             if draft.reading != nil, draft.reading == autoReading {
@@ -207,9 +208,10 @@ struct WordBankEditor: View {
             ForEach(draft.equivalents.indices, id: \.self) { index in
                 HStack(alignment: .top, spacing: 0) {
                     VStack(spacing: 0) {
-                        PaperField("Written", placeholder: "ありがとう", text: row(\.equivalents, index, \.written))
+                        PaperField("Written", placeholder: "ありがとう", text: row(\.equivalents, index, \.written), keyboard: .japanese)
                             .autocorrectionDisabled()
-                        PaperField("Reading", placeholder: "かな", text: optional(row(\.equivalents, index, \.reading)))
+                        PaperField("Reading", placeholder: "かな", text: optional(row(\.equivalents, index, \.reading)),
+                                   keyboard: .japanese)
                             .autocorrectionDisabled()
                         PaperField("Note", placeholder: "Only in casual speech", text: optional(row(\.equivalents, index, \.note)))
                     }

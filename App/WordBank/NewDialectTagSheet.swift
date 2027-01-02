@@ -33,8 +33,10 @@ struct NewDialectTagSheet: View {
             Form {
                 Section("Name") {
                     TextField("Name (くまもとべん)", text: $name)
+                        .keyboard(.japanese)
                         .autocorrectionDisabled()
                     TextField("Romaji (Kumamoto-ben)", text: $romaji)
+                        .keyboard(.other)
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.words)

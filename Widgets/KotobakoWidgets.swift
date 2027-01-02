@@ -7,5 +7,6 @@ struct KotobakoWidgets: WidgetBundle {
         VerbTableWidget()
         GrammarRuleWidget()
         CounterOfTheDayWidget()
+        KanjiWidget()
     }
 }

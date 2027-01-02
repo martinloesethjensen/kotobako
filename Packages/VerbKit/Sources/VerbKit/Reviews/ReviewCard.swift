@@ -1,7 +1,8 @@
 import Foundation
 
 /// What a review card is about. Verbs (#39) and the other quizzes (#116) can each add a deck and use the
-/// same schedule. Raw values are stored: never rename one.
+/// same schedule. Raw values are stored, and in
+/// `kotobako://practice/<deck>` links: never rename one.
 public enum ReviewDeck: String, CaseIterable, Sendable {
     /// `subject` is the kanji itself.
     case kanji

@@ -1,20 +1,28 @@
 import Foundation
 
-/// The Review and Streak keeper reminder switches and times (minutes after midnight).
+/// The Review, Streak keeper and Kanji reviews reminder switches and times (minutes after midnight).
 public struct StudyReminderSettings: Equatable, Sendable {
     public static let reviewDefaultMinutes = 18 * 60
     public static let streakDefaultMinutes = 20 * 60
+    public static let kanjiDefaultMinutes = 8 * 60
 
     public var reviewEnabled: Bool
     public var reviewMinutes: Int
     public var streakEnabled: Bool
     public var streakMinutes: Int
+    public var kanjiEnabled: Bool
+    public var kanjiMinutes: Int
 
-    public init(reviewEnabled: Bool, reviewMinutes: Int, streakEnabled: Bool, streakMinutes: Int) {
+    public init(
+        reviewEnabled: Bool, reviewMinutes: Int, streakEnabled: Bool, streakMinutes: Int,
+        kanjiEnabled: Bool = false, kanjiMinutes: Int = kanjiDefaultMinutes
+    ) {
         self.reviewEnabled = reviewEnabled
         self.reviewMinutes = reviewMinutes
         self.streakEnabled = streakEnabled
         self.streakMinutes = streakMinutes
+        self.kanjiEnabled = kanjiEnabled
+        self.kanjiMinutes = kanjiMinutes
     }
 }
 
@@ -24,6 +32,8 @@ public enum StudyReminderKind: Equatable, Sendable {
     case review(count: Int)
     /// "Keep your 5-day streak".
     case streak(days: Int)
+    /// "6 kanji to review": those due by that day.
+    case kanji(count: Int)
 }
 
 public struct StudyReminderItem: Equatable, Sendable {
@@ -31,11 +41,12 @@ public struct StudyReminderItem: Equatable, Sendable {
     /// Year, month, day, hour and minute of the delivery, in the calendar's time zone.
     public let fireDate: DateComponents
     public let identifier: String
-    /// What a tap opens: a Weak spots quiz for a review, a quiz on everything for a streak.
+    /// What a tap opens: a Weak spots quiz for a review, a quiz on everything for a streak,
+    /// the practice page for kanji.
     public let url: URL
 }
 
-/// Which Review and Streak keeper notifications to schedule (spec:
+/// Which Review, Streak keeper and Kanji reviews notifications to schedule (spec:
 /// `docs/superpowers/specs/2026-11-25-study-reminders-design.md`). Pure, so it is tested without
 /// UserNotifications; the app calls it whenever it is active, a quiz answer is recorded or a
 /// setting changes, and replaces what is pending.
@@ -44,10 +55,12 @@ public struct StudyReminderItem: Equatable, Sendable {
 ///   and the day of the streak keeper, so at most two of our notifications arrive on one day.
 /// - Streak keeper: one at most. Today when today has no answer yet and the streak ended
 ///   yesterday; tomorrow when today is practised. A streak that broke gets none.
+/// - Kanji reviews: each of the next `days` days on which a kanji is due, with that day's count. Whether
+///   today is practised doesn't matter: a verb quiz reviews no kanji. The other two ignore it as well.
 /// "Practised" means an answered (not timed-out) quiz question, as for the streak itself.
 public enum StudyReminderPlan {
     public static func items(
-        attempts: [QuizAttempt], weakCount: Int, settings: StudyReminderSettings, now: Date,
+        attempts: [QuizAttempt], weakCount: Int, kanjiDue: [Date] = [], settings: StudyReminderSettings, now: Date,
         days: Int = DailyReminder.daysAhead, calendar: Calendar = .current
     ) -> [StudyReminderItem] {
         let today = calendar.startOfDay(for: now)
@@ -70,6 +83,16 @@ public enum StudyReminderPlan {
                       let fire = fire(on: day, minutes: settings.reviewMinutes, calendar: calendar), fire > now
                 else { continue }
                 items.append(item(.review(count: weakCount), fire: fire, prefix: "review", url: QuizLink.weakSpots.url, calendar: calendar))
+            }
+        }
+        if settings.kanjiEnabled, !kanjiDue.isEmpty {
+            for offset in 0..<max(days, 0) {
+                guard let day = calendar.date(byAdding: .day, value: offset, to: today),
+                      let fire = fire(on: day, minutes: settings.kanjiMinutes, calendar: calendar), fire > now
+                else { continue }
+                let count = kanjiDue.filter { $0 <= fire }.count
+                guard count > 0 else { continue }
+                items.append(item(.kanji(count: count), fire: fire, prefix: "kanji", url: Route.practice(.kanji).url, calendar: calendar))
             }
         }
         return items

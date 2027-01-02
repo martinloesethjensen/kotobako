@@ -1,11 +1,13 @@
 import SwiftUI
 import CoreSpotlight
 import VerbKit
+import WidgetKit
 
 struct RootView: View {
     @Environment(VerbStore.self) private var verbStore
     @Environment(FuriganaStore.self) private var furiganaStore
     @Environment(QuizHistoryStore.self) private var quizHistory
+    @Environment(ReviewStore.self) private var reviews
     @Environment(WordsStore.self) private var wordsStore
     @Environment(CountersStore.self) private var countersStore
     @Environment(DataSyncStatus.self) private var dataSyncStatus
@@ -18,7 +20,10 @@ struct RootView: View {
     @AppStorage(ReminderScheduler.reviewMinutesKey, store: .appGroup) private var reviewMinutes = StudyReminderSettings.reviewDefaultMinutes
     @AppStorage(ReminderScheduler.streakEnabledKey, store: .appGroup) private var streakReminder = false
     @AppStorage(ReminderScheduler.streakMinutesKey, store: .appGroup) private var streakMinutes = StudyReminderSettings.streakDefaultMinutes
+    @AppStorage(ReminderScheduler.kanjiEnabledKey, store: .appGroup) private var kanjiReminder = false
+    @AppStorage(ReminderScheduler.kanjiMinutesKey, store: .appGroup) private var kanjiMinutes = StudyReminderSettings.kanjiDefaultMinutes
     @AppStorage(LevelSettings.defaultsKey, store: .appGroup) private var hiddenLevelsRaw = ""
+    @AppStorage(FavouriteKanji.defaultsKey, store: .appGroup) private var favouriteKanji = ""
     @Environment(\.scenePhase) private var scenePhase
     @State private var reminderRouter = ReminderRouter.shared
     /// The first-frame hand-off from the launch screen, once per cold launch (iOS).
@@ -196,18 +201,22 @@ struct RootView: View {
             open(url, confirmed: true, closingSheet: true)
         }
         // Keep the next days of reminders current: the picks depend on the verbs, the levels and
-        // the quiz history (weak spots, streak, whether today is practised).
+        // the quiz history (weak spots, streak, whether today is practised), and when kanji are due.
         .task(id: ReminderRefresh(
             verbs: verbStore.verbs, enabled: reminderEnabled, minutes: reminderMinutes, hiddenLevels: hiddenLevelsRaw,
             study: StudyReminderSettings(
                 reviewEnabled: reviewReminder, reviewMinutes: reviewMinutes,
-                streakEnabled: streakReminder, streakMinutes: streakMinutes
+                streakEnabled: streakReminder, streakMinutes: streakMinutes,
+                kanjiEnabled: kanjiReminder, kanjiMinutes: kanjiMinutes
             ),
-            answers: quizHistory.attempts.count, phase: scenePhase == .active
+            answers: quizHistory.attempts.count, kanjiDue: kanjiDue, phase: scenePhase == .active
         )) {
             guard scenePhase == .active else { return }
-            await ReminderScheduler.refresh(verbs: verbStore.verbs, attempts: quizHistory.attempts)
+            await ReminderScheduler.refresh(verbs: verbStore.verbs, attempts: quizHistory.attempts, kanjiDue: kanjiDue)
         }
+        // The kanji widget goes through the favourites and the kanji in practice.
+        .onChange(of: favouriteKanji) { WidgetCenter.shared.reloadAllTimelines() }
+        .onChange(of: kanjiDue.count) { WidgetCenter.shared.reloadAllTimelines() }
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             if let url = SpotlightIndexer.url(from: activity) { open(url) }
         }
@@ -502,6 +511,9 @@ struct RootView: View {
         )
     }
 
+    /// When each practised kanji is due, for its reminder.
+    private var kanjiDue: [Date] { reviews.cards(in: .kanji).map(\.due) }
+
     private var topicSheetBinding: Binding<Bool> {
         Binding(
             get: { topicSheetVerbs != nil },
@@ -566,5 +578,6 @@ private struct ReminderRefresh: Equatable {
     var hiddenLevels: String
     var study: StudyReminderSettings
     var answers: Int
+    var kanjiDue: [Date]
     var phase: Bool
 }

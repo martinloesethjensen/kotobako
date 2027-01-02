@@ -99,6 +99,45 @@ final class StudyReminderPlanTests: XCTestCase {
         XCTAssertEqual(streaks(items).first?.fireDate.day, 25)
     }
 
+    private func kanjiItems(due: [Date], attempts: [QuizAttempt] = [], now: Date, minutes: Int = 8 * 60) -> [StudyReminderItem] {
+        let settings = StudyReminderSettings(
+            reviewEnabled: false, reviewMinutes: 0, streakEnabled: false, streakMinutes: 0,
+            kanjiEnabled: true, kanjiMinutes: minutes
+        )
+        return StudyReminderPlan.items(
+            attempts: attempts, weakCount: 5, kanjiDue: due, settings: settings, now: now, calendar: calendar
+        )
+    }
+
+    func testKanjiCountsWhatIsDueByEachDay() {
+        // 09:00 on the 25th: today's 08:00 has passed.
+        let items = kanjiItems(due: [date(24, 0), date(27, 0), date(27, 0)], now: date(25, 9))
+        XCTAssertEqual(items.count, 13)
+        XCTAssertEqual(items.prefix(3).map(\.kind), [.kanji(count: 1), .kanji(count: 3), .kanji(count: 3)])
+        XCTAssertEqual(items.first?.identifier, "kanji-20261126")
+        XCTAssertEqual(items.first?.fireDate.hour, 8)
+        XCTAssertEqual(items.first?.url.absoluteString, "kotobako://practice/kanji")
+    }
+
+    func testKanjiStartsOnTheFirstDueDay() {
+        XCTAssertEqual(kanjiItems(due: [date(28, 0)], now: date(25, 7)).first?.fireDate.day, 28)
+        XCTAssertEqual(kanjiItems(due: [date(28, 0)], now: date(25, 7), minutes: 0).first?.fireDate.day, 28)
+        XCTAssertTrue(kanjiItems(due: [], now: date(25, 7)).isEmpty)
+        XCTAssertTrue(kanjiItems(due: [date(25, 0).addingTimeInterval(86_400 * 20)], now: date(25, 7)).isEmpty)
+    }
+
+    func testAPractisedDayStillRemindsOfKanji() {
+        let items = kanjiItems(due: [date(25, 0)], attempts: practised(on: [25]), now: date(25, 13), minutes: 18 * 60)
+        XCTAssertEqual(items.first?.fireDate.day, 25)
+    }
+
+    func testPracticeLinkRoundTrips() {
+        XCTAssertEqual(Route(url: Route.practice(.kanji).url), .practice(.kanji))
+        XCTAssertNil(Route(url: URL(string: "kotobako://practice/nope")!))
+        XCTAssertNil(Route(url: URL(string: "kotobako://practice")!))
+        XCTAssertEqual(Route.practice(.kanji).resolve(verbs: [], grammarPoints: []), .practice(.kanji))
+    }
+
     func testWeakQuizLinkRoundTrips() {
         XCTAssertEqual(QuizLink.weakSpots.url.absoluteString, "kotobako://quiz/weak")
         XCTAssertEqual(QuizLink(url: URL(string: "kotobako://quiz/weak")!), .weakSpots)

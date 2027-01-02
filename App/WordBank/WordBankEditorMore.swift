@@ -36,7 +36,7 @@ struct WordBankEditorMore: View {
                     }
                 }
                 PaperFieldSection {
-                    PaperField("Kanji spelling", placeholder: "大きに", text: optional($draft.kanjiSpelling))
+                    PaperField("Kanji spelling", placeholder: "大きに", text: optional($draft.kanjiSpelling), keyboard: .japanese)
                         .autocorrectionDisabled()
                     PaperDivider()
                     PaperField("Source or notes", placeholder: "Heard in Osaka", text: optional($draft.notes), axis: .vertical)

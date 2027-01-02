@@ -8,15 +8,18 @@ struct PaperField: View {
     @Binding var text: String
     var font: Font = .body
     var axis: Axis = .horizontal
+    var keyboard: KeyboardLanguage = .other
 
     @Environment(\.palette) private var palette
 
-    init(_ label: String, placeholder: String, text: Binding<String>, font: Font = .body, axis: Axis = .horizontal) {
+    init(_ label: String, placeholder: String, text: Binding<String>, font: Font = .body, axis: Axis = .horizontal,
+         keyboard: KeyboardLanguage = .other) {
         self.label = label
         self.placeholder = placeholder
         _text = text
         self.font = font
         self.axis = axis
+        self.keyboard = keyboard
     }
 
     var body: some View {
@@ -29,6 +32,7 @@ struct PaperField: View {
                 .lineLimit(1...)
                 .accessibilityHidden(true)
             TextField(label, text: $text, prompt: Text(placeholder).foregroundStyle(palette.muted), axis: axis)
+                .keyboard(keyboard)
                 .font(font)
                 .foregroundStyle(palette.ink)
                 .accessibilityLabel(label)

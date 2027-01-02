@@ -36,6 +36,26 @@ final class DailyPickTests: XCTestCase {
         }
     }
 
+    func testSlotsMoveOnDuringTheDay() {
+        let picks = [0, 2, 3, 23].map { DailyPick.element(of: items, on: date(5, hour: $0), slotsPerDay: 8, calendar: calendar) }
+        XCTAssertEqual(picks[0], picks[1])
+        XCTAssertNotEqual(picks[1], picks[2])
+        // The last slot of a day leads on to the first of the next.
+        let last = items.firstIndex(of: picks[3]!)!
+        XCTAssertEqual(
+            DailyPick.element(of: items, on: date(6, hour: 0), slotsPerDay: 8, calendar: calendar),
+            items[(last + 1) % items.count]
+        )
+    }
+
+    func testSlotStarts() {
+        XCTAssertEqual(DailyPick.slotStarts(after: date(5), count: 2, calendar: calendar), [date(6, hour: 0), date(7, hour: 0)])
+        XCTAssertEqual(
+            DailyPick.slotStarts(after: date(5, hour: 18), slotsPerDay: 8, count: 3, calendar: calendar),
+            [date(5, hour: 21), date(6, hour: 0), date(6, hour: 3)]
+        )
+    }
+
     func testEmptyGivesNil() {
         XCTAssertNil(DailyPick.element(of: [Int](), on: date(1), calendar: calendar))
         var generator = SystemRandomNumberGenerator()

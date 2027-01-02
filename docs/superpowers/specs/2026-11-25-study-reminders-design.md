@@ -4,6 +4,9 @@ Status: agreed and built 2026-11-25. Extends the opt-in Verb of the day reminder
 (`ReminderScheduler`, `DailyReminder`) with two more local notifications. No server: everything is
 scheduled on the device, like today's reminder.
 
+A fourth, Kanji reviews, came with kanji practice (`2026-12-24-kanji-practice-design.md`). With every switch
+on, a day can bring three: Verb of the day, Kanji reviews and one of the two below.
+
 ## Owner's choices
 
 1. **Separate switches.** Settings › Reminders has three switches, each off by default with its own

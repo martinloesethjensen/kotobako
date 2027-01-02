@@ -178,6 +178,41 @@ final class KanjiPracticeTests: XCTestCase {
         XCTAssertEqual(log.attempts.map(\.outcome), [.correct, .wrong])
     }
 
+    func testTheScoreCountsAnAnswerAsSoonAsItIsShown() {
+        let model = model([eat, drink], log: Log())
+        model.submit("eat")
+        XCTAssertEqual(model.score, 1)
+        model.advance()
+        XCTAssertEqual(model.score, 1)
+        model.submit("shoku")
+        XCTAssertEqual(model.score, 2)
+        model.advance()
+        model.submit("sip")
+        XCTAssertEqual(model.score, 2)
+        model.countAsRight()
+        XCTAssertEqual(model.score, 3)
+        model.commit()
+        XCTAssertEqual(model.score, 3)
+    }
+
+    func testAnAnswerAtTheSecondTryDoesNotScore() {
+        let model = model([eat], log: Log())
+        model.giveUp()
+        model.advance()
+        model.submit("shoku")
+        model.advance()
+        model.submit("eat")
+        XCTAssertEqual(model.score, 1)
+    }
+
+    /// A long list is cut to the first few, but never to hide just one.
+    func testReadingPreview() {
+        let readings = ["a", "b", "c", "d", "e", "f"]
+        XCTAssertEqual(KanjiReading.preview(readings), ["a", "b", "c", "d"])
+        XCTAssertEqual(KanjiReading.preview(Array(readings.prefix(5))), Array(readings.prefix(5)))
+        XCTAssertEqual(KanjiReading.preview([]), [])
+    }
+
     func testUnreadableIsNotAnAnswer() {
         let model = model([eat], log: Log())
         model.submit("たべる")

@@ -31,6 +31,25 @@ public enum KanjiReading {
         text.map(String.init).joined(separator: "\u{2060}")
     }
 
+    /// How many readings of a kind a short list shows.
+    static let previewCount = 4
+
+    /// The first few readings, for where the whole list would be a wall. All of them when that would hide
+    /// only one.
+    public static func preview(_ readings: [String]) -> [String] {
+        let shown = distinct(readings.map(display))
+        guard shown.count > previewCount + 1 else { return readings }
+        return Array(readings.filter { shown.prefix(previewCount).contains(display($0)) })
+    }
+
+    /// `readings` with those that are an app verb's dictionary form first: the data doesn't say which are
+    /// common.
+    public static func appVerbsFirst(_ readings: [String], verbs: [Verb]) -> [String] {
+        let dictionaryForms = Set(verbs.map(\.dict))
+        let isVerb = { (reading: String) in dictionaryForms.contains(plain(reading)) }
+        return readings.filter(isVerb) + readings.filter { !isVerb($0) }
+    }
+
     static func distinct(_ values: [String]) -> [String] {
         var seen = Set<String>()
         return values.filter { seen.insert($0).inserted }

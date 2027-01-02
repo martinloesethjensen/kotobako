@@ -9,6 +9,7 @@ struct KanjiWidgetData {
     private let pool: [KanjiEntry]
     private let verbs: [Verb]
     private let counters: [Counter]
+    private let words: [Word]
 
     init(source: KanjiWidgetSource) {
         let context = (try? VerbModelContainer.make()).map { ModelContext($0) }
@@ -24,9 +25,11 @@ struct KanjiWidgetData {
             cached = try? SwiftDataKanjiPersisting(modelContext: context).loadKanji()
             verbs = (try? SwiftDataVerbPersisting(modelContext: context).loadAllVerbs()) ?? []
             counters = (try? SwiftDataCountersPersisting(modelContext: context).loadCounters())?.counters ?? []
+            words = (try? SwiftDataWordsPersisting(modelContext: context).loadWords()) ?? []
         } else {
             verbs = []
             counters = []
+            words = []
         }
         pool = KanjiPick.pool(
             entries: BundledKanji.newest(cached: cached).map(KanjiDataFile.entriesWithoutStrokes) ?? [],
@@ -37,7 +40,7 @@ struct KanjiWidgetData {
     func entry(at date: Date, pace: KanjiWidgetPace) -> KanjiWidgetEntry {
         let kanji = DailyPick.element(of: pool, on: date, slotsPerDay: pace.slotsPerDay)
         return KanjiWidgetEntry(
-            date: date, fact: kanji.map { KanjiFact(entry: $0, verbs: verbs, counters: counters) }, pace: pace
+            date: date, fact: kanji.map { KanjiFact(entry: $0, verbs: verbs, counters: counters, words: words) }, pace: pace
         )
     }
 }

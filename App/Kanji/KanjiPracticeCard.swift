@@ -13,30 +13,37 @@ struct KanjiPracticeCard: View {
         // Not a `Group`: learning the kanji swaps the branch while the cover is up.
         VStack(spacing: 0) {
             if let card = reviews.card(.kanji(entry.character)) {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Practising")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(palette.ink)
-                        Text("\(KanjiDisplay.stage(card.stage)) · Next review \(KanjiDisplay.when(card.due))")
-                            .font(.subheadline)
-                            .foregroundStyle(palette.muted)
-                        KanjiStageBar(stage: card.stage)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine)
-                    Button("Stop") { confirmingStop = true }
-                        .buttonStyle(.paperSecondaryInline)
-                        .accessibilityLabel("Stop practising")
-                        .confirmationDialog(
-                            "Stop practising \(String(entry.character))?", isPresented: $confirmingStop,
-                                titleVisibility: .visible
-                        ) {
-                            Button("Stop practising", role: .destructive) { reviews.remove(.kanji(entry.character)) }
-                            Button("Cancel", role: .cancel) {}
-                        } message: {
-                            Text("Its progress is deleted. It stays in your favourites if it is one.")
+                let isDue = card.isDue(at: Date())
+                VStack(spacing: 12) {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Practising")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(palette.ink)
+                            Text("\(KanjiDisplay.stage(card.stage)) · " + (isDue ? "Ready to review" : "Next review \(KanjiDisplay.when(card.due))"))
+                                .font(.subheadline)
+                                .foregroundStyle(palette.muted)
+                            KanjiStageBar(stage: card.stage)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                        Button("Stop") { confirmingStop = true }
+                            .buttonStyle(.paperSecondaryInline)
+                            .accessibilityLabel("Stop practising")
+                            .confirmationDialog(
+                                "Stop practising \(String(entry.character))?", isPresented: $confirmingStop,
+                                    titleVisibility: .visible
+                            ) {
+                                Button("Stop practising", role: .destructive) { reviews.remove(.kanji(entry.character)) }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text("Its progress is deleted. It stays in your favourites if it is one.")
+                            }
+                    }
+                    if isDue {
+                        Button("Review now") { round = KanjiPracticeRound(kind: .review, entries: [entry]) }
+                            .buttonStyle(.paper)
+                    }
                 }
                 .paperCard(cornerRadius: 14)
             } else {

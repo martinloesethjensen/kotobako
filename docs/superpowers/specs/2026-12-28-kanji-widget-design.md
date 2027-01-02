@@ -32,7 +32,8 @@ widgets with the same settings show the same one. Changing the favourites change
 ## Readings (`KanjiFact`)
 
 KANJIDIC2 doesn't say which readings are common. The one that is an app verb comes first, so 食 leads with
-た(べる), and that verb is the example word. A kanji without a verb takes a counted word, or shows none.
+た(べる), and that verb is the example word. A kanji without a verb takes a counted word, then an adjective or noun from the word list
+(上手), or shows none; the medium widget then gives the readings two lines each.
 
 ## Data
 

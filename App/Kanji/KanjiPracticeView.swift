@@ -147,7 +147,9 @@ private struct KanjiIntroPage: View {
                             .foregroundStyle(palette.muted)
                     }
                 }
-                KanjiReadingRows(entry: entry).paperCard(cornerRadius: 14)
+                KanjiReadingRows(entry: entry, isShort: true)
+                    .id(entry.character)
+                    .paperCard(cornerRadius: 14)
             }
             .padding()
         }
@@ -271,7 +273,8 @@ private struct KanjiQuestionPage: View {
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
                     #endif
-                    .submitLabel(tone == nil ? .done : .next)
+                    // One label throughout: a keyboard that stays up keeps the one it opened with.
+                    .submitLabel(.done)
                     .environment(\.locale, Locale(identifier: question.ask == .reading ? "ja" : "en"))
                     .focused($isTyping)
                     .onSubmit { submit(question.ask) }
@@ -377,7 +380,7 @@ private struct KanjiQuestionPage: View {
                     .font(.headline)
                 switch question.ask {
                 case .meaning: Text(entry.meanings.joined(separator: ", "))
-                case .reading: KanjiReadingRows(entry: entry)
+                case .reading: KanjiReadingRows(entry: entry, isShort: true).id(entry.character)
                 }
                 if !answer.isRight {
                     Text("You’ll see this again before the round ends.").font(.subheadline)

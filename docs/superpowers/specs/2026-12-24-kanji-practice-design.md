@@ -26,7 +26,8 @@ forms are a second `ReviewDeck` (`2027-01-02-verb-reviews-design.md`), and the o
 - Passed: one step up.
 - Missed: two steps back, and due the next day whatever the step.
 - Due dates are starts of days, so a day's reviews are all ready in the morning.
-- A card that isn't due can't be reviewed; practising it early changes nothing.
+- A card that isn't due can't be reviewed; practising it early changes nothing. A due card can also be
+  reviewed on its own from the kanji's page (*Review now*).
 
 Cards are `ReviewCardEntity` rows in `VerbKit.sqlite`, beside quiz history. *Reset quiz history* leaves them;
 *Stop* on a kanji's page deletes one. They are not in Word Bank backups.
@@ -40,6 +41,8 @@ Cards are `ReviewCardEntity` rows in `VerbKit.sqlite`, beside quiz history. *Res
   Leaving a round keeps what is settled; a half-asked kanji stays due.
 - *Learn* shows each new kanji first and adds it whatever the answers were.
 - *Practise missed* on the results changes no card.
+- The intro and reading feedback show the first four on and kun readings, those an app verb uses first, with
+  *Show all readings*. The kanji page always lists them all. Every reading is accepted as an answer.
 - The first answer to each question goes into quiz history as a `.kanji` attempt (`formID` `meaning` or
   `reading`), so kanji practice counts for the streak.
 

@@ -1,0 +1,44 @@
+name: Feedback endpoint
+
+# Builds and tests the Worker behind the app's feedback sheet (feedback/). The app's report type and the
+# issue form run it too: a test keeps the kinds and their words the same in all three.
+# CI never holds Cloudflare credentials; deploying is in feedback/README.md.
+on:
+  pull_request:
+    paths: ["feedback/**", "Packages/VerbKit/Sources/VerbKit/Lookup/FeedbackReport.swift", ".github/ISSUE_TEMPLATE/report-issue.yml", ".github/workflows/feedback.yml"]
+  push:
+    branches: [main]
+    paths: ["feedback/**", "Packages/VerbKit/Sources/VerbKit/Lookup/FeedbackReport.swift", ".github/ISSUE_TEMPLATE/report-issue.yml", ".github/workflows/feedback.yml"]
+
+concurrency:
+  group: feedback-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    name: Feedback Worker (Rust)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: feedback
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup target add wasm32-unknown-unknown && rustup component add clippy rustfmt
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/worker-build
+            feedback/target
+          key: feedback-${{ runner.os }}-${{ hashFiles('feedback/Cargo.lock') }}
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - run: cargo clippy --target wasm32-unknown-unknown -- -D warnings
+      - run: command -v worker-build || cargo install worker-build@0.8.7 --locked
+      - run: worker-build --release

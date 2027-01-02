@@ -14,6 +14,7 @@ must **not** be "cleaned up" casually.
 | `data/` | Published JSON data and the signed `manifest.json` |
 | `schema/` | A JSON Schema per `data/` file, checked by `update_data.py`; the contract other clients read |
 | `review/` | The teacher/native-speaker review site: `api` (Rust Cloudflare Worker), `web` (Svelte). See `review/README.md` |
+| `feedback/` | The public Rust Worker that files feedback-sheet reports as GitHub issues. See `feedback/README.md` |
 | `site/` | The kotobako.app landing page, plain static files. See `site/README.md` |
 | `scripts/` | Python data generation/signing/audio tools and shell helpers |
 | `docs/` | Specs, plans, signing docs |
@@ -85,6 +86,7 @@ Run `make` for the full list. Common ones:
 | `make sign-commit` | Sign the manifest and commit only `manifest.sig` (used by `make data-release`) |
 | `make review-pull` | Owner only: pull accepted review-site work into a `review-pull/<date>` data branch (needs the export token in the Keychain) |
 | `make review-test` / `make review-build` | Test / build the review site |
+| `make feedback-test` | Test the feedback endpoint |
 | `make site-test` | Check the landing page against the app |
 
 ## Use these first — do not reinvent
@@ -146,6 +148,7 @@ Run `make` for the full list. Common ones:
 | `GivingScene` | The giving and receiving lessons' diagram: for a verb (あげる/くれる/もらう) and a person, the direction, subject, particles, sentence, and when くれる can't be used; `Kind(lessonID:)` picks the lessons that show it |
 | `QuizScript`, `QuizQuestion.verb(of:)` | How the verb quiz writes verb forms (kana, kanji with furigana, kanji only; `quizScript` App Group key) and which verb a choice is a form of |
 | `FeedbackReport`, `FeedbackKind`, `FeedbackEmail`, `IssueReportURL.report(_:)` | An in-app feedback report (kind raw values are a contract with the feedback endpoint; `FeedbackKind.issueFormOption` must match the dropdown in `report-issue.yml`), its sendability and normalising, and the prefilled GitHub fallback (never includes the email) |
+| `FeedbackSender`, `FeedbackSendError` | Sends a report to the feedback endpoint (`feedback/`); reuse the id when trying the same report again |
 | `DataSyncStatus` | Per-file sync status shown in Settings |
 | `DataFileSync` (internal) | Shared persist → confirm → record-status flow for `WordsStore`, `FuriganaStore`, `CountersStore` and `CourseCatalogueStore` |
 | `CourseCatalogueStore`, `CatalogueCourse`, `CatalogueLesson`, `ItemRef`, `CoursesDataFile` | Courses by reviewers (`data/courses.json`): the catalogue, its lessons' typed item ids, and the picker's `availability` (spec: `docs/superpowers/specs/2026-11-17-courses-data-design.md`) |

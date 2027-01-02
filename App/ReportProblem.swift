@@ -98,7 +98,8 @@ struct ReportProblemButton: View {
 }
 
 /// The in-app feedback form: what kind of feedback, what happened, and the context the app
-/// fills in. Until the feedback service exists it continues on the prefilled GitHub form.
+/// fills in. Sends to the feedback endpoint; if that fails, the text stays and the prefilled
+/// GitHub form is offered instead.
 struct FeedbackSheet: View {
     let request: FeedbackRequest
 
@@ -107,7 +108,11 @@ struct FeedbackSheet: View {
     @Environment(\.palette) private var palette
     @State private var kind: FeedbackKind
     @State private var message = ""
-    /// The form has been opened, so closing the sheet no longer loses anything unsent.
+    @State private var email = ""
+    @State private var phase = Phase.writing
+    /// The last try and its id: trying the same report again reuses the id, so it is filed once.
+    @State private var attempt: (report: FeedbackReport, id: UUID)?
+    /// The GitHub form has been opened, so closing the sheet no longer loses anything unsent.
     @State private var opened = false
     @State private var openFailed = false
     @State private var confirmingDiscard = false
@@ -115,44 +120,30 @@ struct FeedbackSheet: View {
     private let versions = ReportContext.versions()
     private let device = ReportContext.device()
 
+    private enum Phase: Equatable {
+        case writing, sending, sent
+        case failed(FeedbackSendError)
+    }
+
     init(request: FeedbackRequest) {
         self.request = request
         _kind = State(initialValue: request.kind)
     }
 
     private var report: FeedbackReport {
-        FeedbackReport(kind: kind, message: message, item: request.item, versions: versions, device: device)
+        FeedbackReport(kind: kind, message: message, email: email, item: request.item, versions: versions, device: device)
     }
 
     private var hasDraft: Bool {
-        !opened && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !opened && phase != .sent && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    kindChips
-                    PaperFieldSection(request.item.isEmpty ? nil : "You're reporting") {
-                        if !request.item.isEmpty {
-                            Text(request.item)
-                                .foregroundStyle(palette.ink)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 9)
-                            PaperDivider()
-                        }
-                        PaperField(FeedbackWording.messageLabel(kind),
-                                   placeholder: FeedbackWording.placeholder(kind, item: request.item),
-                                   text: $message, axis: .vertical)
-                            .lineLimit(5...12)
-                    }
-                    contextNote
-                }
-                .padding(16)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
+            Group {
+                if phase == .sent { thanks } else { form }
             }
-            .scrollDismissesKeyboard(.interactively)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .paperBackground()
             .navigationTitle("Send feedback")
             #if os(iOS)
@@ -160,7 +151,7 @@ struct FeedbackSheet: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(opened ? "Done" : "Cancel") {
+                    Button(opened || phase == .sent ? "Done" : "Cancel") {
                         if hasDraft { confirmingDiscard = true } else { dismiss() }
                     }
                     .confirmationDialog("Discard your feedback?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
@@ -168,12 +159,82 @@ struct FeedbackSheet: View {
                         Button("Keep writing", role: .cancel) {}
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Continue", action: send).disabled(!report.isSendable)
+                if phase != .sent {
+                    ToolbarItem(placement: .confirmationAction) {
+                        if phase == .sending {
+                            ProgressView().controlSize(.small).accessibilityLabel("Sending")
+                        } else {
+                            Button("Send", action: send).disabled(!report.isSendable)
+                        }
+                    }
                 }
             }
         }
         .interactiveDismissDisabled(hasDraft)
+    }
+
+    private var form: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if case .failed(let error) = phase { failure(error) }
+                kindChips
+                PaperFieldSection(request.item.isEmpty ? nil : "You're reporting") {
+                    if !request.item.isEmpty {
+                        Text(request.item)
+                            .foregroundStyle(palette.ink)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                        PaperDivider()
+                    }
+                    PaperField(FeedbackWording.messageLabel(kind),
+                               placeholder: FeedbackWording.placeholder(kind, item: request.item),
+                               text: $message, axis: .vertical)
+                        .lineLimit(5...12)
+                    PaperDivider()
+                    PaperField("Email, if you'd like a reply (optional)", placeholder: "you@example.com", text: $email)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.emailAddress)
+                        .textContentType(.emailAddress)
+                        #endif
+                }
+                contextNote
+            }
+            .padding(16)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .disabled(phase == .sending)
+    }
+
+    private var thanks: some View {
+        PaperEmptyState(
+            "Thank you!",
+            message: report.normalized().email == nil
+                ? "Your feedback was sent."
+                : "Your feedback was sent. If there's something to ask or tell you, you'll get an email.",
+            glyph: "礼"
+        )
+    }
+
+    private func failure(_ error: FeedbackSendError) -> some View {
+        PaperFieldSection {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(FeedbackWording.failure(error))
+                    .foregroundStyle(palette.ink)
+                Button("Use a GitHub form instead", action: openGitHub)
+                    .buttonStyle(.paperSecondaryInline)
+                Text("That needs a GitHub account, and leaves your email out.")
+                    .font(.footnote)
+                    .foregroundStyle(palette.muted)
+                if openFailed {
+                    Text("GitHub didn't open. Your text is still here.").foregroundStyle(palette.ink)
+                }
+            }
+            .padding(14)
+        }
     }
 
     private var kindChips: some View {
@@ -196,14 +257,14 @@ struct FeedbackSheet: View {
 
     private var contextNote: some View {
         VStack(alignment: .leading, spacing: 4) {
+            if !report.hasUsableEmail {
+                Text("That email address doesn't look complete. Fix it or clear it to send.").foregroundStyle(palette.ink)
+            }
             Text("Sent with: \(versions) · \(device)")
             if FeedbackWording.isWordBank(request.item) {
                 Text("Your entry's text isn't included. Add it above if it matters.")
             }
-            Text("Continue opens a GitHub form with this filled in. You need a GitHub account to submit it, and reports there are public.")
-            if openFailed {
-                Text("GitHub didn't open. Your text is still here.").foregroundStyle(palette.ink)
-            }
+            Text("Your message and these details go on the app's public list of reports, so leave out anything private. Your email isn't shown there, and is deleted after 180 days.")
         }
         .font(.footnote)
         .foregroundStyle(palette.muted)
@@ -211,6 +272,25 @@ struct FeedbackSheet: View {
     }
 
     private func send() {
+        let report = report.normalized()
+        let id = attempt.flatMap { $0.report == report ? $0.id : nil } ?? UUID()
+        attempt = (report, id)
+        phase = .sending
+        openFailed = false
+        Task {
+            do {
+                try await FeedbackSender().send(report, id: id)
+                phase = .sent
+                AccessibilityNotification.Announcement("Your feedback was sent. Thank you!").post()
+            } catch {
+                let error = error as? FeedbackSendError ?? .failed
+                phase = .failed(error)
+                AccessibilityNotification.Announcement(FeedbackWording.failure(error)).post()
+            }
+        }
+    }
+
+    private func openGitHub() {
         // The sheet stays up with the text, in case the form needs filling in again.
         openURL(IssueReportURL.report(report)) { accepted in
             opened = accepted
@@ -236,6 +316,13 @@ enum FeedbackWording {
         case .bug: "What happened, and what did you expect?"
         case .idea: "What would you like the app to do?"
         case .other: "Your feedback"
+        }
+    }
+
+    static func failure(_ error: FeedbackSendError) -> String {
+        switch error {
+        case .tooMany: "Too many reports are coming in right now. Your text is still here, so try again later."
+        case .failed: "Your feedback wasn't sent. Your text is still here, so check your connection and try again."
         }
     }
 

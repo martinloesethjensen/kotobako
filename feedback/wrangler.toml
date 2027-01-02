@@ -12,7 +12,7 @@ command = "./build.sh"
 
 [vars]
 GITHUB_API = "https://api.github.com"
-GITHUB_REPO = "martinloesethjensen/jp-verb-conjugation-app"
+GITHUB_REPO = "martinloesethjensen/kotobako"
 
 [triggers]
 # Files reports GitHub didn't take the first time, and deletes old ones.
